@@ -1,9 +1,8 @@
 import { useManagedScopeResolution } from "../../stores/enterpriseIdentityStore";
-import { ShieldCheck } from "../icons";
 import { useRegistryVersion } from "../../hooks/useRegistryVersion";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslation } from "react-i18next";
-import { Cloud, Key, Cpu, Network } from "../icons";
+import { Key, Cpu, Network } from "../icons";
 import {
   selectMeetingLocalModel,
   selectSavedMeetingLocalModel,
@@ -167,14 +166,6 @@ export function MeetingTranscriptionPanel() {
   } = usePolicyModeOptions<InferenceModeOption>(
     [
       {
-        id: "openwhispr",
-        label: t("settingsPage.transcription.modes.openwhispr"),
-        description: t("settingsPage.transcription.modes.openwhisprDesc"),
-        icon: <Cloud className="w-4 h-4" />,
-        disabled: !isSignedIn,
-        signInRequired: !isSignedIn,
-      },
-      {
         id: "providers",
         label: t("settingsPage.transcription.modes.providers"),
         description: t("settingsPage.transcription.modes.providersDesc"),
@@ -192,16 +183,6 @@ export function MeetingTranscriptionPanel() {
         description: t("settingsPage.transcription.modes.selfHostedDesc"),
         icon: <Network className="w-4 h-4" />,
       },
-      ...(enterpriseAvailable
-        ? [
-            {
-              id: "enterprise" as const,
-              label: t("settingsPage.transcription.modes.enterprise"),
-              description: t("settingsPage.transcription.modes.enterpriseDesc"),
-              icon: <ShieldCheck className="w-4 h-4" />,
-            },
-          ]
-        : []),
     ],
     "transcription",
     meetingTranscriptionMode,

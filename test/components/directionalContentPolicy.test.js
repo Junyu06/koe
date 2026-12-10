@@ -73,14 +73,6 @@ test("technical output values remain LTR inside an Arabic document", () => {
     ["src/components/integrations/McpPane.tsx", /<CopyableCommand\s+command=\{MCP_URL\}/],
     ["src/components/ui/CopyableCommand.tsx", /<div\s+dir="ltr"[\s\S]*?\{command\}/],
     [
-      "src/components/EnterpriseProviderConfig.tsx",
-      /<select\s+dir="ltr"\s+value=\{store\.bedrockRegion\}/,
-    ],
-    [
-      "src/components/EnterpriseProviderConfig.tsx",
-      /<select\s+dir="ltr"\s+value=\{store\.vertexLocation\}/,
-    ],
-    [
       "src/components/notes/UploadAudioView.tsx",
       /<p\s+dir="ltr"[^>]*font-medium[^>]*>\s*\{file\.name\}/,
     ],
