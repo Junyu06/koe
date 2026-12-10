@@ -680,17 +680,6 @@ jobs:
           pattern: release-*
           path: release-assets
           merge-multiple: true
-      - name: Merge Linux update manifests
-        run: |
-          node scripts/merge-linux-update-manifests.js \
-            release-assets/latest-linux.yml \
-            release-assets/latest-linux-appimage-tar.yml \
-            release-assets/latest-linux-deb.yml \
-            release-assets/latest-linux-rpm.yml
-          rm -f release-assets/latest-linux-appimage-tar.yml \
-                release-assets/latest-linux-deb.yml \
-                release-assets/latest-linux-rpm.yml
-          ls -lh release-assets/
       - name: Create or update draft GitHub release
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}

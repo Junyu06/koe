@@ -124,7 +124,7 @@ if (process.platform === "linux" && process.env.XDG_SESSION_TYPE === "wayland") 
 // Set desktop filename so Wayland compositors can match windows to the .desktop entry.
 // This allows XDG portals (e.g. PipeWire) to persist permissions across sessions.
 if (process.platform === "linux") {
-  app.setDesktopName("voiceinput.desktop");
+  app.setDesktopName("open-whispr.desktop");
 }
 
 // Group all windows under single taskbar entry on Windows

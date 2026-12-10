@@ -12,7 +12,17 @@ const afterSign = require("../../scripts/afterSign").default;
 const { buildPeImage } = require("../helpers/harness/peFixture");
 const { WINDOWS_MSVC_RUNTIME_LIBRARIES } = require("../../src/helpers/whisperCppRelease");
 
-const appPublisher = config.win.azureSignOptions.publisherName;
+// The packaged config carries no signing identity; the hooks still sign when one is set.
+const appPublisher = "CN=Example Publisher, O=Example Publisher, L=Example, S=Example, C=US";
+const signedWinConfig = {
+  ...config.win,
+  azureSignOptions: {
+    endpoint: "https://eus.codesigning.azure.net/",
+    certificateProfileName: "example-release",
+    codeSigningAccountName: "Example",
+    publisherName: appPublisher,
+  },
+};
 const microsoft =
   "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US";
 
@@ -32,7 +42,7 @@ function buildContext(
     appOutDir,
     packager: {
       forceCodeSigning,
-      platformSpecificBuildOptions: config.win,
+      platformSpecificBuildOptions: signedWinConfig,
       vm: {
         value: Promise.resolve({
           powershellCommand: { value: Promise.resolve("powershell.exe") },
@@ -85,8 +95,8 @@ test("signs unsigned native modules and preserves valid Microsoft signatures", a
   ]);
   assert.match(commands[1], /Invoke-TrustedSigning/);
   assert.match(commands[1], /-Endpoint 'https:\/\/eus\.codesigning\.azure\.net\/'/);
-  assert.match(commands[1], /-CertificateProfileName 'openwhispr-release'/);
-  assert.match(commands[1], /-CodeSigningAccountName 'OpenWhispr'/);
+  assert.match(commands[1], /-CertificateProfileName 'example-release'/);
+  assert.match(commands[1], /-CodeSigningAccountName 'Example'/);
   assert.ok(commands[1].includes(expectedFiles));
   assert.doesNotMatch(commands[1], /@\(/);
   assert.doesNotMatch(commands[1], /DirectML\.dll|already-signed\.dll|better_sqlite3\.node/);
@@ -130,7 +140,7 @@ test("falls back to sequential signIf when Azure Trusted Signing is not configur
     { file: "resources\\bin\\ow-onnxrt.dll", error: "Hash mismatch" },
   ]);
   context.packager.platformSpecificBuildOptions = {
-    ...config.win,
+    ...signedWinConfig,
     azureSignOptions: null,
     signtoolOptions: { publisherName: appPublisher },
   };
