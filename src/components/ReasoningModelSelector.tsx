@@ -63,8 +63,6 @@ const CLOUD_PROVIDER_IDS = [
   "gemini",
   "groq",
   OPENROUTER_TAB,
-  "tinfoil",
-  "corti",
   "custom",
 ];
 

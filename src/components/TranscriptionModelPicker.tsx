@@ -414,16 +414,12 @@ const CLOUD_PROVIDER_TABS = [
   { id: "groq", name: "Groq" },
   { id: "xai", name: "xAI" },
   { id: "mistral", name: "Mistral" },
-  { id: "sarvam", name: "Sarvam AI" },
   { id: "gemini", name: "Gemini" },
-  { id: "corti", name: "Corti" },
-  { id: "tinfoil", name: "Tinfoil" },
   { id: "deepgram", name: "Deepgram" },
   { id: "assemblyai", name: "AssemblyAI" },
   { id: "elevenlabs", name: "ElevenLabs" },
   { id: "cohere", name: "Cohere" },
   { id: "openrouter", name: "OpenRouter" },
-  { id: "zoom", name: "Zoom Scribe" },
   { id: "custom", name: "Custom" },
 ];
 
