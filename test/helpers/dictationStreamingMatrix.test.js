@@ -29,6 +29,14 @@ const RENDERER_STREAMING_PROVIDERS = [
 // need a fetchRealtimeToken entry under exactly their renderer name.
 const SHARED_CHANNEL_PROVIDERS = ["openai-realtime", "tinfoil-realtime"];
 
+const SETTINGS_DEFAULTS = {
+  cloudTranscriptionProvider: "openai",
+  cloudTranscriptionModel: "gpt-4o-mini-transcribe",
+  cloudTranscriptionMode: "openwhispr",
+  cortiEnvironment: undefined,
+  cortiTenant: undefined,
+};
+
 const settingsWith = (overrides) => ({ ...SETTINGS_DEFAULTS, ...overrides });
 
 // [description, { settings, context, sttConfig }, expected provider name]

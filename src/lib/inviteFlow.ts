@@ -4,12 +4,34 @@ import type { InviteOutcome } from "../services/invitePeople";
 import { isolate } from "../utils/bidiIsolate";
 import { EMAIL_REGEX } from "../utils/validation";
 
-// Track A removed the email connector's address parser; invitations go with Track B.
-const parseAddressList = (text: string): string[] =>
-  text
-    .split(/[,;\u060c\uff0c\u3001\n]/)
+// Commas as typed in every locale (Arabic \u060c and the CJK fullwidth \uff0c and \u3001),
+// and the semicolons Outlook users type between addresses.
+const ADDRESS_SEPARATOR = /[,;\u060c\uff0c\u3001\n]/;
+// Only the address inside the brackets of "Josh Lee <josh@example.com>" is kept.
+const DISPLAY_NAME_FORM = /^[^<>]*<([^<>]*)>$/;
+
+function bareEmailAddress(value: string): string {
+  const trimmed = value.trim();
+  return (trimmed.match(DISPLAY_NAME_FORM)?.[1].trim() ?? trimmed).normalize("NFC");
+}
+
+// A pasted "Name <address>" becomes its bare address. A part with no address before a
+// "Name <address>" reads as the start of that name (Outlook's "Last, First <address>").
+function parseAddressList(text: string): string[] {
+  const parts = text
+    .split(ADDRESS_SEPARATOR)
     .map((part) => part.trim())
     .filter((part) => part !== "");
+  const addresses: string[] = [];
+  for (let index = 0; index < parts.length; index++) {
+    let part = parts[index];
+    if (!/[@<]/.test(part) && parts[index + 1]?.includes("<")) {
+      part = `${part} ${parts[++index]}`;
+    }
+    addresses.push(bareEmailAddress(part));
+  }
+  return addresses;
+}
 
 export const MAX_INVITE_RECIPIENTS = 100;
 // The server refuses the whole batch over one longer address, so it's caught here, on its chip.

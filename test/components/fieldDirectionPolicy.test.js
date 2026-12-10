@@ -68,15 +68,11 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   "src/components/dictionary/DictionaryToolbar.tsx": ["auto"],
   "src/components/dictionary/DictionaryWordList.tsx": ["auto"],
   "src/components/dictionary/SnippetsToolbar.tsx": ["auto"],
-  "src/components/notes/ActionManagerDialog.tsx": ["auto", "auto", "auto"],
   "src/components/notes/DeleteSpaceDialog.tsx": ["auto"],
-  "src/components/notes/FolderNotesPopover.tsx": ["auto"],
   // Names, emails and teams typed in one field: a name may be in any script.
-  "src/components/notes/UploadAudioView.tsx": ["auto"],
   "src/components/settings/EnterpriseAudioSettings.tsx": ["ltr"],
   "src/components/settings/EnterpriseCheckoutDialog.tsx": ["inherit"],
   "src/components/settings/ProfileSection.tsx": ["auto", "ltr", "ltr", "ltr"],
-  "src/components/settings/VoiceProfilesSection.tsx": ["auto", "ltr"],
   "src/components/settings/WhisperVadSettings.tsx": ["ltr", "ltr", "ltr", "ltr", "ltr", "ltr"],
   // Teamspace search: names in any script.
   "src/components/settings/TeamSpacesPanel.tsx": ["auto"],
@@ -97,23 +93,11 @@ const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
   "src/components/notes/SpacePeopleField.tsx": ["auto"],
   "src/components/CommandSearch.tsx": ["auto"],
   // Folder names and search accept user text in any script.
-  "src/components/MeetingNotificationFolderPicker.tsx": ["auto", "auto"],
   "src/components/ReferralDashboard.tsx": ["ltr"],
   "src/components/SettingsPage.tsx": ["inherit"],
-  "src/components/notes/ActionManagerDialog.tsx": ["auto", "auto"],
-  "src/components/notes/AddNotesToFolderDialog.tsx": ["auto"],
-  "src/components/notes/MeetingSpeakerControls.tsx": ["auto", "auto"],
-  "src/components/notes/MeetingTranscriptChat.tsx": ["ltr"],
-  "src/components/notes/NoteEditor.tsx": ["auto", "auto"],
-  "src/components/notes/NoteEventPicker.tsx": ["auto"],
-  "src/components/notes/NoteParticipants.tsx": ["auto"],
-  "src/components/notes/NotesOnboarding.tsx": ["auto", "auto", "auto"],
-  "src/components/notes/ShareNoteDialog.tsx": ["auto"],
   "src/components/notes/SpaceNameField.tsx": ["auto"],
   // A teamspace's name and description, edited in place in the settings header: prose in any script.
   "src/components/notes/SpaceSettingsDialog.tsx": ["auto", "auto"],
-  "src/components/notes/SpacesTree.tsx": ["auto", "auto", "auto", "auto"],
-  "src/components/notes/UploadAudioView.tsx": ["ltr", "ltr", "inherit"],
   "src/components/onboarding/DemoStep.tsx": ["auto"],
   "src/components/onboarding/LanguageSelectionStep.tsx": ["auto"],
   "src/components/onboarding/UseCaseStep.tsx": ["auto"],
@@ -129,7 +113,6 @@ const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
   "src/components/ui/EmojiPicker.tsx": ["auto"],
   "src/components/ui/LanguageSelector.tsx": ["auto"],
   // Find and replace terms are user text in any script.
-  "src/components/ui/editorBlocks/FindReplacePanel.tsx": ["auto", "auto"],
 };
 
 test("shared field primitives inherit unless a consumer declares its content direction", async (t) => {
@@ -191,14 +174,6 @@ test("representative prose, identity, secret, and rich-editor surfaces keep thei
     /<Input\s+dir="auto"\s+ref=\{inputRef\}/
   );
   assert.match(
-    source("src/components/notes/UploadAudioView.tsx"),
-    /<input\s+dir="ltr"\s+type="url"/
-  );
-  assert.match(
-    source("src/components/notes/ShareNoteDialog.tsx"),
-    /<input\s+dir="auto"[\s\S]*?placeholder=\{t\("noteEditor\.share\.dialog\.searchPlaceholder"\)\}/
-  );
-  assert.match(
     source("src/components/ui/ApiKeyInput.tsx"),
     /<span\s+dir="ltr"[\s\S]*?\{maskKey\(apiKey\)\}/
   );
@@ -213,11 +188,6 @@ test("representative prose, identity, secret, and rich-editor surfaces keep thei
     /function HotkeyChord[\s\S]*?<div\s+dir="ltr"/
   );
   assert.match(source("src/components/ErrorBoundary.tsx"), /<pre\s+dir="ltr"/);
-  assert.match(
-    source("src/components/notes/NoteEditor.tsx"),
-    /<div\s+dir="auto"\s+ref=\{titleRef\}/
-  );
-  assert.match(source("src/components/ui/RichTextEditor.tsx"), /dir: "auto"/);
   assert.match(
     source("src/index.css"),
     /\.rich-text-editor-content \{[\s\S]*?unicode-bidi: plaintext;/

@@ -10,9 +10,9 @@ const aliases = {
   intelligence: ["llms", "dictationCleanup"],
   aiModels: ["llms", "dictationCleanup"],
   prompts: ["llms", "dictationCleanup"],
-  dictationAgent: ["llms", "dictationAgent"],
-  agentMode: ["llms", "chatIntelligence"],
-  agentConfig: ["llms", "chatIntelligence"],
+  dictationAgent: ["llms", "dictationCleanup"],
+  agentMode: ["llms", "dictationCleanup"],
+  agentConfig: ["llms", "dictationCleanup"],
   softwareUpdates: ["system", null],
   developer: ["system", null],
   privacy: ["privacyData", null],
@@ -59,13 +59,9 @@ test("aliases, help section, repeated requests, plain opens and close reset have
 test("onNamedNavigation fires for named opens and not for plain opens", (t) => {
   installBrowserGlobals(t);
   let namedNavigations = 0;
-  const navigation = createSettingsNavigationStore(
-    undefined,
-    () => true,
-    () => {
-      namedNavigations++;
-    }
-  );
+  const navigation = createSettingsNavigationStore(undefined, () => {
+    namedNavigations++;
+  });
   navigation.getState().openSettings();
   assert.equal(namedNavigations, 0);
   navigation.getState().openSettings("privacyData");

@@ -2416,6 +2416,7 @@ class AudioManager {
         ...(metadata.analyticsOccurredAt
           ? { analyticsOccurredAt: metadata.analyticsOccurredAt }
           : {}),
+        ...this._takePendingResultExtras(),
       };
       // Settles once the result is delivered and saved; the recording's spool
       // waits for it, so a main process that hangs on the paste or the save
@@ -3195,6 +3196,16 @@ class AudioManager {
       this.cachedReasoningPreference = useReasoning;
       return false;
     }
+  }
+
+  // Consume the directives banked during reasoning so that exactly one
+  // transcription result — batch or streaming — carries them.
+  _takePendingResultExtras() {
+    const extras = {
+      ...(this.pendingCleanupFailure ? { cleanupFailure: this.pendingCleanupFailure } : {}),
+    };
+    this.pendingCleanupFailure = null;
+    return extras;
   }
 
   // Runs wherever a dictation's route is decided, with the reachability that
@@ -6834,6 +6845,7 @@ class AudioManager {
                 wordsRemaining: batchFallbackResult.wordsRemaining,
               }
             : {}),
+          ...this._takePendingResultExtras(),
           ...(batchWarning ? { warning: batchWarning } : {}),
         },
         sameOwner

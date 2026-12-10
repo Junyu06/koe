@@ -175,10 +175,10 @@ test("lifecycle reports are accepted only from the dictation renderer", () => {
   assert.equal(lifecycleHandler({ sender: {} }, "recording", "take-1"), false);
   assert.deepEqual(calls.lifecycle, []);
   lifecycleHandler(frameOf(mainContents), "preparing", "take-1");
-  lifecycleHandler(frameOf(mainContents), "recording", "take-1", true);
+  lifecycleHandler(frameOf(mainContents), "recording", "take-1");
   assert.deepEqual(calls.lifecycle, [
-    ["preparing", "take-1", false],
-    ["recording", "take-1", true],
+    ["preparing", "take-1"],
+    ["recording", "take-1"],
   ]);
 });
 

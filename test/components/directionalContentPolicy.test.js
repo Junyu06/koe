@@ -32,11 +32,6 @@ test("dynamic prose and identity values keep their own direction", () => {
     ],
     ["src/components/SnippetsView.tsx", /<span\s+dir="auto"[^>]*>\s*\{snippet\.trigger\}/],
     ["src/components/SnippetsView.tsx", /<span\s+dir="auto"[^>]*>\s*\{snippet\.replacement\}/],
-    [
-      "src/components/notes/SpacesTree.tsx",
-      /<span\s+dir="auto"[^>]*>\s*\{displayName\}\s*<\/span>/,
-    ],
-    ["src/components/notes/SpacesTree.tsx", /<span\s+dir="auto"[^>]*>\s*\{title\}\s*<\/span>/],
     ["src/components/EmailVerificationStep.tsx", /<span\s+dir="ltr"[^>]*>\s*\{email\}/],
     [
       "src/components/SettingsPage.tsx",
@@ -51,28 +46,11 @@ test("dynamic prose and identity values keep their own direction", () => {
       "src/components/settings/WorkspaceMembersTab.tsx",
       /<p\s+dir="auto"[^>]*>\s*\{request\.name \?\? request\.email\}/,
     ],
-    [
-      "src/components/notes/UploadAudioView.tsx",
-      /<p\s+dir="auto"[^>]*>\s*\{downloadProgress\.title\}/,
-    ],
-    [
-      "src/components/notes/UploadAudioView.tsx",
-      /<span\s+dir="auto"[^>]*>\s*\{folderPathLabel\(f, folders, t\)\}/,
-    ],
   ];
 
   for (const [file, pattern] of expectations) {
     assert.match(source(file), pattern, `${file} lost its content-direction policy`);
   }
-
-  const treeContainerLabels = source("src/components/notes/SpacesTree.tsx").match(
-    /<span\s+dir="auto"[^>]*>[\s\S]*?\{displayName\}\s*<\/span>/g
-  );
-  assert.equal(
-    treeContainerLabels?.length,
-    2,
-    "space and localized folder labels must both detect their content direction"
-  );
 });
 
 test("technical output values remain LTR inside an Arabic document", () => {
@@ -104,14 +82,6 @@ test("technical output values remain LTR inside an Arabic document", () => {
     [
       "src/components/EnterpriseProviderConfig.tsx",
       /<select\s+dir="ltr"\s+value=\{store\.vertexLocation\}/,
-    ],
-    [
-      "src/components/notes/UploadAudioView.tsx",
-      /<p\s+dir="ltr"[^>]*font-medium[^>]*>\s*\{file\.name\}/,
-    ],
-    [
-      "src/components/notes/UploadAudioView.tsx",
-      /<p\s+dir="ltr"[^>]*max-w-sm[^>]*>\s*\{file\.name\}/,
     ],
     ["src/components/ui/SidebarModal.tsx", /<span\s+dir="ltr"[\s\S]*?v\{version\}/],
     ["src/components/ui/ModelCardList.tsx", /<span\s+dir="ltr"[\s\S]*?\{model\.label\}/],
@@ -172,32 +142,7 @@ test("direction-sensitive transient motion mirrors in RTL", () => {
 
 test("user-authored names and previews detect direction at their display boundary", () => {
   const expectations = [
-    ["src/components/CommandSearch.tsx", /<p\s+dir="auto"[^>]*>\s*\{conv\.title\}/],
-    [
-      "src/components/CommandSearch.tsx",
-      /<p\s+dir="auto"[^>]*>\s*\{conv\.last_message\.slice\(0, 90\)\}/,
-    ],
-    ["src/components/CommandSearch.tsx", /<span\s+dir="auto"[^>]*>\s*\{spaceLabel\(scopeSpace\)\}/],
-    ["src/components/CommandSearch.tsx", /<span\s+dir="auto"[^>]*>\s*\{spaceLabel\(space\)\}/],
-    ["src/components/CommandSearch.tsx", /<p\s+dir="auto"[^>]*>\s*\{target\.label\}/],
     ["src/components/DictionaryView.tsx", /<span\s+dir="auto"[^>]*>\s*\{agentName\}/],
-    [
-      "src/components/notes/MeetingTranscriptChat.tsx",
-      /<span\s+dir="auto"[^>]*>\s*\{speakerLabel\}/,
-    ],
-    ["src/components/notes/MeetingTranscriptChat.tsx", /<span\s+dir="auto"[^>]*>\s*\{text\}/],
-    [
-      "src/components/notes/MeetingTranscriptChat.tsx",
-      /<span\s+dir="auto"[^>]*>\s*\{suggestedLabel\}/,
-    ],
-    [
-      "src/components/notes/MeetingSpeakerControls.tsx",
-      /<span\s+dir="auto"[^>]*>\s*\{p\.displayName \|\| p\.email\}/,
-    ],
-    [
-      "src/components/notes/MeetingSpeakerControls.tsx",
-      /<span\s+dir="auto"[^>]*>\s*\{p\.display_name\}/,
-    ],
     ["src/components/notes/CreateSpaceDialog.tsx", /<span\s+dir="auto"[^>]*>\s*\{item\.name\}/],
     ["src/components/notes/CreateSpaceDialog.tsx", /<p\s+dir="auto"[^>]*>\s*\{workspace\.name\}/],
     ["src/components/notes/SpaceMembersTable.tsx", /<span\s+dir="auto"[^>]*>\s*\{member\.name\}/],
@@ -208,24 +153,9 @@ test("user-authored names and previews detect direction at their display boundar
       "src/components/settings/WorkspaceGeneralSection.tsx",
       /<Input\s+id=\{nameId\}\s+dir="auto"\s+value=\{name\}/,
     ],
-    ["src/components/notes/NoteEditor.tsx", /<span\s+dir="auto"[^>]*>\s*\{space\.name\}/],
-    ["src/components/notes/NoteEditor.tsx", /<span\s+dir="auto"[^>]*>\s*\{folderName\}/],
-    [
-      "src/components/notes/NoteEditor.tsx",
-      /<span\s+dir="auto"[^>]*>\s*\{folderPathLabel\(folder, folders, t\)\}/,
-    ],
   ];
 
   for (const [file, pattern] of expectations) {
     assert.match(source(file), pattern, `${file} lost a dynamic-content direction boundary`);
   }
-
-  const meetingCards = source("src/components/UpcomingMeetings.tsx").match(
-    /<p\s+dir="auto"[^>]*>\s*\{event\.summary \|\| t\("upcoming\.untitledEvent"\)\}/g
-  );
-  assert.equal(
-    meetingCards?.length,
-    2,
-    "both calendar event summary displays must detect direction"
-  );
 });

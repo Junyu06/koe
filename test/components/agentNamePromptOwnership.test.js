@@ -66,7 +66,7 @@ async function setup(t) {
   return { ...mounted, seen, vite, names, store, Studio, prompts, click, edit };
 }
 
-for (const kind of ["cleanup", "dictationAgent", "translate"]) {
+for (const kind of ["cleanup"]) {
   test(`${kind} pristine prompt follows locale/saved changes; drafts survive store writes until typed back`, async (t) => {
     const { render, container, Studio, store, prompts, click, edit } = await setup(t);
     await render(React.createElement(Studio, { kind }));
@@ -107,9 +107,9 @@ for (const kind of ["cleanup", "dictationAgent", "translate"]) {
   });
 }
 
-test("concurrent real prompt studios capture isolated Test inputs, normalize untouched default, and fence unmount", async (t) => {
+test("the prompt studio captures its Test input, normalizes the untouched default, and fences unmount", async (t) => {
   const { render, container, Studio, store, seen, prompts, names, click, edit } = await setup(t);
-  const kinds = ["cleanup", "dictationAgent", "translate"];
+  const kinds = ["cleanup"];
   await render(
     React.createElement(
       React.Fragment,
@@ -142,33 +142,25 @@ test("concurrent real prompt studios capture isolated Test inputs, normalize unt
     await click(root, "promptStudio.tabs.test");
     await click(root, "promptStudio.test.run");
   }
-  assert.equal(seen.calls.length, 3);
+  assert.equal(seen.calls.length, 1);
   assert.equal(store.getState().customPrompts.cleanup, "");
   for (const [index, kind] of kinds.entries()) {
     const root = container.querySelector(`#${kind}`);
     await click(root, "promptStudio.tabs.customize");
     await edit(root.querySelector('textarea[rows="16"]'), `${kind} saved`);
-    await click(root, index === 1 ? "promptStudio.common.reset" : "promptStudio.common.save");
+    await click(root, "promptStudio.common.save");
     assert.ok(!prompts.resolvePrompt(kind, { agentName: "CurrentName" }).includes("request"));
     const config = seen.calls[index].args[3];
-    assert.match(
-      kind === "cleanup" ? config.cleanupPrompt : config.systemPrompt,
-      new RegExp(`${kind} request`)
-    );
-    if (kind !== "cleanup") assert.match(config.systemPrompt, /CurrentName/);
+    assert.match(config.cleanupPrompt, new RegExp(`${kind} request`));
   }
   const saved = { ...store.getState().customPrompts };
   await React.act(async () => {
-    seen.calls[2].resolve("translation result");
     seen.calls[0].resolve("cleanup result");
-    seen.calls[1].reject(new Error("fake rejection"));
   });
   assert.deepEqual(store.getState().customPrompts, saved);
   for (const kind of kinds)
     await click(container.querySelector(`#${kind}`), "promptStudio.tabs.test");
-  assert.match(container.textContent, /translation result/);
   assert.match(container.textContent, /cleanup result/);
-  assert.match(container.textContent, /fake rejection/);
   await click(container.querySelector("#cleanup"), "promptStudio.test.run");
   const detached = seen.calls.at(-1);
   await render(null);

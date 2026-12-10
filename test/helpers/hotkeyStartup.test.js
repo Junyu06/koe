@@ -600,7 +600,7 @@ async function refuseLinuxListenerKey(f, key, { duringStartupProbe = false } = {
   const linuxKeyManager = new EventEmitter();
   const pendingNotices = main.slice(
     main.indexOf("const pendingLinuxHotkeyRefusals ="),
-    main.indexOf("function isNoteDeepLink")
+    main.indexOf("\n", main.indexOf('ipcMain.handle("take-linux-hotkey-refusals"')) + 1
   );
   const ipcHandlers = new Map();
   const panelEvents = [];
@@ -768,9 +768,8 @@ for (const fallbackTiming of ["before hydration", "during hydration", "after hyd
         electronAPI: {
           getActivationMode: async () => (recovered ? "tap" : "push"),
           getActiveDictationKey: async () => (recovered ? "F9" : "Control+Super"),
-          async getTranslationKey() {
+          async setWhisperVadConfig() {
             if (fallbackTiming === "during hydration") recover();
-            return "";
           },
           setDictionary: async () => ({ success: true }),
           onSettingUpdated(callback) {

@@ -76,11 +76,11 @@ test("scoped host survives StrictMode, reconciles hidden policy and cannot leak 
       )
     );
   root = createRoot(container);
-  await render("dictationAgent");
+  await render("noteFormatting");
   assert.equal(navigation.getState().section, "llms");
-  assert.equal(navigation.getState().llmTab, "dictationAgent");
+  assert.equal(navigation.getState().llmTab, "noteFormatting");
   assert.equal(counts.registered - counts.disposed, 1, "StrictMode leaves one policy bridge");
-  assert.equal(storage.getItem("settings.llmsTab"), JSON.stringify("dictationAgent"));
+  assert.equal(storage.getItem("settings.llmsTab"), JSON.stringify("noteFormatting"));
   const actions = navigation.getState();
   await React.act(async () => actions.setSettingsOpen(false));
   await render("transcription");

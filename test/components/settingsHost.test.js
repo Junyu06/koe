@@ -248,7 +248,7 @@ test("SettingsHost routes opens and releases its main-process listeners", async 
   assert.equal(stores.at(-1).getState().section, "account");
   assert.deepEqual(
     acknowledgements.map((item) => item.requestId),
-    [2, 3, 4, 5, 6, 7, 10]
+    [2, 3, 4, 5, 7, 10]
   );
   const queuedHostId = readyLog.find((entry) => entry.value).id;
   await React.act(async () => root.render(null));
@@ -261,7 +261,7 @@ test("SettingsHost routes opens and releases its main-process listeners", async 
   root = null;
   assert.deepEqual(
     acknowledgements.map((item) => item.requestId),
-    [2, 3, 4, 5, 6, 7, 10]
+    [2, 3, 4, 5, 7, 10]
   );
 });
 

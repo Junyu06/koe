@@ -570,13 +570,8 @@ test(
       { stdio: "ignore" }
     );
     const cert = fs.readFileSync(certificate, "utf8");
-    for (const name of [
-      "_stopRemoteProductWork",
-      "_retireDisallowedProductWork",
-      "_startRemoteProductWork",
-    ])
+    for (const name of ["_stopRemoteProductWork", "_retireDisallowedProductWork"])
       fakeThis[name] = Ctor.prototype[name].bind(fakeThis);
-    fakeThis._remoteCalendarsReady = false;
     fakeThis.enterpriseAudioCredentials = audioCredentials;
     audioCredentials.read = async () => "synthetic-test-key";
     const transportRequest = fakeThis.enterpriseAudioTransport.request;

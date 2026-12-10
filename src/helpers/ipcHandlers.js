@@ -339,6 +339,8 @@ const CLOUD_INLINE_LIMIT = 4 * 1024 * 1024;
 // Hosted Fourier pilot: an offer older than the recheck window is refreshed in
 // the background; one older than the max age (or none) asks for no model.
 const FOURIER_MODEL = "oruk-fourier-2b";
+const FOURIER_OFFER_RECHECK_MS = 30 * 1000;
+const FOURIER_OFFER_MAX_AGE_MS = 15 * 60 * 1000;
 // The enterprise "Test Connection" probe only needs one word back, but the
 // Azure Responses API rejects max_output_tokens below 16.
 const CONNECTION_TEST_MAX_OUTPUT_TOKENS = 16;
@@ -8402,6 +8404,7 @@ class IPCHandlers {
     // retries and voice drafts don't read stt-config, so main only asks for the
     // model while the pilot is still offered. Mirrors fourierPreferenceKey.
     let fourierOffer = null;
+    let fourierOfferRefresh = null;
     const offeredFourierAccount = (config) =>
       config?.success &&
       !config.managed &&
@@ -8426,6 +8429,29 @@ class IPCHandlers {
         };
       }
       return config;
+    };
+    const fourierDictationFields = (accountId, language, authHeader, event) => {
+      if (!accountId) return {};
+      const drop = (reason) => {
+        debugLogger.debug("Fourier pilot not requested", { reason }, "transcription");
+        return {};
+      };
+      if (language?.toLowerCase().split(/[-_]/)[0] !== "en") return drop("language");
+      if (bearerAccountId(authHeader) !== accountId) return drop("account");
+      const offer = fourierOffer?.accountId === accountId ? fourierOffer : null;
+      const age = offer ? Date.now() - offer.at : Infinity;
+      // Recheck in the background, so the next request follows a withdrawal or
+      // a restored pilot without holding this upload up.
+      if (age > FOURIER_OFFER_RECHECK_MS && event && !fourierOfferRefresh) {
+        fourierOfferRefresh = handleSttConfigRequest(event)
+          .catch(() => {})
+          .finally(() => {
+            fourierOfferRefresh = null;
+          });
+      }
+      if (!offer || age > FOURIER_OFFER_MAX_AGE_MS) return drop("offer-unknown");
+      if (!offer.offered) return drop("not-offered");
+      return { model: FOURIER_MODEL, language: "en" };
     };
 
     handleRemoteProduct("cloud-transcribe", async (event, audioBuffer, opts = {}) => {

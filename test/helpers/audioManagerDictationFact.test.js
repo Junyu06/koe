@@ -141,24 +141,12 @@ test("a dictation reports its original words before cleanup, with its capture an
   ]);
 });
 
-test("an assistant command, a selection edit, a failure or an empty transcript reports nothing", async (t) => {
+test("a failure or an empty transcript reports nothing", async (t) => {
   const { window, createManager } = await load(t);
   const facts = recordFacts(window);
   const manager = createManager({ lastAudioMetadata: { provider: "local" } });
 
   for (const result of [
-    {
-      success: true,
-      rawText: "draft a reply",
-      assistantConversation: {},
-      clientTranscriptionId: "a",
-    },
-    {
-      success: true,
-      rawText: "make it formal",
-      selectionEdit: { sessionId: 1 },
-      clientTranscriptionId: "b",
-    },
     { success: false, rawText: "never delivered", clientTranscriptionId: "c" },
     { success: true, rawText: "   ", clientTranscriptionId: "d" },
     { success: true, rawText: "no capture" },

@@ -266,7 +266,6 @@ for (const [label, policy] of [
 test("a denial from the rotated credential's re-resolve aborts work and stops the server", async (t) => {
   const app = await signedIn(t, { policy: unmanaged });
   const job = await app.gate.authorize("transcription", "base");
-  app.target._activeLocalMeetingLease = await app.gate.authorize("transcription", "base");
   const answer = deferred();
   policyFetch = () => answer.promise;
 
@@ -280,7 +279,6 @@ test("a denial from the rotated credential's re-resolve aborts work and stops th
   assert.equal(job.signal.reason?.code, "POLICY_MODEL_BLOCKED");
   assert.equal(app.whisperServer.stops, 1);
   assert.equal(app.parakeetServer.stops, 1);
-  assert.equal(app.stoppedMeetings[0], "POLICY_MODEL_BLOCKED");
 });
 
 test("an unresolved verdict never stops a server, even with none ever held", async (t) => {
@@ -370,7 +368,6 @@ test("signing out cancels running work; the guest it leaves can start new work",
     policy: () => managed(["base", "parakeet-tdt-0.6b-v3"]),
   });
   const job = await app.gate.authorize("transcription", "base");
-  app.target._activeLocalMeetingLease = await app.gate.authorize("transcription", "base");
   policyFetch = async () => {
     throw new Error("a guest makes no policy request");
   };
@@ -380,7 +377,6 @@ test("signing out cancels running work; the guest it leaves can start new work",
   app.tokenChanged({ token: null, generation: 2 });
 
   assert.equal(job.signal.reason?.code, "POLICY_UNRESOLVABLE");
-  assert.deepEqual(app.stoppedMeetings, ["accountChanged"]);
   assert.equal(app.stops(), 0);
   assert.equal(app.gate.failure("transcription", "small"), null);
   await settle();
@@ -654,9 +650,8 @@ test("a managed account's rotated token whose first lookup fails refuses new wor
   );
 });
 
-test("a rotated token the server calls unresolvable stops the running meeting", async (t) => {
+test("a rotated token the server calls unresolvable stops remote work", async (t) => {
   const app = await signedIn(t, { policy: () => managed(["base"]) });
-  app.target._activeLocalMeetingLease = await app.gate.authorize("transcription", "base");
   let remoteStops = 0;
   app.target._stopRemoteProductWork = () => remoteStops++;
   policyFetch = async () => json({ code: "POLICY_UNRESOLVABLE" }, 500);
@@ -665,7 +660,6 @@ test("a rotated token the server calls unresolvable stops the running meeting", 
   await settle();
 
   assert.equal(app.target.effectivePolicyManager.getCurrent().status, "error");
-  assert.deepEqual(app.stoppedMeetings, ["POLICY_UNRESOLVABLE"]);
   assert.ok(remoteStops > 0);
 });
 

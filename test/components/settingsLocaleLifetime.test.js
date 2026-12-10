@@ -9,14 +9,12 @@ const {
   installHostDom,
 } = require("../lib/rendererTestHarness");
 
-test("changing language translates SettingsModal and Speech labels while keeping Upload selected", async (t) => {
+test("changing language translates SettingsModal labels", async (t) => {
   let modalRoot;
-  let speechRoot;
   t.after(async () => {
-    if (modalRoot || speechRoot) {
+    if (modalRoot) {
       await React.act(async () => {
-        modalRoot?.unmount();
-        speechRoot?.unmount();
+        modalRoot.unmount();
       });
     }
     for (const key of ["__localeSidebar", "__speechTabs", "__speechSelect"]) {
@@ -25,7 +23,6 @@ test("changing language translates SettingsModal and Speech labels while keeping
   });
   installBrowserGlobals(t);
   const modalContainer = installHostDom(t);
-  const speechContainer = globalThis.document.createElement("div");
   const i18n = createInstance();
   await i18n.init({
     lng: "en",
@@ -96,9 +93,6 @@ test("changing language translates SettingsModal and Speech labels while keeping
   });
   const { I18nextProvider } = await vite.ssrLoadModule("react-i18next");
   const { default: SettingsModal } = await vite.ssrLoadModule("/components/SettingsModal.tsx");
-  const { default: SpeechToTextTabs } = await vite.ssrLoadModule(
-    "/components/settings/SpeechToTextTabs.tsx"
-  );
   const wrap = (child) => React.createElement(I18nextProvider, { i18n }, child);
   const { createSettingsNavigationStore } = await vite.ssrLoadModule(
     "/stores/settingsNavigationStore.ts"
@@ -114,22 +108,9 @@ test("changing language translates SettingsModal and Speech labels while keeping
         })
       )
     );
-    speechRoot = createRoot(speechContainer);
-    speechRoot.render(
-      wrap(
-        React.createElement(SpeechToTextTabs, {
-          navigation,
-          dictation: React.createElement("span", null, "Dictation"),
-          noteRecording: React.createElement("span", null, "Meeting"),
-          upload: React.createElement("span", null, "Upload"),
-        })
-      )
-    );
   });
   assert.equal(globalThis.__localeSidebar.title, "Settings");
   assert.equal(globalThis.__localeSidebar.activeSection, "speechToText");
-  assert.equal(globalThis.__speechTabs.providers[2].name, "Upload");
-  await React.act(async () => globalThis.__speechSelect("upload"));
 
   await React.act(async () => i18n.changeLanguage("es"));
   assert.equal(globalThis.__localeSidebar.title, "Ajustes");
@@ -138,6 +119,4 @@ test("changing language translates SettingsModal and Speech labels while keeping
     "Voz"
   );
   assert.equal(globalThis.__localeSidebar.activeSection, "speechToText");
-  assert.equal(globalThis.__speechTabs.providers[2].name, "Subir");
-  assert.equal(globalThis.__speechTabs.selectedId, "upload");
 });

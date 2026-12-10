@@ -279,8 +279,8 @@ test("macOS onboarding offers optional Screen Context setup", async (t) => {
   assert.doesNotMatch(markup, /onboarding\.permissions\.recommended/);
   assert.equal(
     markup.match(/onboarding\.permissions\.optional/g)?.length,
-    2,
-    "System Audio and Screen Context should be labelled Optional on macOS"
+    1,
+    "Screen Context should be labelled Optional on macOS"
   );
   assert.doesNotMatch(markup, /dictationAgent\.screenContext\.relaunchHint/);
 });

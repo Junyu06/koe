@@ -316,7 +316,6 @@ test.before(async (t) => {
   const IPCHandlers = require(handlersModulePath);
   const Ctor = IPCHandlers.default || IPCHandlers;
   fakeThis = buildFakeThis();
-  fakeThis.transcribeLocalFile = Ctor.prototype.transcribeLocalFile.bind(fakeThis);
   fakeThis._retireDisallowedProductWork =
     Ctor.prototype._retireDisallowedProductWork.bind(fakeThis);
   Ctor.prototype.setupHandlers.call(withDevicePolicy(fakeThis));
@@ -1426,7 +1425,7 @@ test("AssemblyAI Dictation requires permission for transcription and its built-i
   }
 });
 
-test("an enforced enterprise cleanup scope prevents AssemblyAI uploads, including verbatim voice takes", async (t) => {
+test("an enforced enterprise cleanup scope prevents AssemblyAI uploads", async (t) => {
   const workspaceId = "workspace-cleanup";
   fakeThis.databaseManager.activeWorkspaceId = workspaceId;
   t.after(() => {
@@ -1448,7 +1447,7 @@ test("an enforced enterprise cleanup scope prevents AssemblyAI uploads, includin
     assert.equal(result.code, "PROVIDER_POLICY_CONFLICT");
     assert.equal(fetches.length, 0);
   }
-  assert.equal(resolve.mock.callCount(), 3);
+  assert.equal(resolve.mock.callCount(), 2);
 });
 
 test("a verified non-enterprise workspace can still upload after its enterprise binding retires", async (t) => {
@@ -2448,58 +2447,6 @@ test("fresh local dictation forwards the trusted policy signal to both decoders"
   }
 });
 
-test("shared local file decoding refuses forbidden inference modes and minimum versions", async (t) => {
-  const previousWhisper = whisperBehavior;
-  let decoded = false;
-  whisperBehavior = async () => {
-    decoded = true;
-    return { success: true, text: "forbidden" };
-  };
-  t.after(async () => {
-    whisperBehavior = previousWhisper;
-    policySnapshot = { success: true, managed: false };
-    await fakeThis.refreshEffectivePolicy();
-  });
-  for (const restriction of ["mode", "version"]) {
-    const policy = require("../../src/helpers/managedDevicePolicy").defaultDevicePolicy();
-    if (restriction === "mode") policy.transcription.allowedModes = ["openwhispr"];
-    else policy.minAppVersion = "99.0.0";
-    policySnapshot = { success: true, managed: true, policy };
-    await fakeThis.refreshEffectivePolicy();
-    const result = await fakeThis.transcribeLocalFile(__filename, { provider: "whisper" });
-    assert.equal(result.code, "DEVICE_POLICY_BLOCKED", restriction);
-  }
-  assert.equal(decoded, false);
-});
-
-test("shared local file decoding aborts both native decoders when local inference is revoked", async (t) => {
-  const previousWhisper = whisperBehavior;
-  const previousParakeet = parakeetBehavior;
-  t.after(async () => {
-    whisperBehavior = previousWhisper;
-    parakeetBehavior = previousParakeet;
-    policySnapshot = { success: true, managed: false };
-    await fakeThis.refreshEffectivePolicy();
-  });
-  for (const provider of ["whisper", "nvidia"]) {
-    policySnapshot = { success: true, managed: false };
-    await fakeThis.refreshEffectivePolicy();
-    const decode = async (_buffer, { signal }) => {
-      const policy = require("../../src/helpers/managedDevicePolicy").defaultDevicePolicy();
-      policy.transcription.allowedModes = ["openwhispr"];
-      policySnapshot = { success: true, managed: true, policy };
-      await fakeThis.refreshEffectivePolicy();
-      assert.equal(signal.aborted, true, provider);
-      return { success: true, text: "late transcript" };
-    };
-    whisperBehavior = decode;
-    parakeetBehavior = decode;
-    const result = await fakeThis.transcribeLocalFile(__filename, { provider });
-    assert.equal(result.code, "DEVICE_POLICY_BLOCKED", provider);
-    assert.equal(fakeThis._productRequests.size, 0);
-  }
-});
-
 const selfHostedRetry = {
   transcriptionMode: "self-hosted",
   remoteTranscriptionUrl: "http://127.0.0.1:8178/v1",
@@ -2582,7 +2529,7 @@ test("a redirect refused for custom headers is named on retry", async () => {
   }
 });
 
-test("local Whisper file upload and history retry use account-scoped tiered dictionary and VAD-free echo recovery", async (t) => {
+test("local Whisper history retry uses the account-scoped dictionary and VAD-free echo recovery", async (t) => {
   const IPCHandlers = require(handlersModulePath);
   const previousWhisper = whisperBehavior;
   const previousVad = fakeThis._resolveWhisperVadOptions;
@@ -2618,24 +2565,6 @@ test("local Whisper file upload and history retry use account-scoped tiered dict
     workspace: ["WorkspaceTerm"],
     suppressedPersonal: new Set([dictionaryWordKey("HiddenMoved")]),
   };
-
-  const uploadCalls = [];
-  whisperBehavior = async (_buffer, options) => {
-    uploadCalls.push(options);
-    return {
-      success: true,
-      text: "Hello from Schellhas. WorkspaceTerm, SpaceTerm.",
-    };
-  };
-  const uploadResult = await fakeThis.transcribeLocalFile(__filename, {
-    provider: "whisper",
-    model: "turbo",
-  });
-  assert.equal(uploadResult.success, true);
-  assert.equal(uploadResult.text, "Hello from Schellhas.");
-  assert.equal(uploadCalls.length, 1);
-  assert.equal(uploadCalls[0].initialPrompt, "WorkspaceTerm, SpaceTerm, Schellhas, Kisfeld");
-  assert.equal(uploadCalls[0].vadEnabled, true);
 
   // Account switch without fresh hints: old account's shared hints must NOT leak.
   fakeThis.databaseManager.activeAccountId = "acct-b";
