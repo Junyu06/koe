@@ -3,7 +3,13 @@ const assert = require("node:assert/strict");
 
 const { SwitchHistory } = require("../../src/helpers/appSwitchHistory");
 
-const w = (app, title, pid, windowId) => ({ app, bundleId: `com.test.${app}`, title, pid, windowId });
+const w = (app, title, pid, windowId) => ({
+  app,
+  bundleId: `com.test.${app}`,
+  title,
+  pid,
+  windowId,
+});
 
 test("fast title churn within one window collapses into one entry", () => {
   const history = new SwitchHistory();

@@ -25,7 +25,8 @@ const MAX_STDOUT_CHARS = 1024 * 1024;
 let binaryPath;
 function helperBinary() {
   if (binaryPath === undefined) {
-    binaryPath = process.platform === "darwin" ? resolveBundledBinary(BINARY_NAME, "window-capture") : null;
+    binaryPath =
+      process.platform === "darwin" ? resolveBundledBinary(BINARY_NAME, "window-capture") : null;
   }
   return binaryPath;
 }
@@ -94,7 +95,12 @@ function readImage(filePath, dir) {
 }
 
 async function captureImages(
-  { items = [], maxEdge = DEFAULT_MAX_EDGE, quality = DEFAULT_QUALITY, excludePid = process.pid } = {},
+  {
+    items = [],
+    maxEdge = DEFAULT_MAX_EDGE,
+    quality = DEFAULT_QUALITY,
+    excludePid = process.pid,
+  } = {},
   { timeoutMs = DEFAULT_TIMEOUT_MS } = {}
 ) {
   const binary = helperBinary();
@@ -131,7 +137,11 @@ async function captureImages(
       for (const item of result.images) {
         const base = { label: item.label ?? "", kind: item.kind ?? "" };
         if (item.error || !item.path) {
-          errors.push({ ...base, error: item.error || "No image", ...(item.code && { code: item.code }) });
+          errors.push({
+            ...base,
+            error: item.error || "No image",
+            ...(item.code && { code: item.code }),
+          });
           continue;
         }
         try {

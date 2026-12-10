@@ -116,10 +116,16 @@ test("reads the JPEGs as base64, reports per-item errors and removes the temp di
 test("a top-level helper failure such as missing permission becomes one error", async () => {
   const { windowCapture, requests } = load({
     respond: () =>
-      JSON.stringify({ ok: false, code: "permission", error: "Screen Recording permission is not granted" }),
+      JSON.stringify({
+        ok: false,
+        code: "permission",
+        error: "Screen Recording permission is not granted",
+      }),
   });
 
-  const result = await windowCapture.captureImages({ items: [{ kind: "display", which: "cursor" }] });
+  const result = await windowCapture.captureImages({
+    items: [{ kind: "display", which: "cursor" }],
+  });
 
   assert.deepEqual(result, {
     images: [],
