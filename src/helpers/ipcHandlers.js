@@ -24,7 +24,6 @@ const {
   systemPreferences,
   net,
   session,
-  powerMonitor,
 } = require("electron");
 const path = require("path");
 const fs = require("fs");
@@ -49,20 +48,15 @@ const { WHISPER_GPU_FAILURE_REASON_KEYS } = require("./whisperGpuFailureReason")
 const { BYOK_API_KEYS } = require("../config/secretKeys");
 const { dictionaryWordKey } = require("../utils/dictionaryWordKey");
 const tokenStore = require("./tokenStore");
-const oauthDeepLinkGuard = require("./oauthDeepLinkGuard");
 const accountScopeBinding = require("./accountScopeBinding");
 const {
   getAuthBasePath,
   getRendererAuthUrl: getRendererAuthUrlFor,
   getSessionUrl,
 } = require("./authSessionUrl");
-const affiliateLinks = require("./affiliateLinks");
 const { createNoteFilesSync } = require("./noteFilesSync");
 const { registerProductHelpIpc, remoteHelpPolicyState } = require("./productHelp");
 const { captureAuthFence, createCloudApiRequestHandler } = require("./cloudApiRequest");
-const { MetaActivation } = require("./metaActivation");
-const { ProductEvents, createFileStore: createProductEventsStore } = require("./productEvents");
-const { decodeLeaderboardPngDataUrl, leaderboardImageFilename } = require("./leaderboardImage");
 const { withPolicyRequestHeaders, withWorkspaceHeader } = require("./policyRequestHeaders");
 const {
   createEnterpriseIdentityManager,
@@ -423,7 +417,6 @@ const {
   resolveSpeakerIndexBase,
 } = require("./speakerIndexBase");
 const { downsample24kTo16k, pcm16ToWav } = require("../utils/audioUtils");
-const postMigrationDetector = require("./postMigrationDetector");
 const screenContextCapture = require("./screenContextCapture");
 const { classifyToneAppCategory } = require("./toneAppCategories");
 const {
@@ -497,13 +490,11 @@ const { createAbortError } = require("./abortError");
 const { describeCortiTokenFailure, testProviderConnection } = require("./providerConnectionTest");
 const { createConnectionCheckCache } = require("./connectionCheckCache");
 const { PAID_KEY_CHECKS_FILE, createPaidKeyCheck } = require("./paidKeyCheck");
-const productEventsFile = () => path.join(app.getPath("userData"), "product-events.json");
 const {
   ENTERPRISE_AUDIO_DEVICE_ID_FILE,
   registerEnterpriseAudioSetup,
 } = require("./enterpriseAudioSetup");
 const { createUploadCancelRegistry } = require("./uploadCancelRegistry");
-const { applyOpenWhisprOriginHeader } = require("./sessionHeaders");
 const {
   CLOUD_UPLOAD_TIMEOUT_MS,
   CLOUD_CHUNK_MAX_ATTEMPTS,
@@ -539,7 +530,6 @@ const cloudUploadSessions = new Map();
 function getCloudUploadSession(partition) {
   if (!cloudUploadSessions.has(partition)) {
     const uploadSession = session.fromPartition(partition);
-    applyOpenWhisprOriginHeader(uploadSession);
     cloudUploadSessions.set(partition, uploadSession);
   }
   return cloudUploadSessions.get(partition);
@@ -1061,7 +1051,6 @@ class IPCHandlers {
 
     this.diarizationManager = managers.diarizationManager;
     this.windowManager = managers.windowManager;
-    this.updateManager = managers.updateManager;
     this.windowsKeyManager = managers.windowsKeyManager;
     this.linuxKeyManager = managers.linuxKeyManager;
     this.textEditMonitor = managers.textEditMonitor;
@@ -1083,8 +1072,6 @@ class IPCHandlers {
     this.windowsLoopbackAudioManager = managers.windowsLoopbackAudioManager;
     this.meetingAecManager = managers.meetingAecManager;
     this.getSemanticSearch = managers.getSemanticSearch;
-    this.oauthProtocolRegistered = managers.oauthProtocolRegistered === true;
-    this.oauthProtocol = managers.oauthProtocol || "openwhispr";
     this.sessionId = crypto.randomUUID();
     // requestId -> AbortControllers for in-flight audio-upload work (cloud
     // upload, bring-your-own-key upload, or local transcription + diarization
@@ -1461,11 +1448,9 @@ class IPCHandlers {
       this.connectorManager?.accountChanged();
       if (scopeChanged) this._calendarAccountsChanged();
     }
-    this.updateManager?.invalidatePolicy();
     const effectivePolicy = this.effectivePolicyManager?.invalidate();
     // Signed out is a guest, whose verdict (the device's policy, if any) is known.
     if (!token) this._localModelPolicy?.invalidate(effectivePolicy);
-    void this.updateManager?.refreshPolicy();
     void this.refreshEffectivePolicy?.();
     broadcastToWindows("auth-token-state-changed", {
       generation,
@@ -4457,7 +4442,6 @@ class IPCHandlers {
         binding: accountScopeBinding.read(),
       });
       if ((previousScope?.accountId ?? null) === accountId) accountScopeBinding.retryPendingWrite();
-      affiliateLinks.setAccountScope(accountId, state.generation);
       const accountChanged = this.databaseManager.activeAccountId !== accountId;
       // Every window asks again whenever its auth state moves, so most calls repeat the scope
       // this process last applied. A repeat changes nothing below: the claims only find rows
@@ -4509,7 +4493,6 @@ class IPCHandlers {
       // holds for the same account: that only re-scopes the policy, and only a
       // different account ends the work and meeting already running.
       if (scopeChanged) {
-        this.updateManager?.invalidatePolicy();
         this._audioFeaturePolicy?.invalidate();
         if (leftAccount) {
           this._audioFeaturePolicy?.cancelJobs();
@@ -4556,7 +4539,6 @@ class IPCHandlers {
         );
         this.effectivePolicyManager.invalidate();
       } else if (guest) this._localModelPolicy?.update(this.effectivePolicyManager.getCurrent());
-      void this.updateManager?.refreshPolicy();
       void this.refreshEffectivePolicy();
       // A failed best-effort claim must remain eligible for the next scope request.
       this._appliedAccountScope = privateNotesClaimed
@@ -4571,8 +4553,6 @@ class IPCHandlers {
       this.connectorManager?.accountChanged();
       this._calendarAccountsChanged({ retryOnly: !accountChanged && !calendarLoginsClaimed });
       void this.connectorManager?.notifyStatusChanged();
-      void this.metaActivation?.flush();
-      void this.productEvents?.flush();
       return { success: true };
     });
 
@@ -4651,15 +4631,8 @@ class IPCHandlers {
             remoteDeletionConfirmed,
           });
           if (completedDeletion?.generation === state.generation) completedDeletion = null;
-          let productEventsFailure;
-          try {
-            this.productEvents?.purge(accountId);
-          } catch (error) {
-            productEventsFailure = error;
-          }
           this._calendarAccountsChanged();
           this.audioStorageManager.deleteAudioForTranscriptions(result.deletedTranscriptionIds);
-          this.metaActivation?.purge(accountId);
           this.notifyVectorChanges();
           for (const noteId of result.deletedNoteIds) {
             this._asyncMirrorDelete(noteId, snapshots);
@@ -4677,7 +4650,6 @@ class IPCHandlers {
               error: error.message,
             });
           }
-          if (productEventsFailure) throw productEventsFailure;
           return { success: true, ...withoutOtherAccountsNotes(result) };
         } catch (error) {
           return {
@@ -5957,47 +5929,6 @@ class IPCHandlers {
       return this.clipboardManager.writeClipboard(text, event.sender);
     });
 
-    ipcMain.handle("leaderboard-copy-image", async (_event, dataUrl) => {
-      try {
-        const { clipboard, nativeImage } = require("electron");
-        const image = nativeImage.createFromBuffer(decodeLeaderboardPngDataUrl(dataUrl));
-        if (image.isEmpty()) throw new Error("Leaderboard image could not be decoded");
-        clipboard.writeImage(image);
-        return { success: true };
-      } catch (error) {
-        debugLogger.error(
-          "Failed to copy leaderboard image",
-          { error: error.message },
-          "analytics"
-        );
-        return { success: false, error: error.message };
-      }
-    });
-
-    ipcMain.handle("leaderboard-save-image", async (event, dataUrl, suggestedName) => {
-      try {
-        const { dialog } = require("electron");
-        const parentWindow = BrowserWindow.fromWebContents(event.sender);
-        const options = {
-          defaultPath: leaderboardImageFilename(suggestedName),
-          filters: [{ name: "PNG image", extensions: ["png"] }],
-        };
-        const result = parentWindow
-          ? await dialog.showSaveDialog(parentWindow, options)
-          : await dialog.showSaveDialog(options);
-        if (result.canceled || !result.filePath) return { success: true, canceled: true };
-        await fs.promises.writeFile(result.filePath, decodeLeaderboardPngDataUrl(dataUrl));
-        return { success: true, canceled: false };
-      } catch (error) {
-        debugLogger.error(
-          "Failed to save leaderboard image",
-          { error: error.message },
-          "analytics"
-        );
-        return { success: false, error: error.message };
-      }
-    });
-
     ipcMain.handle("check-paste-tools", async () => {
       return this.clipboardManager.checkPasteTools();
     });
@@ -6842,19 +6773,8 @@ class IPCHandlers {
       )
         return;
       if (process.env.NODE_ENV === "development") return app.quit();
-      // Once Squirrel.Mac holds a downloaded update it installs it on this quit regardless
-      // of any flag, so the updater owns that restart instead of racing app.relaunch().
-      if (this.updateManager.hasStagedUpdate()) {
-        const { success } = await this.updateManager.restartIntoStagedUpdate().catch((error) => {
-          debugLogger.error("Restart into staged update failed", { error: error.message });
-          return { success: false };
-        });
-        if (success) return;
-      }
-      this.updateManager.deferInstallOnQuit();
       const { launcherPath, args } = getRelaunchOptions({
         argv: process.argv,
-        protocol: this.oauthProtocol,
         appImagePath: process.env.APPIMAGE,
       });
       if (launcherPath) {
@@ -6875,7 +6795,6 @@ class IPCHandlers {
     ipcMain.handle("cleanup-app", async (event, expectedGeneration) => {
       if (expectedGeneration !== undefined && !tokenStore.beginDeviceErase(expectedGeneration))
         return AUTH_CONTEXT_CHANGED;
-      oauthDeepLinkGuard.clearPendingSignIn();
       const fs = require("fs");
       const os = require("os");
       const errors = [];
@@ -6942,23 +6861,6 @@ class IPCHandlers {
         const { describeError } = require("./connectors/errorSummary");
         const { errorName, errorCode } = describeError(e);
         errors.push(`Connector revoke: ${errorCode ?? errorName}`);
-      }
-
-      try {
-        this.metaActivation?.dispose();
-        this.metaActivation = null;
-        const activationPath = path.join(app.getPath("userData"), "meta-activation.db");
-        for (const suffix of ["", "-wal", "-shm"])
-          fs.rmSync(activationPath + suffix, { force: true });
-      } catch (e) {
-        errors.push(`Activation data cleanup: ${e.message}`);
-      }
-      try {
-        this.productEvents?.dispose();
-        this.productEvents = null;
-        createProductEventsStore(productEventsFile()).erase();
-      } catch (e) {
-        errors.push(`Product events cleanup: ${e.message}`);
       }
 
       // Close DB connection before deleting the file
@@ -9453,43 +9355,6 @@ class IPCHandlers {
       });
     });
 
-    ipcMain.handle("auth-clear-session", async (event, expectedGeneration) => {
-      if (generationChanged(expectedGeneration)) return AUTH_CONTEXT_CHANGED;
-      try {
-        await Promise.race([
-          this.metaActivation?.close(),
-          new Promise((resolve) => setTimeout(resolve, 1500)),
-        ]).catch(() => {});
-        if (generationChanged(expectedGeneration)) return AUTH_CONTEXT_CHANGED;
-        let cookieError;
-        try {
-          const win = BrowserWindow.fromWebContents(event.sender);
-          if (win) {
-            await win.webContents.session.clearStorageData({ storages: ["cookies"] });
-          }
-        } catch (error) {
-          cookieError = error;
-        }
-        // Retire cookie-authorized work even if cookie removal failed, but
-        // never clear a replacement sign-in that arrived while waiting.
-        if (generationChanged(expectedGeneration)) return AUTH_CONTEXT_CHANGED;
-        const tokenState = tokenStore.clear();
-        oauthDeepLinkGuard.clearPendingSignIn();
-        if (cookieError) {
-          if (expectedGeneration === undefined) throw cookieError;
-          return { success: false, error: cookieError.message, tokenState };
-        }
-        return {
-          success: tokenState.success,
-          tokenState,
-          ...(tokenState.success ? {} : { error: "Could not clear persisted bearer token" }),
-        };
-      } catch (error) {
-        debugLogger.error("Failed to clear auth session:", error);
-        return { success: false, error: error.message };
-      }
-    });
-
     ipcMain.handle("auth-get-token", () => tokenStore.get());
     ipcMain.handle("auth-get-token-state", () => tokenStore.getState());
     ipcMain.handle("auth-set-token", (_event, token, expectedGeneration) => {
@@ -9505,19 +9370,7 @@ class IPCHandlers {
           ...tokenStore.getState(),
         };
       }
-      const result = tokenStore.setIfGeneration(token, expectedGeneration);
-      if (result.success) {
-        oauthDeepLinkGuard.clearPendingSignIn();
-      }
-      return result;
-    });
-
-    ipcMain.handle("auth-begin-oauth-signin", () => {
-      const policy = this.effectivePolicyManager?.getCurrent?.();
-      if (policy?.localOnly || policy?.code === "DEVICE_POLICY_INVALID") {
-        throw new Error("Sign-in is disabled by device policy");
-      }
-      return oauthDeepLinkGuard.beginSignIn();
+      return tokenStore.setIfGeneration(token, expectedGeneration);
     });
 
     // In production, VITE_* env vars aren't available in the main process because
@@ -9765,122 +9618,6 @@ class IPCHandlers {
       tokenStore,
       logger: debugLogger,
     });
-    const backgroundCloudApiRequest = createCloudApiRequestHandler({
-      getApiUrl,
-      getAppVersion: () => app.getVersion(),
-      getWorkspaceId: getActiveWorkspaceId,
-      tokenStore,
-      proxyFetch: (url, init) => proxyFetch(url, { ...init, signal: AbortSignal.timeout(10_000) }),
-    });
-    // Collectors have no renderer IPC operation to own their policy checks or
-    // cancellation, but their uploads follow the same backup rules as sync.
-    const requestBackgroundCloudApi = createProductHandler(
-      "cloud-api-request",
-      (_event, opts) => backgroundCloudApiRequest(opts),
-      true
-    );
-    const handleBackgroundCloudApiRequest = async (opts) => {
-      const origin = this.effectivePolicyManager.getCurrent();
-      const result = await requestBackgroundCloudApi(undefined, opts);
-      if (result?.code !== "DEVICE_POLICY_BLOCKED") return result;
-      const current = this.effectivePolicyManager.getCurrent();
-      // A settled backup denial has the API's discard semantics. Loading or a
-      // replacement identity only delays the original account's pending facts.
-      if (
-        current.success &&
-        current.policy?.dataRetention.cloudBackupAllowed === false &&
-        current.accountId === origin.accountId &&
-        current.authGeneration === opts.expectedAuthGeneration &&
-        origin.authGeneration === opts.expectedAuthGeneration
-      ) {
-        return { ...result, status: 403, code: "POLICY_CLOUD_BACKUP_BLOCKED" };
-      }
-      return result;
-    };
-    try {
-      const ActivationDatabase = require("better-sqlite3");
-      const activationDb = new ActivationDatabase(
-        path.join(app.getPath("userData"), "meta-activation.db")
-      );
-      activationDb.pragma("foreign_keys = ON");
-      this.metaActivation = new MetaActivation({
-        db: activationDb,
-        getScope: () =>
-          accountScopeBinding.resolveActiveAccountScope({
-            ...tokenStore.getState(),
-            binding: accountScopeBinding.read(),
-          }),
-        request: handleBackgroundCloudApiRequest,
-        logger: debugLogger,
-      });
-      this.metaActivation.start();
-      // A machine that slept through the hourly re-sync takes server time
-      // again on wake, before its next batch.
-      powerMonitor.on("resume", () => void this.metaActivation?.resync());
-    } catch {
-      // Marketing bookkeeping must never prevent ordinary dictation/startup.
-      debugLogger.warn("Activation storage unavailable");
-    }
-    // Dashboard funnel milestones (app sign-in, onboarding completion). Like
-    // activation, it must never stand in the way of dictation or startup.
-    try {
-      this.productEvents = new ProductEvents({
-        store: createProductEventsStore(productEventsFile()),
-        getScope: () =>
-          accountScopeBinding.resolveActiveAccountScope({
-            ...tokenStore.getState(),
-            binding: accountScopeBinding.read(),
-          }),
-        request: handleBackgroundCloudApiRequest,
-        getAppVersion: () => app.getVersion(),
-        logger: debugLogger,
-      });
-      void this.productEvents.flush();
-    } catch {
-      debugLogger.warn("Product events storage unavailable");
-    }
-    ipcMain.handle("product-events-record-app-session", (_event, context) =>
-      this.productEvents?.recordAppSession(context)
-    );
-    ipcMain.handle("product-events-record-onboarding-completed", (_event, completion) =>
-      this.productEvents?.recordOnboardingCompleted(completion)
-    );
-    ipcMain.handle("product-events-record-dictation", (_event, dictation) => {
-      const startedAt = Date.parse(dictation?.startedAt);
-      // History's recovery fallback uses the current account. A funnel fact
-      // needs a proven live origin instead, including an explicitly guest one.
-      if (
-        !Number.isFinite(startedAt) ||
-        startedAt < this.databaseManager._accountTrackedSince ||
-        startedAt > Date.now()
-      ) {
-        return;
-      }
-      const accountId = this.databaseManager._accountSpokenUnder(dictation.startedAt);
-      if (!accountId) return;
-      return this.productEvents?.recordDictationCompleted(
-        {
-          ...dictation,
-          // While onboarding holds the app only its try-it dictation can run.
-          practice: this.windowManager?.isOnboardingActive() !== false,
-        },
-        { accountId, authGeneration: null }
-      );
-    });
-    ipcMain.handle("activation-close", async () => {
-      await Promise.race([
-        this.metaActivation?.close(),
-        new Promise((resolve) => setTimeout(resolve, 1500)),
-      ]).catch(() => {});
-    });
-    ipcMain.handle("activation-begin", () => this.metaActivation?.begin() ?? null);
-    ipcMain.handle("activation-stop", (_event, id) => {
-      if (typeof id === "string") this.metaActivation?.stopCapture(id);
-    });
-    ipcMain.handle("activation-finish", (_event, id, words) =>
-      this.metaActivation?.finish(id, words)
-    );
-    ipcMain.handle("activation-cancel", (_event, id) => this.metaActivation?.cancel(id));
     const getScope = () => {
       const state = tokenStore.getState();
       const active = accountScopeBinding.resolveActiveAccountScope({
@@ -17281,90 +17018,6 @@ class IPCHandlers {
       }
     };
 
-    ipcMain.handle("cloud-checkout", (event, opts, expectedAuthGeneration) =>
-      fetchStripeUrl(
-        event,
-        "/api/stripe/checkout",
-        "Cloud checkout error",
-        opts || undefined,
-        expectedAuthGeneration
-      )
-    );
-
-    ipcMain.handle("cloud-billing-portal", (event, expectedAuthGeneration) =>
-      fetchStripeUrl(
-        event,
-        "/api/stripe/portal",
-        "Cloud billing portal error",
-        undefined,
-        expectedAuthGeneration
-      )
-    );
-
-    ipcMain.handle("cloud-switch-plan", async (event, opts) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-        const response = await proxyFetch(`${apiUrl}/api/stripe/switch-plan`, {
-          method: "POST",
-          headers: { ...authHeader, "Content-Type": "application/json" },
-          body: JSON.stringify(opts),
-        });
-
-        if (response.status === 401) {
-          return { success: false, error: "Session expired", code: "AUTH_EXPIRED" };
-        }
-        if (response.status === 503) {
-          return { success: false, error: "Request timed out", code: "SERVER_ERROR" };
-        }
-
-        const data = await response.json();
-        if (!response.ok) {
-          return { success: false, error: data.error || "Failed to switch plan" };
-        }
-        return data;
-      } catch (error) {
-        debugLogger.error(`Cloud switch plan error: ${error.message}`);
-        return { success: false, error: error.message };
-      }
-    });
-
-    ipcMain.handle("cloud-preview-switch", async (event, opts) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-        const response = await proxyFetch(`${apiUrl}/api/stripe/preview-switch`, {
-          method: "POST",
-          headers: { ...authHeader, "Content-Type": "application/json" },
-          body: JSON.stringify(opts),
-        });
-
-        if (response.status === 401) {
-          return { success: false, error: "Session expired", code: "AUTH_EXPIRED" };
-        }
-        if (response.status === 503) {
-          return { success: false, error: "Request timed out", code: "SERVER_ERROR" };
-        }
-
-        const data = await response.json();
-        if (!response.ok) {
-          return { success: false, error: data.error || "Failed to preview plan change" };
-        }
-        return { success: true, ...data };
-      } catch (error) {
-        debugLogger.error(`Cloud preview switch error: ${error.message}`);
-        return { success: false, error: error.message };
-      }
-    });
-
     handleRemoteProduct("cloud-api-request", async (_event, opts) => {
       const operation = this._productRequestContext.getStore();
       if (
@@ -17417,17 +17070,6 @@ class IPCHandlers {
       }
       return handleCloudApiRequest(opts);
     });
-    ipcMain.handle("affiliate-get-candidate", () => ({
-      config: affiliateLinks.configuration(),
-      candidate: affiliateLinks.candidateForCurrentAccount(),
-      generation: tokenStore.getState().generation,
-    }));
-    ipcMain.handle("affiliate-save-candidate", (_event, input) =>
-      affiliateLinks.saveCandidate(input)
-    );
-    ipcMain.handle("affiliate-resolve-link", (_event, link, generation) =>
-      affiliateLinks.resolveLink(link, generation)
-    );
 
     ipcMain.handle("get-stt-config", handleSttConfigRequest);
 
@@ -18139,116 +17781,6 @@ class IPCHandlers {
       }
     );
 
-    ipcMain.handle("get-referral-stats", async (event) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) {
-          throw new Error("OpenWhispr API URL not configured");
-        }
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) {
-          throw new Error("Not authenticated");
-        }
-
-        const response = await proxyFetch(`${apiUrl}/api/referrals/stats`, {
-          headers: {
-            ...authHeader,
-          },
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            throw new Error("Unauthorized - please sign in");
-          }
-          if (response.status === 503) {
-            throw new Error("Service temporarily unavailable");
-          }
-          throw new Error(`Failed to fetch referral stats: ${response.status}`);
-        }
-
-        const data = await response.json();
-        return data;
-      } catch (error) {
-        debugLogger.error("Error fetching referral stats:", error);
-        throw error;
-      }
-    });
-
-    ipcMain.handle("send-referral-invite", async (event, email) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) {
-          throw new Error("OpenWhispr API URL not configured");
-        }
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) {
-          throw new Error("Not authenticated");
-        }
-
-        const response = await proxyFetch(`${apiUrl}/api/referrals/invite`, {
-          method: "POST",
-          headers: {
-            ...authHeader,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ email }),
-        });
-
-        if (!response.ok) {
-          let errorMessage = `Failed to send invite: ${response.status}`;
-          try {
-            const errorData = await response.json();
-            if (errorData.error) errorMessage = errorData.error;
-          } catch (_) {}
-          throw new Error(errorMessage);
-        }
-
-        const data = await response.json();
-        return data;
-      } catch (error) {
-        debugLogger.error("Error sending referral invite:", error);
-        throw error;
-      }
-    });
-
-    ipcMain.handle("get-referral-invites", async (event) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) {
-          throw new Error("OpenWhispr API URL not configured");
-        }
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) {
-          throw new Error("Not authenticated");
-        }
-
-        const response = await proxyFetch(`${apiUrl}/api/referrals/invites`, {
-          headers: {
-            ...authHeader,
-          },
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            throw new Error("Unauthorized - please sign in");
-          }
-          if (response.status === 503) {
-            throw new Error("Service temporarily unavailable");
-          }
-          throw new Error(`Failed to fetch referral invites: ${response.status}`);
-        }
-
-        const data = await response.json();
-        return data;
-      } catch (error) {
-        debugLogger.error("Error fetching referral invites:", error);
-        throw error;
-      }
-    });
-
     ipcMain.handle("get-model-cache-root", () => {
       const { getCacheRoot } = require("./modelDirUtils");
       return getCacheRoot();
@@ -18328,49 +17860,8 @@ class IPCHandlers {
       }
     });
 
-    ipcMain.handle("check-for-updates", async () => {
-      return this.updateManager.checkForUpdates();
-    });
-
-    ipcMain.handle("download-update", async () => {
-      return this.updateManager.downloadUpdate();
-    });
-
-    ipcMain.handle("install-update", async () => {
-      return this.updateManager.installUpdate();
-    });
-
     ipcMain.handle("get-app-version", async () => {
-      return this.updateManager.getAppVersion();
-    });
-
-    ipcMain.handle("get-post-migration-state", () => ({
-      justMigrated: postMigrationDetector.isReturningFromOldBundle(),
-    }));
-
-    ipcMain.handle("get-oauth-protocol-registered", () => this.oauthProtocolRegistered);
-
-    ipcMain.handle("get-oauth-protocol", () => this.oauthProtocol);
-
-    ipcMain.handle("mark-bundle-migrated", () => {
-      postMigrationDetector.markBundleMigrated();
-    });
-
-    ipcMain.handle("mark-bundle-migration-dismissed", () => {
-      postMigrationDetector.markBundleMigrationDismissed();
-    });
-
-    ipcMain.handle("get-update-status", async () => {
-      return this.updateManager.getUpdateStatus();
-    });
-
-    ipcMain.handle("get-update-info", async () => {
-      return this.updateManager.getUpdateInfo();
-    });
-
-    ipcMain.handle("set-auto-updates-enabled", async (_event, enabled) => {
-      this.updateManager.setAutoUpdatesEnabled(enabled === true);
-      return { success: true };
+      return app.getVersion();
     });
 
     const fetchStreamingToken = async (event) => {

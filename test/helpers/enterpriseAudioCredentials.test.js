@@ -14,7 +14,6 @@ const {
   importEnterpriseAudioBootstrap,
   removeClaimedBootstraps,
 } = require("../../src/helpers/enterpriseAudioBootstrap");
-const { parseEnterpriseAudioDeepLink } = require("../../src/helpers/enterpriseAudioDeepLink");
 
 function encryption() {
   const key = crypto.randomBytes(32);
@@ -359,22 +358,4 @@ test("a failed import that can't be restored deletes its claimed plaintext", asy
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }
-});
-
-test("enterprise audio deep links carry references only and never credentials or arbitrary endpoints", () => {
-  const url =
-    "openwhispr://enterprise-audio-test?workspaceId=11111111-2222-4333-8444-555555555555&provider=openai-compatible";
-  assert.deepEqual(parseEnterpriseAudioDeepLink(url), {
-    workspaceId: "11111111-2222-4333-8444-555555555555",
-    provider: "openai-compatible",
-  });
-  for (const invalid of [
-    url + "&key=secret",
-    url + "&endpoint=https://evil.test",
-    url + "&provider=azure",
-    url + "#secret",
-    url.replace("openwhispr:", "https:"),
-    url.replace("openai-compatible", "bedrock"),
-  ])
-    assert.equal(parseEnterpriseAudioDeepLink(invalid), null);
 });
