@@ -214,20 +214,3 @@ test("ordinary dictation still gets cleaned up while the assistant is blocked", 
   assert.deepEqual(reasoningCalls, [APPROVED]);
   assert.match(text, /CLEANED:/);
 });
-
-test("a translation that skips a blocked cleanup says so", async (t) => {
-  const { manager } = await loadManagedLlmManager(t, {
-    cleanupModel: BLOCKED,
-    useDictationAgent: false,
-    useDictationTranslation: true,
-    translationMode: "local",
-    translationProvider: "qwen",
-    translationModel: APPROVED,
-    translationTargetLanguage: "fr",
-  });
-  manager.translationRequested = true;
-
-  await manager.processTranscription("hello there", "test");
-
-  assert.equal(manager.pendingCleanupFailure?.messageKey, "models.policy.modelBlocked");
-});

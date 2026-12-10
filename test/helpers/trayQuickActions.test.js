@@ -20,7 +20,6 @@ function createTrayManager(calls, { dictating = false, meetingRefusal = null } =
     isDictating: () => dictating,
     sendStartDictation: () => calls.push("start-dictation"),
     sendStopDictation: () => calls.push("stop-dictation"),
-    openAgentWindow: () => calls.push("assistant"),
     startManualMeeting: (options) => calls.push(`meeting from ${options?.startSource}`),
     getMeetingRecordingRefusal: () => meetingRefusal,
   };
@@ -29,24 +28,17 @@ function createTrayManager(calls, { dictating = false, meetingRefusal = null } =
 
 test("the tray menu leads with the dictation pill's quick actions", () => {
   const calls = [];
-  const [listen, assistant, meeting, separator] =
-    createTrayManager(calls).buildContextMenuTemplate();
+  const [listen, meeting, separator] = createTrayManager(calls).buildContextMenuTemplate();
 
   assert.deepEqual(
-    [listen.label, assistant.label, meeting.label, separator.type],
-    [
-      "app.commandMenu.startListening",
-      "app.commandMenu.askAssistant",
-      "app.commandMenu.startMeetingRecording",
-      "separator",
-    ]
+    [listen.label, meeting.label, separator.type],
+    ["app.commandMenu.startListening", "app.commandMenu.startMeetingRecording", "separator"]
   );
 
   listen.click();
-  assistant.click();
   meeting.click();
-  // Each starts in the main process; the assistant opens its own window.
-  assert.deepEqual(calls, ["start-dictation", "assistant", "meeting from tray"]);
+  // Each starts in the main process.
+  assert.deepEqual(calls, ["start-dictation", "meeting from tray"]);
 });
 
 test("the tray's listen item stops the recording it reflects", () => {

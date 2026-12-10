@@ -1,14 +1,13 @@
 import { memo, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { useTranslation } from "react-i18next";
-import { BookOpen, Languages, Wand2 } from "../icons";
+import { BookOpen, Wand2 } from "../icons";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { ProviderTabs } from "../ui/ProviderTabs";
 import { SettingsPanel, SettingsPanelRow, SettingsRow, SectionHeader } from "../ui/SettingsSection";
 import { Toggle } from "../ui/toggle";
 import { useToast } from "../ui/useToast";
 import PromptStudio from "../ui/PromptStudio";
-import DictationTranslationSettings from "./DictationTranslationSettings";
 import DictationCleanupSettings from "./DictationCleanupSettings";
 import GpuDeviceSelector from "./GpuDeviceSelector";
 import InferenceConfigEditor from "./InferenceConfigEditor";
@@ -99,7 +98,6 @@ const LlmsTabs = memo(function LlmsTabs({ navigation }: { navigation: SettingsNa
   const content = useMemo(
     () => ({
       dictationCleanup: <CleanupSettings />,
-      dictationTranslation: <DictationTranslationSettings />,
       noteFormatting: <NoteFormattingSettings />,
     }),
     []
@@ -109,7 +107,6 @@ const LlmsTabs = memo(function LlmsTabs({ navigation }: { navigation: SettingsNa
   const subTabs = useMemo(
     () => [
       { id: "dictationCleanup", name: t("settingsPage.llms.tabs.dictationCleanup") },
-      { id: "dictationTranslation", name: t("settingsPage.llms.tabs.dictationTranslation") },
       { id: "noteFormatting", name: t("settingsPage.llms.tabs.noteFormatting") },
     ],
     [t]
@@ -127,15 +124,11 @@ const LlmsTabs = memo(function LlmsTabs({ navigation }: { navigation: SettingsNa
         onSelect={(id) => selectTab(id as LlmTab)}
         renderIcon={(id) => {
           if (id === "dictationCleanup") return <Wand2 className="w-3.5 h-3.5" />;
-          if (id === "dictationTranslation") return <Languages className="w-3.5 h-3.5" />;
           return <BookOpen className="w-3.5 h-3.5" />;
         }}
       />
       {(tab === "dictationCleanup" || visitedTabs.has("dictationCleanup")) && (
         <TabPanel active={tab === "dictationCleanup"}>{content.dictationCleanup}</TabPanel>
-      )}
-      {(tab === "dictationTranslation" || visitedTabs.has("dictationTranslation")) && (
-        <TabPanel active={tab === "dictationTranslation"}>{content.dictationTranslation}</TabPanel>
       )}
       {(tab === "noteFormatting" || visitedTabs.has("noteFormatting")) && (
         <TabPanel active={tab === "noteFormatting"}>{content.noteFormatting}</TabPanel>

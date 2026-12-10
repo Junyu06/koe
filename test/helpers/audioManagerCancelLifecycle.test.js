@@ -393,27 +393,6 @@ async function loadCancelGuardManagerClass(t) {
         export const resolvePrompt = () => "agent prompt";
         export const appendScreenContextSuffix = (prompt) => prompt;
       `,
-      "/dictationAgentInference": `
-        export const resolveDictationAgentInference = () => ({
-          reachable: false,
-          model: "",
-          displayProvider: "none",
-          config: {},
-        });
-        export const resolveDictationAgentVisionInference = () => ({
-          active: false,
-          model: "",
-          config: {},
-        });
-      `,
-      "/dictationTranslationInference": `
-        export const resolveDictationTranslationInference = () => ({
-          reachable: false,
-          model: "",
-          displayProvider: "none",
-          config: {},
-        });
-      `,
     },
   });
   const originalNavigator = globalThis.navigator;

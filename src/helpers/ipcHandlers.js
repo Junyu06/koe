@@ -10694,10 +10694,7 @@ class IPCHandlers {
       let retriesOnCloud = false;
       try {
         let result;
-        const preferredLanguage =
-          recording.route_kind === "translation"
-            ? settings?.translationSourceLanguage
-            : settings?.preferredLanguage;
+        const preferredLanguage = settings?.preferredLanguage;
         const language =
           preferredLanguage && preferredLanguage !== "auto"
             ? preferredLanguage.split("-")[0]
@@ -18789,39 +18786,6 @@ class IPCHandlers {
         return { isConnected: false, sessionId: null };
       }
       return this.cortiStreaming.getStatus();
-    });
-
-    ipcMain.handle("update-translation-hotkey", async (_event, hotkey) => {
-      const hotkeyManager = this.windowManager.hotkeyManager;
-      const translationCallback = this.windowManager._translationHotkeyCallback;
-      if (!translationCallback) {
-        return { success: false };
-      }
-
-      if (!hotkey) {
-        const removed = await hotkeyManager.unregisterSlot("translation");
-        if (removed === false) return { success: false };
-        this.environmentManager.saveTranslationKey?.("");
-        this.windowManager.reconcileNativeKeyListeners();
-        this._notifyHotkeyChanged("");
-        return { success: true, message: "Translation hotkey cleared" };
-      }
-
-      const result = await hotkeyManager.registerSlot("translation", hotkey, translationCallback, {
-        atomic: true,
-      });
-      this.windowManager.reconcileNativeKeyListeners();
-      if (result.success) {
-        this.environmentManager.saveTranslationKey?.(hotkey);
-        this._notifyHotkeyChanged(hotkey);
-        return { success: true, message: `Translation hotkey updated to: ${hotkey}` };
-      }
-
-      return { success: false, message: result.error };
-    });
-
-    ipcMain.handle("get-translation-key", async () => {
-      return this.environmentManager.getTranslationKey?.() || "";
     });
 
     // Provider-neutral availability over the shared calendar cache.

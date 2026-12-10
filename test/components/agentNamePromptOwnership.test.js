@@ -25,8 +25,6 @@ async function setup(t) {
     "/hooks/useDialogs": `export const useDialogs=()=>({alertDialog:{},showAlertDialog(){},hideAlertDialog(){}});`,
     "./dialog": `export const AlertDialog=()=>null;`,
     "/services/ReasoningService": `export default {processText(...args){const request=globalThis.__namePrompt.begin(args);return request.promise;}};`,
-    "/helpers/dictationAgentInference": `export const resolveDictationAgentInference=()=>({reachable:true,model:"agent",displayProvider:"openwhispr",config:{provider:"openwhispr"}});`,
-    "/helpers/dictationTranslationInference": `export const resolveDictationTranslationInference=()=>({reachable:true,model:"translate",displayProvider:"openwhispr",config:{provider:"openwhispr"}});`,
   };
   seen.begin = (args) => {
     const request = { ...deferred(), args };

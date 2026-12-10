@@ -130,7 +130,6 @@ for (const switches of [
     const state = store.useSettingsStore.getState();
     assert.equal(state.useCleanupModel, switches.cleanup);
     assert.equal(state.useDictationAgent, switches.assistant);
-    assert.equal(state.useDictationTranslation, false);
     assertRow(
       store,
       DICTATION_CLEANUP_SCOPES,

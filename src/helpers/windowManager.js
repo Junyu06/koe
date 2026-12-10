@@ -1090,10 +1090,6 @@ class WindowManager {
     this._sendDictationToggle("toggle-dictation", "dictation");
   }
 
-  sendToggleTranslation() {
-    this._sendDictationToggle("toggle-translation", "translation");
-  }
-
   // The pill explains a refused meeting start the way it explains a refused
   // tray action: the start may have come from a hotkey with nothing else shown.
   sendMeetingStartRefused(code) {

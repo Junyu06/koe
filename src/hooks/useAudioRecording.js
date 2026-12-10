@@ -154,9 +154,6 @@ export const useAudioRecording = (toast, options = {}) => {
   // This window has seen the weekly Cloud limit used up, so a batch dictation
   // checks before recording one the API would refuse.
   const cloudLimitSeenRef = useRef(false);
-  const lastStartOptionsRef = useRef({
-    translationRequested: false,
-  });
   const {
     onToggle,
     dismissDictationError,
@@ -263,9 +260,8 @@ export const useAudioRecording = (toast, options = {}) => {
   );
 
   const performStartRecording = useCallback(
-    async ({ translationRequested = false } = {}) => {
+    async () => {
       if (startLockRef.current) return false;
-      lastStartOptionsRef.current = { translationRequested };
       startLockRef.current = true;
       stopRequestedDuringStartRef.current = false;
       pushForceStoppedRef.current = false;
@@ -330,11 +326,10 @@ export const useAudioRecording = (toast, options = {}) => {
 
         demoKindRef.current = getOnboardingDemoKind(false);
         audioManagerRef.current.resetRecordingCaptures();
-        audioManagerRef.current.setTranslationRequested(translationRequested);
 
         // Tone & Style names the app being dictated into while the user speaks,
         // for cleanup.
-        if (getSettings().toneStyleEnabled && !translationRequested) {
+        if (getSettings().toneStyleEnabled) {
           audioManagerRef.current.beginToneStyleCapture();
         }
 
@@ -644,7 +639,7 @@ export const useAudioRecording = (toast, options = {}) => {
           label: t("common.retry"),
           icon: "retry",
           dismissOnClick: false,
-          onClick: onRetry ? retry : () => performStartRecording(lastStartOptionsRef.current),
+          onClick: onRetry ? retry : () => performStartRecording(),
         },
       ];
 
@@ -1205,28 +1200,6 @@ export const useAudioRecording = (toast, options = {}) => {
           await persistencePromise;
         }
       },
-      onTranslationFallback: ({ reason, error }) => {
-        // Fail-open: the raw text was still pasted; the toast removes the silence.
-        if (error?.messageKey) {
-          toast({
-            title: t("hooks.audioRecording.translationFallback.failedTitle"),
-            ...providerErrorToastProps(error, t),
-            variant: "destructive",
-          });
-          return;
-        }
-        toast({
-          title:
-            reason === "unreachable"
-              ? t("hooks.audioRecording.translationFallback.unreachableTitle")
-              : t("hooks.audioRecording.translationFallback.failedTitle"),
-          description:
-            reason === "unreachable"
-              ? t("hooks.audioRecording.translationFallback.unreachableDescription")
-              : t("hooks.audioRecording.translationFallback.failedDescription"),
-          variant: "destructive",
-        });
-      },
       onRouteFenced: ({ saved, kind }) => {
         reportWorkspaceChanged(saved, kind);
       },
@@ -1301,7 +1274,7 @@ export const useAudioRecording = (toast, options = {}) => {
     };
     window.addEventListener("storage", onFourierPreferenceChange);
 
-    const handleToggle = async ({ translationRequested = false } = {}) => {
+    const handleToggle = async () => {
       if (!audioManagerRef.current) return;
       const currentState = audioManagerRef.current.getState();
 
@@ -1310,7 +1283,7 @@ export const useAudioRecording = (toast, options = {}) => {
       if (startLockRef.current || currentState.isRecording) {
         await performStopRecording();
       } else if (canStartDictation(currentState)) {
-        await performStartRecording({ translationRequested });
+        await performStartRecording();
       }
     };
 
@@ -1324,11 +1297,6 @@ export const useAudioRecording = (toast, options = {}) => {
 
     const disposeToggle = window.electronAPI.onToggleDictation(() => {
       handleToggle();
-      onToggle?.();
-    });
-
-    const disposeTranslationToggle = window.electronAPI.onToggleTranslation?.(() => {
-      handleToggle({ translationRequested: true });
       onToggle?.();
     });
 
@@ -1400,7 +1368,6 @@ export const useAudioRecording = (toast, options = {}) => {
       window.removeEventListener("storage", onFourierPreferenceChange);
       unsubscribeRecordingOwner();
       disposeToggle?.();
-      disposeTranslationToggle?.();
       disposeStart?.();
       disposePrepare?.();
       disposeCancelPreparation?.();
@@ -1488,9 +1455,9 @@ export const useAudioRecording = (toast, options = {}) => {
     return () => clearInterval(interval);
   }, [getAudioLevel, isRecording]);
 
-  const toggleListening = async ({ translationRequested = false } = {}) => {
+  const toggleListening = async () => {
     if (!isRecording && !isProcessing && !isPasting) {
-      await performStartRecording({ translationRequested });
+      await performStartRecording();
     } else if (isRecording) {
       await performStopRecording();
     }

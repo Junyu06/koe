@@ -25,7 +25,6 @@ const PERSISTED_KEYS = [
   "LLAMA_GPU_BACKEND",
   "LLAMA_VULKAN_ENABLED",
   "DICTATION_KEY",
-  "TRANSLATION_KEY",
   "MEETING_KEY",
   "ACTIVATION_MODE",
   "FLOATING_ICON_AUTO_HIDE",
@@ -452,16 +451,6 @@ class EnvironmentManager {
 
   saveDictationKey(key) {
     const result = this._saveKey("DICTATION_KEY", key);
-    this.saveAllKeysToEnvFile().catch(() => {});
-    return result;
-  }
-
-  getTranslationKey() {
-    return this._getKey("TRANSLATION_KEY");
-  }
-
-  saveTranslationKey(key) {
-    const result = this._saveKey("TRANSLATION_KEY", key);
     this.saveAllKeysToEnvFile().catch(() => {});
     return result;
   }

@@ -1123,29 +1123,19 @@ test("retry: AssemblyAI Dictation goes to the Dictation API and hands back its r
   }
 });
 
-test("retry: the recorded route chooses the recognition language and forwards dictionary hints", async (t) => {
-  const db = fakeThis.databaseManager;
-  const row = db.getTranscriptionById(7);
+test("retry: the dictation language is the recognition language and dictionary hints go along", async (t) => {
   const keyterms = ["Quetzalcóatl", "Amaya"];
   t.after(() => {
-    delete row.route_kind;
     fetchResponse = defaultFetchResponse;
   });
   fetchResponse = dictationResponse({ text: "hola" });
-  for (const [kind, source, expected] of [
-    ["translation", "es-MX", ["es"]],
-    ["translation", "auto", undefined],
-    ["translation", undefined, undefined],
-    [null, "es-MX", ["en"]],
+  for (const [preferredLanguage, expected] of [
+    ["en-US", ["en"]],
+    ["es-MX", ["es"]],
+    ["auto", undefined],
   ]) {
-    row.route_kind = kind;
     fetches.length = 0;
-    const result = await invoke({
-      ...ASSEMBLYAI_DICTATION,
-      preferredLanguage: "en-US",
-      translationSourceLanguage: source,
-      keyterms,
-    });
+    const result = await invoke({ ...ASSEMBLYAI_DICTATION, preferredLanguage, keyterms });
     assert.equal(result.success, true);
     assert.equal(fetches.length, 1);
     const config = JSON.parse(await fetches[0].init.body.get("config").text());

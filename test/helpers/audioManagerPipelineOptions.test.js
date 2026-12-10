@@ -87,7 +87,6 @@ test("combined cleanup options honor every eligibility guard and use the actual 
     { settings: { useCleanupModel: false } },
     { settings: { cleanupMode: "local" } },
     { settings: { cleanupCloudMode: "byok" } },
-    { manager: { translationRequested: true } },
     { manager: { sttConfig: {} } },
   ];
   for (const entry of blocked) {
@@ -95,7 +94,6 @@ test("combined cleanup options honor every eligibility guard and use the actual 
     Object.assign(
       manager,
       {
-        translationRequested: false,
         sttConfig: { orukeetPipeline: "gemma12" },
       },
       entry.manager
@@ -108,7 +106,6 @@ test("combined cleanup options honor every eligibility guard and use the actual 
   }
   useSettingsStore.setState(good);
   Object.assign(manager, {
-    translationRequested: false,
     sttConfig: { orukeetPipeline: "gemma12" },
   });
   const policy = {

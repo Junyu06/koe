@@ -102,7 +102,6 @@ export function applyLocalSetupSettings(plan: LocalSetupPlan, switches: LocalSet
   } else {
     writeScopes(cleanupScopes, null);
     s.setUseCleanupModel(false);
-    s.setUseDictationTranslation(false);
   }
 
   const assistant = row("assistant");

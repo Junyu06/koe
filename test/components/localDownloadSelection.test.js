@@ -8,7 +8,7 @@ const {
   installHostDom,
 } = require("../lib/rendererTestHarness");
 
-test("download selection leases reject reconfiguration, track H2/H6 scope toggles, and retain hidden/closed scoped completion", async (t) => {
+test("download selection leases reject reconfiguration, track H2 scope toggles, and retain hidden/closed scoped completion", async (t) => {
   let root;
   t.after(async () => {
     if (root) await React.act(async () => root.unmount());
@@ -90,10 +90,6 @@ test("download selection leases reject reconfiguration, track H2/H6 scope toggle
       cleanupProvider: "qwen",
       cleanupModel: "",
       useCleanupModel: true,
-      useDictationTranslation: true,
-      translationMode: "local",
-      translationProvider: "qwen",
-      translationModel: "",
       enterpriseSetupMode: "manual",
     });
     policy.setState({ status: "unmanaged", policy: null });
@@ -147,18 +143,6 @@ test("download selection leases reject reconfiguration, track H2/H6 scope toggle
     state.selections,
     ["qwen3.5-9b-q4_k_m"],
     "H2: download started while cleanup toggle is off still auto-selects on completion"
-  );
-
-  // H6: disabling useDictationTranslation mid-download invalidates the lease.
-  await reset();
-  await render({ selectionScope: "dictationTranslation" });
-  request = await begin();
-  await React.act(async () => store.setState({ useDictationTranslation: false }));
-  await finish(request);
-  assert.deepEqual(
-    state.selections,
-    [],
-    "H6: disabling translation mid-download invalidates the selection lease"
   );
 
   await reset();

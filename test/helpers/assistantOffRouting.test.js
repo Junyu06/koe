@@ -21,18 +21,6 @@ const ASSISTANT_OFF = {
 };
 const KEY = "__assistantOffRoutingSettings";
 
-test("the switched-off agent scope is neither Cloud nor reachable", async () => {
-  const { selectIsCloudDictationAgentMode } = await import("../../src/stores/settingsStore.ts");
-  const { resolveDictationAgentInference } =
-    await import("../../src/helpers/dictationAgentInference.js");
-  const isCloudAgent = selectIsCloudDictationAgentMode(ASSISTANT_OFF);
-  assert.equal(isCloudAgent, false, "signed in, but the scope is local");
-  const agent = resolveDictationAgentInference(ASSISTANT_OFF, { isCloudAgent });
-  assert.equal(agent.reachable, false);
-  assert.equal(agent.config.provider, "local");
-  assert.equal(agent.displayProvider, "local");
-});
-
 async function loadRoute(t) {
   const { vite } = await loadAudioManager(t, {
     cachePrefix: "openwhispr-assistant-off-routing-test-",

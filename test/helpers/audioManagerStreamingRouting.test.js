@@ -447,10 +447,10 @@ test("a cloud upload reports why it was batch instead of the managed Orukeet str
   ]);
 });
 
-// The Cloud batch pipeline end to end: upload, then cleanup or translation.
+// The Cloud batch pipeline end to end: upload, then cleanup.
 async function loadCloudPipeline(
   t,
-  { translationRequested, useCleanupModel, cleanupCloudMode, preferredLanguage = "en" }
+  { useCleanupModel, cleanupCloudMode, preferredLanguage = "en" }
 ) {
   const { createManager, window } = await loadAudioManager(t, {
     cachePrefix: "openwhispr-fallback-cleanup-",
@@ -461,8 +461,6 @@ async function loadCloudPipeline(
       useCleanupModel,
       cleanupCloudMode,
       preferredLanguage,
-      translationSourceLanguage: "en",
-      translationTargetLanguage: "es",
       customPrompts: {},
     },
     mockModules: {
@@ -478,15 +476,6 @@ async function loadCloudPipeline(
         export const resolvePrompt = () => "translation prompt";
         export const appendScreenContextSuffix = (prompt) => prompt;
       `,
-      "/dictationAgentInference": `
-        export const resolveDictationAgentInference = () => ({ reachable: false, config: {} });
-        export const resolveDictationAgentVisionInference = () => ({ active: false, config: {} });
-      `,
-      "/dictationTranslationInference": `
-        export const resolveDictationTranslationInference = () => ({
-          reachable: true, model: "translation-model", config: { provider: "openwhispr" }
-        });
-      `,
     },
   });
   const originalNavigator = globalThis.navigator;
@@ -501,44 +490,22 @@ async function loadCloudPipeline(
     })
   );
   const manager = createManager({
-    translationRequested,
     isDictionaryEcho: () => false,
     getWhisperPrompt: () => null,
     finalizeChineseScript: async (text) => text,
-    processWithReasoningModel: async () => "translated transcript",
   });
   return { manager, window };
 }
 
-for (const { name, translationRequested, useCleanupModel, cleanupCloudMode } of [
+for (const { name, useCleanupModel, cleanupCloudMode } of [
   {
     name: "cloud cleanup",
-    translationRequested: false,
     useCleanupModel: true,
     cleanupCloudMode: "openwhispr",
-  },
-  {
-    name: "cloud translation cleanup",
-    translationRequested: true,
-    useCleanupModel: true,
-    cleanupCloudMode: "openwhispr",
-  },
-  {
-    name: "cloud translation without cleanup",
-    translationRequested: true,
-    useCleanupModel: false,
-    cleanupCloudMode: "openwhispr",
-  },
-  {
-    name: "cloud translation with BYOK cleanup",
-    translationRequested: true,
-    useCleanupModel: true,
-    cleanupCloudMode: "byok",
   },
 ]) {
   test(`batch fallback telemetry survives ${name}`, async (t) => {
     const { manager, window } = await loadCloudPipeline(t, {
-      translationRequested,
       useCleanupModel,
       cleanupCloudMode,
     });
@@ -564,10 +531,7 @@ for (const { name, translationRequested, useCleanupModel, cleanupCloudMode } of 
       const result = await manager.processWithOpenWhisprCloud(new Blob([new Uint8Array(16)]), {
         streamingFallbackReason: reason,
       });
-      assert.equal(
-        result.text,
-        translationRequested ? "translated transcript" : "clean transcript"
-      );
+      assert.equal(result.text, "clean transcript");
       assert.equal(uploads.at(-1).sendLogs, combinedLog ? "false" : undefined);
       assert.equal(uploads.at(-1).streamingFallbackReason, reason);
       if (combinedLog) assert.equal(cleanupRequests.at(-1).streamingFallbackReason, reason);
@@ -586,7 +550,6 @@ const JA_DETECTION = {
 
 test("the language fallback upload declares auto, never the detected language", async (t) => {
   const { manager, window } = await loadCloudPipeline(t, {
-    translationRequested: false,
     useCleanupModel: false,
     cleanupCloudMode: "openwhispr",
     preferredLanguage: "auto",
@@ -609,35 +572,32 @@ test("the language fallback upload declares auto, never the detected language", 
   assert.equal(captured[0].sttDetectedLanguageStatus, "detected");
 });
 
-for (const translationRequested of [false, true]) {
-  test(`with cloud ${translationRequested ? "translation " : ""}cleanup the combined log request carries the detection`, async (t) => {
-    const { manager, window } = await loadCloudPipeline(t, {
-      translationRequested,
-      useCleanupModel: true,
-      cleanupCloudMode: "openwhispr",
-      preferredLanguage: "auto",
-    });
-    const reasonOpts = [];
-    window.electronAPI.cloudTranscribe = async () => ({
-      success: true,
-      text: "日本語",
-      sttProvider: "openai",
-    });
-    window.electronAPI.cloudReason = async (_text, opts) => {
-      reasonOpts.push(opts);
-      return { success: true, text: "日本語。" };
-    };
-    await manager.processWithOpenWhisprCloud(new Blob([new Uint8Array(100)]), {
-      streamingFallbackReason: "language_detected_unsupported",
-      detectedLanguageFields: JA_DETECTION,
-    });
-    assert.equal(reasonOpts.length, 1);
-    assert.equal(reasonOpts[0].streamingFallbackReason, "language_detected_unsupported");
-    for (const [key, value] of Object.entries(JA_DETECTION)) {
-      assert.equal(reasonOpts[0][key], value, key);
-    }
+test("with cloud cleanup the combined log request carries the detection", async (t) => {
+  const { manager, window } = await loadCloudPipeline(t, {
+    useCleanupModel: true,
+    cleanupCloudMode: "openwhispr",
+    preferredLanguage: "auto",
   });
-}
+  const reasonOpts = [];
+  window.electronAPI.cloudTranscribe = async () => ({
+    success: true,
+    text: "日本語",
+    sttProvider: "openai",
+  });
+  window.electronAPI.cloudReason = async (_text, opts) => {
+    reasonOpts.push(opts);
+    return { success: true, text: "日本語。" };
+  };
+  await manager.processWithOpenWhisprCloud(new Blob([new Uint8Array(100)]), {
+    streamingFallbackReason: "language_detected_unsupported",
+    detectedLanguageFields: JA_DETECTION,
+  });
+  assert.equal(reasonOpts.length, 1);
+  assert.equal(reasonOpts[0].streamingFallbackReason, "language_detected_unsupported");
+  for (const [key, value] of Object.entries(JA_DETECTION)) {
+    assert.equal(reasonOpts[0][key], value, key);
+  }
+});
 
 test("opt-in language routing refreshes within 30 seconds for rollback without changing normal cache TTL", async (t) => {
   const manager = await loadManager(t);

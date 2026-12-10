@@ -257,12 +257,8 @@ function useSettingsLifecycle(): AutoLearnCorrectionsValue {
     ) {
       return undefined;
     }
-    const sourceLanguage =
-      state.useDictationTranslation && state.translationTargetLanguage?.trim()
-        ? state.translationSourceLanguage
-        : state.preferredLanguage;
     const { language, cleanupScript } = getCleanupLanguageContext(
-      sourceLanguage,
+      state.preferredLanguage,
       state.chineseScriptPreference
     );
     const dictionaryWords = getLlmDictionaryWords(state, { includeTriggers: true });

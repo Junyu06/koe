@@ -18,12 +18,11 @@ const FALLBACK_HOTKEYS = ["F8", "F9", "Control+Shift+Space"];
 const DEFAULT_HOTKEY = "Control+Super";
 
 // Dictation has a dedicated native path because it also supports push-to-talk.
-const LINUX_NATIVE_TAP_SLOTS = new Set(["meeting", "translation"]);
+const LINUX_NATIVE_TAP_SLOTS = new Set(["meeting"]);
 
 // Settings titles that name each slot in a conflict message, as the renderer does.
 const SLOT_LABEL_KEYS = {
   dictation: "settingsPage.general.hotkey.title",
-  translation: "settingsPage.general.translationHotkey.title",
   meeting: "settingsPage.general.meetingHotkey.title",
 };
 
@@ -278,8 +277,6 @@ class HotkeyManager extends EventEmitter {
 
       if (slotName === "meeting") {
         this.gnomeManager.setMeetingCallback(callback);
-      } else if (slotName === "translation") {
-        this.gnomeManager.setTranslationCallback(callback);
       }
 
       const result = await this.gnomeManager.registerKeybinding(gnomeHotkey, slotName);

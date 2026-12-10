@@ -588,7 +588,6 @@ const BOOLEAN_SETTINGS = new Set([
   "keepLocalModelLoaded",
   "voiceAgentScreenContext",
   "useDictationAgentVisionModel",
-  "useDictationTranslation",
   "translationDisableThinking",
   "preferBuiltInMic",
   "cloudBackupEnabled",
@@ -631,7 +630,6 @@ const ARRAY_SETTINGS = new Set([
   "snippets",
   "onboardingUseCases",
   "spokenLanguages",
-  "translationTargets",
 ]);
 
 const NUMERIC_SETTINGS = new Set([
@@ -1330,10 +1328,6 @@ export interface SettingsState
   translationCustomApiKey: string;
   translationDisableThinking: boolean;
   translationReasoningEffort: string;
-  useDictationTranslation: boolean;
-  translationSourceLanguage: string;
-  translationTargetLanguage: string;
-  translationTargets: string[];
 
   dictationAgentMode: InferenceMode;
   dictationAgentProvider: string;
@@ -1443,10 +1437,6 @@ export interface SettingsState
   setTranslationRemoteUrl: (value: string) => void;
   setTranslationCustomApiKey: (value: string) => void;
   setTranslationDisableThinking: (value: boolean) => void;
-  setUseDictationTranslation: (value: boolean) => void;
-  setTranslationSourceLanguage: (value: string) => void;
-  setTranslationTargetLanguage: (value: string) => void;
-  setTranslationTargets: (targets: string[]) => void;
 
   setCleanupDisableThinking: (value: boolean) => void;
   setDictationAgentDisableThinking: (value: boolean) => void;
@@ -1565,8 +1555,6 @@ export interface SettingsState
   setDictationKey: (key: string) => void;
   setMeetingKey: (key: string) => void;
   setVoiceAgentKey: (key: string) => Promise<HotkeyRegistrationResult>;
-  translationKey: string;
-  setTranslationKey: (key: string) => Promise<HotkeyRegistrationResult>;
   setMeetingHotkeyLayoutMode: (mode: "side-panel" | "full-width") => void;
   setOnboardingUseCases: (useCases: string[]) => void;
   setOnboardingUseCaseNote: (note: string) => void;
@@ -1710,7 +1698,7 @@ function createNumberSetter(key: string) {
 // being persisted. Rolls back to the previous key if registration fails.
 // Resolves to false on failure so optimistic UIs (HotkeyListInput) can revert.
 function createRegisteredHotkeySetter(
-  key: "voiceAgentKey" | "translationKey",
+  key: "voiceAgentKey",
   label: string,
   getRegisterFn: () => ((hotkey: string) => Promise<HotkeyRegistrationResult>) | undefined,
   fallbackSave?: (hotkey: string) => void
@@ -1926,8 +1914,6 @@ function writeSecret(storeKey: string, saver: SecretProvider, value: unknown, sa
 
 registerSecretGetter("selfHostedSttHeaders", "selfHostedSttHeaders");
 
-export const MAX_TRANSLATION_TARGETS = 5;
-
 export const useSettingsStore = create<SettingsState>()((set, get) => ({
   agentName: readString("agentName", "OpenWhispr").trim() || "OpenWhispr",
   uiLanguage: normalizeUiLanguage(
@@ -2035,7 +2021,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   activeDictationKey: null,
   meetingKey: readString("meetingKey", ""),
   voiceAgentKey: readString("voiceAgentKey", ""),
-  translationKey: readString("translationKey", ""),
   onboardingUseCases: readStringArray("onboardingUseCases", []),
   onboardingUseCaseNote: readString("onboardingUseCaseNote", ""),
   spokenLanguages: readStringArray("spokenLanguages", []),
@@ -2235,16 +2220,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   translationCustomApiKey: readString("translationCustomApiKey", ""),
   translationDisableThinking: readBoolean("translationDisableThinking", true),
   translationReasoningEffort: readString("translationReasoningEffort", ""),
-  useDictationTranslation: readBoolean("useDictationTranslation", false),
-  translationSourceLanguage: readString("translationSourceLanguage", "auto"),
-  translationTargetLanguage: readString("translationTargetLanguage", ""),
-  translationTargets: (() => {
-    // Seed from the saved array; otherwise from the single active target if set.
-    const stored = isBrowser ? localStorage.getItem("translationTargets") : null;
-    if (stored !== null) return readStringArray("translationTargets", []);
-    const active = readString("translationTargetLanguage", "");
-    return active ? [active] : [];
-  })(),
 
   setTranscriptionMode: createStringSetter("transcriptionMode") as (mode: InferenceMode) => void,
   setRemoteTranscriptionType: createStringSetter("remoteTranscriptionType") as (
@@ -2323,16 +2298,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setTranslationRemoteUrl: createStringSetter("translationRemoteUrl"),
   setTranslationCustomApiKey: createSecretSetter("translationCustomApiKey", "translationCustom"),
   setTranslationDisableThinking: createBooleanSetter("translationDisableThinking"),
-  setUseDictationTranslation: createBooleanSetter("useDictationTranslation"),
-  setTranslationSourceLanguage: createStringSetter("translationSourceLanguage"),
-  setTranslationTargetLanguage: createStringSetter("translationTargetLanguage"),
-  setTranslationTargets: (targets: string[]) => {
-    const normalized = Array.from(
-      new Set(targets.filter((v) => typeof v === "string" && v.trim() && v !== "auto"))
-    );
-    if (isBrowser) localStorage.setItem("translationTargets", JSON.stringify(normalized));
-    set({ translationTargets: normalized });
-  },
 
   chatAgentModel: readString("chatAgentModel", "openai/gpt-oss-120b"),
   chatAgentProvider: readString("chatAgentProvider", "groq"),
@@ -2803,11 +2768,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     "voiceAgentKey",
     "voice agent hotkey",
     () => undefined
-  ),
-  setTranslationKey: createRegisteredHotkeySetter(
-    "translationKey",
-    "translation hotkey",
-    () => window.electronAPI?.updateTranslationHotkey
   ),
 
   setMeetingHotkeyLayoutMode: (mode: "side-panel" | "full-width") => {
@@ -3590,7 +3550,6 @@ export function selectLocalServerPrefs(
   const dictationAgent = selectResolvedLLMConfig(state, "dictationAgent");
   const noteFormatting = selectResolvedLLMConfig(state, "noteFormatting");
   const chat = selectResolvedLLMConfig(state, "chatIntelligence");
-  const translation = selectResolvedLLMConfig(state, "dictationTranslation");
   return {
     useCleanupModel: state.useCleanupModel,
     cleanupMode: cleanup.mode,
@@ -3602,9 +3561,6 @@ export function selectLocalServerPrefs(
     noteFormattingModel: noteFormatting.model,
     chatAgentMode: chat.mode,
     chatAgentModel: chat.model,
-    useDictationTranslation: state.useDictationTranslation,
-    translationMode: translation.mode,
-    translationModel: translation.model,
   };
 }
 
@@ -4726,20 +4682,6 @@ export async function initializeSettings(): Promise<void> {
     } catch (err) {
       logger.warn(
         "Failed to sync dictation key on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    // Sync translation hotkey from main process
-    try {
-      const envKey = await window.electronAPI.getTranslationKey?.();
-      if (envKey && envKey !== state.translationKey) {
-        createStringSetter("translationKey")(envKey);
-      }
-    } catch (err) {
-      logger.warn(
-        "Failed to sync translation hotkey on startup",
         { error: (err as Error).message },
         "settings"
       );

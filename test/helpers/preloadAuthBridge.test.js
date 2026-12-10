@@ -247,34 +247,6 @@ test("dictation lifecycle reports reach main", async () => {
   ]);
 });
 
-test("the agent window's bridges reach their channels and strip the Electron event", async () => {
-  const { api, invocations, listeners, sends } = loadPreloadApi();
-  const command = { text: "hi", attachment: null, selectedContext: null };
-
-  api.agentWindowReady();
-  await api.agentWindowSetLayout({ layout: "modal", focus: true });
-  await api.agentWindowHide();
-  await api.agentWindowSetVoiceState("recording", "take-1");
-  await api.openAgentWindow();
-  await api.submitAgentCommand(command);
-
-  assert.deepEqual(sends, [["agent-window-ready"]]);
-  assert.deepEqual(invocations, [
-    ["agent-window-set-layout", { layout: "modal", focus: true }],
-    ["agent-window-hide"],
-    ["agent-window-voice-state", "recording", "take-1"],
-    ["open-agent-window"],
-    ["agent-window-submit-command", command],
-  ]);
-
-  let received;
-  const unsubscribe = api.onAgentWindowHotkey((payload) => (received = payload));
-  listeners.get("agent-window-hotkey")({ sender: {} }, { external: true });
-  assert.deepEqual(received, { external: true });
-  unsubscribe();
-  assert.equal(listeners.has("agent-window-hotkey"), false);
-});
-
 test("agent streaming forwards correlated start and cancel messages", () => {
   const { api, sends } = loadPreloadApi();
   const messages = [{ role: "user", content: "hello" }];

@@ -63,9 +63,6 @@ export interface LocalServerPrefs {
   noteFormattingModel: string;
   chatAgentMode: InferenceMode;
   chatAgentModel: string;
-  useDictationTranslation: boolean;
-  translationMode: InferenceMode;
-  translationModel: string;
 }
 
 export type SelfHostedType = "openai-compatible" | "lan";
@@ -1876,7 +1873,6 @@ declare global {
       captureDictationTarget?: () => Promise<{ success: boolean; pid: number | null }>;
       captureDictationAppCategory?: () => Promise<ToneAppCategory>;
       onToggleDictation: (callback: () => void) => () => void;
-      onToggleTranslation?: (callback: () => void) => () => void;
       onMeetingStartRefused?: (callback: (code: string) => void) => () => void;
       onMeetingRecordingSwitched?: (callback: (stoppedTitle: string) => void) => () => void;
       onStartDictation?: (callback: () => void) => () => void;
@@ -2009,7 +2005,6 @@ declare global {
           cohereModel: string;
           whisperModel: string;
           preferredLanguage?: string;
-          translationSourceLanguage?: string;
           sarvamMode?: SarvamMode;
           keyterms?: string[];
           transcriptionMode?: InferenceMode;
@@ -3644,9 +3639,6 @@ declare global {
           convertedAt?: string;
         }>;
       }>;
-
-      updateTranslationHotkey?: (hotkey: string) => Promise<{ success: boolean; message?: string }>;
-      getTranslationKey?: () => Promise<string>;
 
       // Deepgram Streaming
       deepgramStreamingWarmup?: (options?: { sampleRate?: number; language?: string }) => Promise<{

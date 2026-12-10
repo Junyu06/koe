@@ -37,7 +37,6 @@ function isScopeEnabled(state: SettingsSnapshot, scope: InferenceScope): boolean
   if (scope === "dictationCleanup") return state.useCleanupModel;
   if (scope === "dictationAgent") return state.useDictationAgent;
   if (scope === "dictationAgentVision") return state.useDictationAgentVisionModel;
-  if (scope === "dictationTranslation") return state.useDictationTranslation;
   return true;
 }
 

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useHotkeyRegistration } from "../../hooks/useHotkeyRegistration";
 import { useHotkeyModeInfo } from "../../hooks/useHotkeyModeInfo";
-import { useSettingsStore, type HotkeyRegistrationResult } from "../../stores/settingsStore";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { validateHotkeyForSlot } from "../../utils/hotkeyValidation";
 import { getCachedPlatform } from "../../utils/platform";
 import { formatHotkeyLabel } from "../../utils/hotkeys";
@@ -37,8 +37,6 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
     setDictationKey,
     meetingKey,
     setMeetingKey,
-    translationKey,
-    setTranslationKey,
     activationMode,
     setActivationMode,
     meetingHotkeyLayoutMode,
@@ -49,8 +47,6 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
       setDictationKey: settings.setDictationKey,
       meetingKey: settings.meetingKey,
       setMeetingKey: settings.setMeetingKey,
-      translationKey: settings.translationKey,
-      setTranslationKey: settings.setTranslationKey,
       activationMode: settings.activationMode,
       setActivationMode: settings.setActivationMode,
       meetingHotkeyLayoutMode: settings.meetingHotkeyLayoutMode,
@@ -77,34 +73,11 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
       registerFn: meetingRegisterFn,
     });
 
-  // Preserve main's translated failure and return a boolean so HotkeyListInput
-  // rolls an unsuccessful registration back.
-  const [isAgentHotkeyCommitting, setIsAgentHotkeyCommitting] = useState(false);
-  const commitAgentHotkey = async (
-    setter: (key: string) => Promise<HotkeyRegistrationResult>,
-    key: string
-  ) => {
-    setIsAgentHotkeyCommitting(true);
-    try {
-      const result = await setter(key);
-      if (!result.success) {
-        showAlertDialog({
-          title: t("hooks.hotkeyRegistration.titles.notRegistered"),
-          description: result.message || t("hooks.hotkeyRegistration.errors.failedToRegister"),
-        });
-      }
-      return result.success;
-    } finally {
-      setIsAgentHotkeyCommitting(false);
-    }
-  };
-
   const validateDictationHotkey = (hotkey: string) =>
     validateHotkeyForSlot(
       hotkey,
       {
         "settingsPage.general.meetingHotkey.title": meetingKey,
-        "settingsPage.general.translationHotkey.title": translationKey,
       },
       t
     );
@@ -114,17 +87,6 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
       hotkey,
       {
         "settingsPage.general.hotkey.title": dictationKey,
-        "settingsPage.general.translationHotkey.title": translationKey,
-      },
-      t
-    );
-
-  const validateTranslationHotkey = (hotkey: string) =>
-    validateHotkeyForSlot(
-      hotkey,
-      {
-        "settingsPage.general.hotkey.title": dictationKey,
-        "settingsPage.general.meetingHotkey.title": meetingKey,
       },
       t
     );
@@ -258,27 +220,6 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
               )}
             </SettingsPanelRow>
           )}
-        </SettingsPanel>
-      </div>
-
-      {/* Translation Hotkey */}
-      <div>
-        <SectionHeader
-          title={t("settingsPage.general.translationHotkey.title")}
-          description={t("settingsPage.general.translationHotkey.description")}
-        />
-        <SettingsPanel>
-          <SettingsPanelRow>
-            <HotkeyListInput
-              ariaLabel={t("settingsPage.general.translationHotkey.title")}
-              value={translationKey}
-              onChange={(list) => commitAgentHotkey(setTranslationKey, list)}
-              onClear={() => commitAgentHotkey(setTranslationKey, "")}
-              validate={validateTranslationHotkey}
-              disabled={isAgentHotkeyCommitting}
-              maxHotkeys={isUsingNativeShortcut ? 1 : undefined}
-            />
-          </SettingsPanelRow>
         </SettingsPanel>
       </div>
 

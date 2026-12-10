@@ -55,7 +55,6 @@ export default class FakeAudioManager {
   emit() { this.callbacks?.onStateChange(this.getState()); }
   setCallbacks(callbacks) { this.callbacks = callbacks; }
   resetRecordingCaptures() {}
-  setTranslationRequested(value) { this.translationRequested = value; }
   shouldUseStreaming() { return false; }
   isSttConfigStale() { return false; }
   getRecordingAudioLevel() { return 0; }
@@ -120,7 +119,6 @@ async function mountRecording(t, fixture = {}) {
         // without "?.", so it must exist even though these tests drive
         // startRecording() directly rather than through any of these events.
         onToggleDictation: listen("ToggleDictation"),
-        onToggleTranslation: listen("ToggleTranslation"),
         onStartDictation: listen("StartDictation"),
         onPrepareDictation: listen("PrepareDictation"),
         onCancelDictationPreparation: listen("CancelDictationPreparation"),
@@ -188,7 +186,7 @@ async function mountRecording(t, fixture = {}) {
   };
 }
 
-test("dictation and translation warm cleanup across successive takes", async (t) => {
+test("dictation warms cleanup across successive takes", async (t) => {
   const h = await mountRecording(t, { startResult: true });
   const { createLocalCleanupPrewarm } = require(
     path.join(sourceRoot, "src/helpers/localCleanupPrewarm")
@@ -201,7 +199,7 @@ test("dictation and translation warm cleanup across successive takes", async (t)
   prewarm.setModel("cleanup");
 
   for (const [start, expectedStarts] of [
-    [() => h.api().startRecording({ translationRequested: true }), 1],
+    [() => h.api().startRecording(), 1],
     [() => h.listeners.ToggleDictation(), 2],
   ]) {
     await React.act(async () => {

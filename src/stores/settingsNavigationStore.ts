@@ -10,7 +10,7 @@ import {
 export type { SettingsSectionType };
 export const SPEECH_TABS = ["dictation", "noteRecording", "upload"] as const;
 export type SpeechTab = (typeof SPEECH_TABS)[number];
-export const LLM_TABS = ["dictationCleanup", "dictationTranslation", "noteFormatting"] as const;
+export const LLM_TABS = ["dictationCleanup", "noteFormatting"] as const;
 export type LlmTab = (typeof LLM_TABS)[number];
 
 // Record guarantees compile-time exhaustiveness whenever SettingsSectionType grows.

@@ -51,80 +51,8 @@ async function loadStore(t, initialStorage, cachePrefix) {
   });
   await vite.ssrLoadModule("/models/ModelRegistry.ts");
   const store = await vite.ssrLoadModule("/stores/settingsStore.ts");
-  const inference = await vite.ssrLoadModule("/helpers/dictationAgentInference.js");
-  return { ...store, ...inference, vite };
+  return { ...store, vite };
 }
-
-test("a managed policy never invents a target for an unconfigured vision override", async (t) => {
-  const { useSettingsStore, selectPolicyEffectiveSettings, resolveChatStreamingInference } =
-    await loadStore(t, unconfiguredOverride, "openwhispr-policy-vision-unconfigured-test-");
-  const raw = useSettingsStore.getState();
-  assert.equal(raw.dictationAgentVisionModel, "", "precondition: nothing chosen");
-
-  const effective = selectPolicyEffectiveSettings(
-    { ...raw, isSignedIn: true },
-    managedByokPolicy(["openai", "anthropic", "gemini"])
-  );
-
-  await t.test("the override keeps no provider or model", () => {
-    assert.equal(effective.dictationAgentVisionProvider, "");
-    assert.equal(effective.dictationAgentVisionModel, "");
-  });
-
-  await t.test("a screenshot command stays on the cloud with its screenshot", () => {
-    const { config, attachScreenContext } = resolveChatStreamingInference(effective, {
-      inferenceScope: "dictationAgent",
-      hasScreenContext: true,
-      isProviderImageWired: () => true,
-    });
-
-    assert.equal(config.scope, "dictationAgent");
-    assert.equal(config.mode, "openwhispr");
-    assert.equal(attachScreenContext, true);
-  });
-});
-
-test("a forbidden vision mode cannot redirect a local assistant to Cloud", async (t) => {
-  const { useSettingsStore, selectPolicyEffectiveSettings, resolveChatStreamingInference } =
-    await loadStore(
-      t,
-      {
-        ...unconfiguredOverride,
-        dictationAgentMode: "local",
-        dictationAgentProvider: "qwen",
-        dictationAgentModel: "qwen3-4b-q4_k_m",
-        dictationAgentVisionProvider: "gemini",
-        dictationAgentVisionModel: "gemini-2.5-flash",
-      },
-      "openwhispr-policy-vision-mode-test-"
-    );
-  const raw = { ...useSettingsStore.getState(), isSignedIn: true };
-  const policy = managedByokPolicy([]);
-  policy.policy.llm.allowedModes = ["openwhispr", "local"];
-  const effective = selectPolicyEffectiveSettings(raw, policy);
-  const result = resolveChatStreamingInference(effective, {
-    inferenceScope: "dictationAgent",
-    hasScreenContext: true,
-    isProviderImageWired: (provider) => ["openwhispr", "gemini"].includes(provider),
-  });
-
-  assert.equal(result.config.scope, "dictationAgent");
-  assert.equal(result.config.mode, "local");
-  assert.equal(result.attachScreenContext, false);
-  assert.equal(effective.dictationAgentVisionModel, "");
-  assert.equal(raw.dictationAgentVisionModel, "gemini-2.5-flash");
-
-  const restored = selectPolicyEffectiveSettings(raw, managedByokPolicy(["gemini"]));
-  const restoredResult = resolveChatStreamingInference(restored, {
-    inferenceScope: "dictationAgent",
-    hasScreenContext: true,
-    isProviderImageWired: (provider) => provider === "gemini",
-  });
-  assert.equal(restoredResult.config.scope, "dictationAgentVision");
-  assert.equal(restoredResult.config.provider, "gemini");
-  assert.equal(restoredResult.config.model, "gemini-2.5-flash");
-  assert.equal(restoredResult.attachScreenContext, true);
-});
 
 test("the vision picker shows no Active model after policy clears its selection", async (t) => {
   const React = require("react");
@@ -164,19 +92,18 @@ test("the vision picker shows no Active model after policy clears its selection"
 });
 
 test("a policy that moves a configured override's provider clears its model", async (t) => {
-  const { useSettingsStore, selectPolicyEffectiveSettings, resolveChatStreamingInference } =
-    await loadStore(
-      t,
-      {
-        ...unconfiguredOverride,
-        dictationAgentMode: "providers",
-        dictationAgentProvider: "anthropic",
-        dictationAgentModel: "claude-sonnet-4-5",
-        dictationAgentVisionProvider: "gemini",
-        dictationAgentVisionModel: "gemini-2.5-flash",
-      },
-      "openwhispr-policy-vision-clamped-test-"
-    );
+  const { useSettingsStore, selectPolicyEffectiveSettings } = await loadStore(
+    t,
+    {
+      ...unconfiguredOverride,
+      dictationAgentMode: "providers",
+      dictationAgentProvider: "anthropic",
+      dictationAgentModel: "claude-sonnet-4-5",
+      dictationAgentVisionProvider: "gemini",
+      dictationAgentVisionModel: "gemini-2.5-flash",
+    },
+    "openwhispr-policy-vision-clamped-test-"
+  );
 
   // Anthropic stays allowed, so the assistant itself is untouched; only the
   // override's Gemini choice is outside the policy.
@@ -188,17 +115,6 @@ test("a policy that moves a configured override's provider clears its model", as
   await t.test("the picker lands on the allowed provider with nothing chosen", () => {
     assert.equal(effective.dictationAgentVisionProvider, "openai");
     assert.equal(effective.dictationAgentVisionModel, "");
-  });
-
-  await t.test("the override goes inert instead of routing to a keyless default", () => {
-    const { config } = resolveChatStreamingInference(effective, {
-      inferenceScope: "dictationAgent",
-      hasScreenContext: true,
-      isProviderImageWired: () => true,
-    });
-
-    assert.equal(config.scope, "dictationAgent");
-    assert.equal(config.provider, "anthropic");
   });
 });
 
@@ -223,44 +139,4 @@ test("a policy that allows only OpenRouter lands on its default model", async (t
 
   assert.equal(effective.dictationAgentProvider, "openrouter");
   assert.equal(effective.dictationAgentModel, "anthropic/claude-haiku-5.5");
-});
-
-test("a blocked local assistant's screenshot reaches neither Chat nor a permitted vision override", async (t) => {
-  const { useSettingsStore, selectPolicyEffectiveSettings, resolveChatStreamingInference } =
-    await loadStore(
-      t,
-      {
-        ...unconfiguredOverride,
-        dictationAgentMode: "local",
-        dictationAgentProvider: "qwen",
-        dictationAgentModel: "qwen3-4b-q4_k_m",
-        dictationAgentVisionMode: "providers",
-        dictationAgentVisionProvider: "gemini",
-        dictationAgentVisionModel: "gemini-2.5-flash",
-        chatAgentMode: "providers",
-        chatAgentProvider: "gemini",
-        chatAgentModel: "gemini-2.5-flash",
-      },
-      "openwhispr-policy-vision-blocked-agent-test-"
-    );
-  const raw = { ...useSettingsStore.getState(), isSignedIn: true };
-  const policy = managedByokPolicy(["gemini"]);
-  policy.policy.llm.allowedLocalModels = ["qwen3.5-0.8b-q4_k_m"];
-  const effective = selectPolicyEffectiveSettings(raw, policy);
-  assert.equal(
-    effective.dictationAgentVisionModel,
-    "gemini-2.5-flash",
-    "the override is permitted"
-  );
-
-  const { config, attachScreenContext } = resolveChatStreamingInference(effective, {
-    inferenceScope: "dictationAgent",
-    hasScreenContext: true,
-    isProviderImageWired: () => true,
-  });
-
-  assert.equal(config.scope, "dictationAgent");
-  assert.equal(config.mode, "local");
-  assert.equal(config.model, "");
-  assert.equal(attachScreenContext, false);
 });

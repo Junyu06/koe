@@ -215,16 +215,6 @@ test("cleanup turned off keeps the verbatim transcript", async (t) => {
   assert.equal(await dictate(VERBATIM, CLEANED), VERBATIM);
 });
 
-test("translation requests run on the verbatim transcript", async (t) => {
-  const { manager, dictate, cleanupRequests } = await loadCleanupManager(t);
-
-  manager.translationRequested = true;
-  assert.notEqual(await dictate(VERBATIM, CLEANED), CLEANED);
-  manager.translationRequested = false;
-
-  assert.equal(cleanupRequests.includes(CLEANED), false);
-});
-
 test("a duplicated AssemblyAI rewrite retains the verbatim dictation", async (t) => {
   const { manager, dictate, cleanupRequests } = await loadCleanupManager(t);
   assert.equal(await dictate(VERBATIM, CLEANED + "\n" + CLEANED), VERBATIM);
