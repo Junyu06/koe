@@ -4,8 +4,6 @@ import { useShallow } from "zustand/react/shallow";
 import { useHotkeyRegistration } from "../../hooks/useHotkeyRegistration";
 import { useHotkeyModeInfo } from "../../hooks/useHotkeyModeInfo";
 import { useSettingsStore, type HotkeyRegistrationResult } from "../../stores/settingsStore";
-import { usePolicyStore } from "../../stores/policyStore";
-import { isAgentAllowed } from "../../stores/policyRules";
 import { validateHotkeyForSlot } from "../../utils/hotkeyValidation";
 import { getCachedPlatform } from "../../utils/platform";
 import { formatHotkeyLabel } from "../../utils/hotkeys";
@@ -39,8 +37,6 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
     setDictationKey,
     meetingKey,
     setMeetingKey,
-    voiceAgentKey,
-    setVoiceAgentKey,
     translationKey,
     setTranslationKey,
     activationMode,
@@ -53,8 +49,6 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
       setDictationKey: settings.setDictationKey,
       meetingKey: settings.meetingKey,
       setMeetingKey: settings.setMeetingKey,
-      voiceAgentKey: settings.voiceAgentKey,
-      setVoiceAgentKey: settings.setVoiceAgentKey,
       translationKey: settings.translationKey,
       setTranslationKey: settings.setTranslationKey,
       activationMode: settings.activationMode,
@@ -63,7 +57,6 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
       setMeetingHotkeyLayoutMode: settings.setMeetingHotkeyLayoutMode,
     }))
   );
-  const agentAllowedByPolicy = usePolicyStore(isAgentAllowed);
   const { registerHotkey, isRegistering: isHotkeyRegistering } = useHotkeyRegistration({
     onSuccess: (registeredHotkey) => {
       setDictationKey(registeredHotkey);
@@ -111,7 +104,6 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
       hotkey,
       {
         "settingsPage.general.meetingHotkey.title": meetingKey,
-        "settingsPage.general.voiceAgentHotkey.title": voiceAgentKey,
         "settingsPage.general.translationHotkey.title": translationKey,
       },
       t
@@ -122,18 +114,6 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
       hotkey,
       {
         "settingsPage.general.hotkey.title": dictationKey,
-        "settingsPage.general.voiceAgentHotkey.title": voiceAgentKey,
-        "settingsPage.general.translationHotkey.title": translationKey,
-      },
-      t
-    );
-
-  const validateVoiceAgentHotkey = (hotkey: string) =>
-    validateHotkeyForSlot(
-      hotkey,
-      {
-        "settingsPage.general.hotkey.title": dictationKey,
-        "settingsPage.general.meetingHotkey.title": meetingKey,
         "settingsPage.general.translationHotkey.title": translationKey,
       },
       t
@@ -145,7 +125,6 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
       {
         "settingsPage.general.hotkey.title": dictationKey,
         "settingsPage.general.meetingHotkey.title": meetingKey,
-        "settingsPage.general.voiceAgentHotkey.title": voiceAgentKey,
       },
       t
     );
@@ -281,29 +260,6 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
           )}
         </SettingsPanel>
       </div>
-
-      {/* Voice Agent Hotkey */}
-      {agentAllowedByPolicy && (
-        <div>
-          <SectionHeader
-            title={t("settingsPage.general.voiceAgentHotkey.title")}
-            description={t("settingsPage.general.voiceAgentHotkey.description")}
-          />
-          <SettingsPanel>
-            <SettingsPanelRow>
-              <HotkeyListInput
-                ariaLabel={t("settingsPage.general.voiceAgentHotkey.title")}
-                value={voiceAgentKey}
-                onChange={(list) => commitAgentHotkey(setVoiceAgentKey, list)}
-                onClear={() => commitAgentHotkey(setVoiceAgentKey, "")}
-                validate={validateVoiceAgentHotkey}
-                disabled={isAgentHotkeyCommitting}
-                maxHotkeys={isUsingNativeShortcut ? 1 : undefined}
-              />
-            </SettingsPanelRow>
-          </SettingsPanel>
-        </div>
-      )}
 
       {/* Translation Hotkey */}
       <div>

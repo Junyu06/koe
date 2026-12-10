@@ -338,21 +338,6 @@ test("a streamed recording reports under the capture id its completion carries",
   ]);
 });
 
-test("a streamed assistant command reports nothing", async (t) => {
-  const { AudioManager, window } = await load(t, STREAMING_SETTINGS);
-  const facts = recordFacts(window);
-  globalThis.window.dispatchEvent = () => true;
-  const completions = [];
-  const manager = streamingManager(AudioManager, completions);
-  manager.streamingFinalText = "summarize my unread email";
-  manager.pendingAssistantConversation = { transcript: "summarize my unread email" };
-
-  await manager.stopStreamingRecording();
-
-  assert.equal(completions.length, 1);
-  assert.deepEqual(facts, []);
-});
-
 test("a batch fact carries the recording start through delayed recognition", async (t) => {
   const { AudioManager, window } = await load(t);
   const facts = recordFacts(window);

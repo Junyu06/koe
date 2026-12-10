@@ -13,7 +13,6 @@ const Module = require("node:module");
 
 // First: its electron stub is what DatabaseManager loads against.
 const { createDb } = require("./harness/db.js");
-const { call } = require("./harness/cliBridge.js");
 const { withDevicePolicy } = require("./harness/devicePolicy");
 
 const handlersModulePath = require.resolve("../../src/helpers/ipcHandlers");
@@ -853,11 +852,6 @@ test("a recording is deleted only for a dictation the active account can see", a
   db.setActiveAccountId("account-b");
 
   assert.equal((await invoke("delete-transcription-audio", id)).success, false);
-  const CliBridge = require("../../src/helpers/cliBridge.js");
-  assert.throws(
-    () => call(new CliBridge(target), "DELETE", `/v1/transcriptions/${id}/audio`),
-    /not found/
-  );
   assert.deepEqual(deletedAudio, [], "B can't delete A's recording");
 
   db.setActiveAccountId("account-a");
@@ -1594,243 +1588,15 @@ const noteTurnContext = (signal) => ({
 
 for (const operation of ["create", "update"]) {
   for (const existingFolder of [false, true]) {
-    test(`${operation}_note cannot write after cancellation/account switch while resolving ${existingFolder ? "existing" : "new"} folder`, async (t) => {
-      const db = setup(t);
-      if (!db) return;
-      const { joinTeamSpace } = require("./harness/teamSpace");
-      const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
-      const team = joinTeamSpace(db, null, { accountId: "account-a" });
-      const note = db.saveNote("Original", "original", "personal", null, null, null, team.id).note;
-      if (existingFolder) db.createFolder("Target", team.id);
-      const initialNotes = db.db.prepare("SELECT COUNT(*) AS count FROM notes").get().count;
-      const initialFolders = db.db.prepare("SELECT COUNT(*) AS count FROM folders").get().count;
-      let resume, started;
-      const gate = new Promise((resolve) => {
-        resume = resolve;
-      });
-      const waiting = new Promise((resolve) => {
-        started = resolve;
-      });
-      installBrowserGlobals(t, {
-        window: {
-          electronAPI: {
-            getNoteWriteGuard: async () => invoke("get-note-write-guard"),
-            getSpaces: async () => db.getSpaces(),
-            getNote: async (id) => db.getNote(id),
-            getFolders: async (spaceId) => {
-              const folders = db.getFolders(spaceId);
-              started();
-              await gate;
-              return folders;
-            },
-            createFolder: async (...args) => invoke("db-create-folder", ...args),
-            saveNote: async (...args) => invoke("db-save-note", ...args),
-            updateNote: async (...args) => invoke("db-update-note", ...args),
-          },
-        },
-      });
-      const vite = await createRendererServer(t, {
-        mockModules: { "/SyncService.js": "export const syncService = { debouncedPush() {} };" },
-      });
-      const module = await vite.ssrLoadModule(
-        `/services/tools/${operation === "create" ? "createNoteTool" : "updateNoteTool"}.ts`
-      );
-      const tool = (
-        operation === "create" ? module.createCreateNoteTool : module.createUpdateNoteTool
-      )({ spaceIds: [team.id], askApproval: true });
-      const { executeTool } = await vite.ssrLoadModule("/services/tools/ToolRegistry.ts");
-      const controller = new AbortController();
-      const execute = tool.execute;
-      let underlying;
-      tool.execute = (...args) => {
-        underlying = execute(...args);
-        return underlying;
-      };
-      const result = executeTool(
-        tool,
-        {
-          id: note.id,
-          title: "PRIVATE_ACCOUNT_CANARY",
-          content: "PRIVATE_ACCOUNT_CANARY",
-          space: team.name,
-          folder: "Target",
-        },
-        noteTurnContext(controller.signal)
-      );
-      await waiting;
-      controller.abort();
-      joinTeamSpace(db, null, { accountId: "account-b" });
-      resume();
-      assert.equal((await result).success, false);
-      await underlying;
-      assert.equal(db.db.prepare("SELECT COUNT(*) AS count FROM notes").get().count, initialNotes);
-      assert.equal(
-        db.db.prepare("SELECT COUNT(*) AS count FROM folders").get().count,
-        initialFolders
-      );
-      assert.equal(db.getNote(note.id).content, "original");
-      assert.equal(
-        db.db
-          .prepare(
-            "SELECT COUNT(*) AS count FROM notes WHERE content LIKE '%PRIVATE_ACCOUNT_CANARY%'"
-          )
-          .get().count,
-        0
-      );
-    });
   }
 }
 
 for (const operation of ["create", "update"]) {
   for (const pauseAt of ["folder", "note"]) {
     for (const boundary of ["account", "generation"]) {
-      test(`${operation}_note main rejects ${pauseAt} writes queued across ${boundary} changes`, async (t) => {
-        const db = setup(t);
-        if (!db) return;
-        const { joinTeamSpace } = require("./harness/teamSpace");
-        const {
-          createRendererServer,
-          installBrowserGlobals,
-        } = require("../lib/rendererTestHarness");
-        const team = joinTeamSpace(db, null, { accountId: "account-a" });
-        const note = db.saveNote(
-          "Original",
-          "original",
-          "personal",
-          null,
-          null,
-          null,
-          team.id
-        ).note;
-        const initialNotes = db.db.prepare("SELECT COUNT(*) AS count FROM notes").get().count;
-        const initialFolders = db.db.prepare("SELECT COUNT(*) AS count FROM folders").get().count;
-        const beforeWrite = async (kind, channel, args) => {
-          if (kind === pauseAt) {
-            if (boundary === "account") joinTeamSpace(db, null, { accountId: "account-b" });
-            else tokenState = { ...tokenState, generation: tokenState.generation + 1 };
-          }
-          return invoke(channel, ...args);
-        };
-        installBrowserGlobals(t, {
-          window: {
-            electronAPI: {
-              getNoteWriteGuard: async () => invoke("get-note-write-guard"),
-              getSpaces: async () => db.getSpaces(),
-              getNote: async (id) => db.getNote(id),
-              getFolders: async (spaceId) => db.getFolders(spaceId),
-              createFolder: async (...args) => beforeWrite("folder", "db-create-folder", args),
-              saveNote: async (...args) => beforeWrite("note", "db-save-note", args),
-              updateNote: async (...args) => beforeWrite("note", "db-update-note", args),
-            },
-          },
-        });
-        const vite = await createRendererServer(t, {
-          mockModules: { "/SyncService.js": "export const syncService = { debouncedPush() {} };" },
-        });
-        const module = await vite.ssrLoadModule(
-          `/services/tools/${operation === "create" ? "createNoteTool" : "updateNoteTool"}.ts`
-        );
-        const tool = (
-          operation === "create" ? module.createCreateNoteTool : module.createUpdateNoteTool
-        )({ spaceIds: [team.id], askApproval: true });
-        // A teamspace write waits on its card; the user approves it, and the write that
-        // follows must still be refused across the change.
-        const approvals = await vite.ssrLoadModule("/stores/noteApprovalStore.ts");
-        t.after(
-          approvals.useNoteApprovalStore.subscribe((state) => {
-            for (const entry of Object.values(state.entries))
-              if (entry.state === "pending") void approvals.saveNoteApproval(entry.key);
-          })
-        );
-        const { executeTool } = await vite.ssrLoadModule("/services/tools/ToolRegistry.ts");
-        const result = await executeTool(
-          tool,
-          {
-            id: note.id,
-            title: "PRIVATE_ACCOUNT_CANARY",
-            content: "PRIVATE_ACCOUNT_CANARY",
-            space: team.name,
-            ...(pauseAt === "folder" ? { folder: "PRIVATE_FOLDER_CANARY" } : {}),
-          },
-          noteTurnContext(new AbortController().signal)
-        );
-        assert.notEqual(result.data?.status, "saved");
-        assert.equal(result.data?.id, undefined);
-        assert.equal(
-          db.db.prepare("SELECT COUNT(*) AS count FROM notes").get().count,
-          initialNotes
-        );
-        assert.equal(
-          db.db.prepare("SELECT COUNT(*) AS count FROM folders").get().count,
-          initialFolders
-        );
-        assert.equal(db.getNote(note.id).content, "original");
-        assert.equal(
-          db.db
-            .prepare(
-              "SELECT COUNT(*) AS count FROM notes WHERE content LIKE '%PRIVATE_ACCOUNT_CANARY%'"
-            )
-            .get().count,
-          0
-        );
-      });
     }
   }
 }
-
-test("an approved create refuses a folder moved to another team before the IPC write", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  const { TEAM_SPACE, joinTeamSpace } = require("./harness/teamSpace");
-  const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
-  const team = joinTeamSpace(db, null);
-  const other = db.upsertSpaceFromCloud({ ...TEAM_SPACE, id: "design", name: "Design" });
-  const folder = db.createFolder("Projects", team.id).folder;
-  installBrowserGlobals(t, {
-    window: {
-      electronAPI: {
-        getNoteWriteGuard: async () => invoke("get-note-write-guard"),
-        getSpaces: async () => db.getSpaces(),
-        getFolders: async (spaceId) => db.getFolders(spaceId),
-        saveNote: async (...args) => {
-          assert.equal(db.moveFolderToSpace(folder.id, other.id).success, true);
-          return invoke("db-save-note", ...args);
-        },
-      },
-    },
-  });
-  const vite = await createRendererServer(t, {
-    mockModules: { "/SyncService.js": "export const syncService = { debouncedPush() {} };" },
-  });
-  const { createCreateNoteTool } = await vite.ssrLoadModule("/services/tools/createNoteTool.ts");
-  const approvals = await vite.ssrLoadModule("/stores/noteApprovalStore.ts");
-  const tool = createCreateNoteTool({ spaceIds: [team.id, other.id], askApproval: true });
-  const context = noteTurnContext(new AbortController().signal);
-  context.onApprovalRequested = () => {
-    const card = Object.values(approvals.useNoteApprovalStore.getState().entries)[0];
-    assert.equal(card.audience.spaceName, team.name);
-    void approvals.saveNoteApproval(card.key);
-  };
-  const result = await tool.execute(
-    { title: "Plan", content: "Draft", space: team.name, folder: folder.name },
-    context
-  );
-  assert.equal(result.data.status, "outdated");
-  assert.equal(db.db.prepare("SELECT COUNT(*) AS n FROM notes").get().n, 0);
-
-  // An ordinary user write still follows the folder.
-  const manual = await invoke(
-    "db-save-note",
-    "Plan",
-    "",
-    "personal",
-    null,
-    null,
-    folder.id,
-    team.id
-  );
-  assert.equal(manual.note.space_id, other.id);
-});
 
 test("renaming a destination between approval and IPC refuses the old label", async (t) => {
   const db = setup(t);
@@ -1869,64 +1635,6 @@ test("renaming a destination between approval and IPC refuses the old label", as
   assert.equal(edit.error, "Note destination changed");
   assert.equal(db.getNote(note.id).content, "Before");
   assert.equal(db.getNote(note.id).folder_id, null);
-});
-
-test("a late rename refuses the approved folder itself before creating or moving a note", async (t) => {
-  const db = setup(t);
-  if (!db) return;
-  const { TEAM_SPACE, joinTeamSpace } = require("./harness/teamSpace");
-  const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
-  const team = joinTeamSpace(db, null);
-  const parent = db.createFolder("Projects", team.id).folder;
-  const note = db.saveNote("Plan", "Draft", "personal", null, null, null, team.id).note;
-  installBrowserGlobals(t, {
-    window: {
-      electronAPI: {
-        getNoteWriteGuard: async () => invoke("get-note-write-guard"),
-        getSpaces: async () => db.getSpaces(),
-        getNote: async (id) => db.getNote(id),
-        getFolders: async (spaceId) => db.getFolders(spaceId),
-        createFolder: async (name, spaceId, guard, parentId) => {
-          if (parentId != null) db.renameFolder(parentId, "Archive");
-          else db.upsertSpaceFromCloud({ ...TEAM_SPACE, name: "Design" });
-          return invoke("db-create-folder", name, spaceId, guard, parentId);
-        },
-        saveNote: async (...args) => invoke("db-save-note", ...args),
-        updateNote: async (...args) => invoke("db-update-note", ...args),
-      },
-    },
-  });
-  const vite = await createRendererServer(t, {
-    mockModules: { "/SyncService.js": "export const syncService = { debouncedPush() {} };" },
-  });
-  const { createCreateNoteTool } = await vite.ssrLoadModule("/services/tools/createNoteTool.ts");
-  const { createUpdateNoteTool } = await vite.ssrLoadModule("/services/tools/updateNoteTool.ts");
-  const approvals = await vite.ssrLoadModule("/stores/noteApprovalStore.ts");
-  const scope = { spaceIds: [team.id], askApproval: true };
-  for (const [tool, args] of [
-    [
-      createCreateNoteTool(scope),
-      { title: "Proposal", content: "New", space: team.name, folder: "Projects / Planning" },
-    ],
-    [createUpdateNoteTool(scope), { id: note.id, folder: "Planning" }],
-  ]) {
-    const context = noteTurnContext(new AbortController().signal);
-    context.onApprovalRequested = () => {
-      const card = Object.values(approvals.useNoteApprovalStore.getState().entries).find(
-        (entry) => entry.toolCallId === context.toolCallId
-      );
-      void approvals.saveNoteApproval(card.key);
-    };
-    const { data } = await tool.execute(args, context);
-    assert.equal(data.status, "outdated");
-    assert.equal(data.createdFolder, undefined);
-    assert.deepEqual(
-      db.getFolders(team.id).map((folder) => folder.id),
-      [parent.id]
-    );
-  }
-  assert.equal(db.getNote(note.id).folder_id, null);
-  assert.equal(db.db.prepare("SELECT COUNT(*) AS n FROM notes").get().n, 1);
 });
 
 test("a share confirmed after the assistant read a private note prevents an automatic edit", async (t) => {

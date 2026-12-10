@@ -77,51 +77,6 @@ function createFinalizingManager(AudioManager) {
   return { manager, states, getProviderStopCalls: () => providerStopCalls };
 }
 
-test("streamed selection failures keep local error parameters and recovery details without publishing text", async (t) => {
-  const AudioManager = await loadManagerClass(t, {
-    "/config/prompts": "export const resolvePrompt = () => 'agent prompt';",
-  });
-  Object.assign(globalThis.__streamingFinalizationSettings, {
-    useDictationAgent: true,
-    dictationAgentMode: "local",
-    dictationAgentModel: "local-model",
-  });
-  const { manager } = createFinalizingManager(AudioManager);
-  const errors = [];
-  const published = [];
-  manager.streamingFinalText = "replace this";
-  manager.voiceAgentRequested = true;
-  manager.consumeScreenContext = async () => null;
-  const fields = {
-    code: "CONTEXT_TOO_LARGE",
-    messageKey: "models.errors.contextTooLarge",
-    messageParams: { model: "Qwen 3.5 2B", needed: 18000, max: 16384 },
-    surface: "llm",
-    settingsTarget: "dictationAgent",
-    technicalDetails: { model: "local-model" },
-  };
-  manager.processAgentCommand = async () => {
-    throw Object.assign(new Error("too long"), fields, { selectionEditFatal: true });
-  };
-  const saved = [];
-  manager.saveFailedTranscription = async (...args) => {
-    saved.push(args);
-  };
-  manager.onError = (error) => errors.push(error);
-  manager.onTranscriptionComplete = (result) => published.push(result);
-  assert.equal(await manager.stopStreamingRecording(), false);
-  assert.equal(errors.length, 1);
-  for (const [key, value] of Object.entries(fields)) assert.deepEqual(errors[0][key], value);
-  assert.equal(errors[0].selectionEditFatal, true);
-  assert.equal(errors[0].transcript, "replace this");
-  assert.deepEqual(published, []);
-  assert.equal(manager.pendingSelectionEdit, null);
-  // The streamed transcript is kept in a failed history entry, as batch keeps it (#2676).
-  assert.equal(saved.length, 1);
-  assert.equal(saved[0][1], "CONTEXT_TOO_LARGE");
-  assert.deepEqual(saved[0][3], { transcript: "replace this" });
-});
-
 test("streaming finalization is immediately processing and cannot start another session", async (t) => {
   const AudioManager = await loadManagerClass(t);
   const { manager, states, getProviderStopCalls } = createFinalizingManager(AudioManager);

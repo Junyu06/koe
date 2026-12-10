@@ -10,15 +10,8 @@ import {
 export type { SettingsSectionType };
 export const SPEECH_TABS = ["dictation", "noteRecording", "upload"] as const;
 export type SpeechTab = (typeof SPEECH_TABS)[number];
-export const LLM_TABS = [
-  "dictationCleanup",
-  "dictationAgent",
-  "dictationTranslation",
-  "noteFormatting",
-  "chatIntelligence",
-] as const;
+export const LLM_TABS = ["dictationCleanup", "dictationTranslation", "noteFormatting"] as const;
 export type LlmTab = (typeof LLM_TABS)[number];
-export const AGENT_LLM_TABS = new Set<LlmTab>(["dictationAgent", "chatIntelligence"]);
 
 // Record guarantees compile-time exhaustiveness whenever SettingsSectionType grows.
 const SECTION_SET: Record<SettingsSectionType, true> = {
@@ -65,11 +58,8 @@ function persistTab(key: string, tab: string): boolean {
 function speechTab(value: unknown): SpeechTab {
   return SPEECH_TABS.includes(value as SpeechTab) ? (value as SpeechTab) : "dictation";
 }
-function llmTab(value: unknown, agentAllowed: boolean): LlmTab {
-  return LLM_TABS.includes(value as LlmTab) &&
-    (agentAllowed || !AGENT_LLM_TABS.has(value as LlmTab))
-    ? (value as LlmTab)
-    : "dictationCleanup";
+function llmTab(value: unknown): LlmTab {
+  return LLM_TABS.includes(value as LlmTab) ? (value as LlmTab) : "dictationCleanup";
 }
 
 interface NavigationState {
@@ -85,11 +75,9 @@ interface NavigationState {
   setSettingsOpen: (open: boolean) => void;
   selectSpeechTab: (tab: string) => void;
   selectLlmTab: (tab: string) => void;
-  reconcilePolicy: () => void;
   persistCurrentTab: () => void;
   // Views the control panel owns, registered by it while mounted.
   openTeamspace: ((localSpaceId: number) => void) | null;
-  openIntegrations: ((section: string) => void) | null;
   openUpgradePrompt: (() => void) | null;
 }
 
@@ -97,7 +85,6 @@ interface NavigationState {
 // preferences, so a StrictMode initializer may safely allocate it twice.
 export function createSettingsNavigationStore(
   initialSection?: string,
-  readAgentAllowed: () => boolean = () => true,
   onNamedNavigation?: () => void
 ) {
   const resolve = (request: string): SettingsSectionType =>
@@ -126,7 +113,7 @@ export function createSettingsNavigationStore(
         : current.speechTab;
     const nextLlmTab =
       section === "llms"
-        ? llmTab(requestedSub ?? current.llmTab ?? readTab(LLM_KEY), readAgentAllowed())
+        ? llmTab(requestedSub ?? current.llmTab ?? readTab(LLM_KEY))
         : current.llmTab;
     return {
       section,
@@ -146,7 +133,6 @@ export function createSettingsNavigationStore(
     ...state,
     setBillingRequest: (billingRequest) => set({ billingRequest }),
     openTeamspace: null,
-    openIntegrations: null,
     openUpgradePrompt: null,
     gpuBannerDismissed: (() => {
       try {
@@ -181,21 +167,8 @@ export function createSettingsNavigationStore(
     },
     selectLlmTab: (requested) => {
       if (get().section === null) return;
-      const next = llmTab(requested, readAgentAllowed());
+      const next = llmTab(requested);
       if (persistTab(LLM_KEY, next)) set({ llmTab: next });
-    },
-    reconcilePolicy: () => {
-      const current = get().llmTab;
-      if (current && !readAgentAllowed() && AGENT_LLM_TABS.has(current)) {
-        set({
-          llmTab: "dictationCleanup",
-          requestedSubTab:
-            get().requestedSubTab && AGENT_LLM_TABS.has(get().requestedSubTab as LlmTab)
-              ? "dictationCleanup"
-              : get().requestedSubTab,
-        });
-        persistTab(LLM_KEY, "dictationCleanup");
-      }
     },
     persistCurrentTab: () => {
       const current = get();

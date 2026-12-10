@@ -195,7 +195,7 @@ test("close proves stream complete; account erasure removes all dedicated local 
   r.manager.purge("a");
   assert.equal(r.db.prepare("SELECT count(*) n FROM streams").get().n, 0);
 });
-test("live capture counts original speech with history off, excluding assistant/output-only text", async (t) => {
+test("live capture counts original speech with history off, excluding output-only text", async (t) => {
   const { window, createManager } = await loadAudioManager(t, {
     cachePrefix: "activation-raw-",
     settingsKey: "__activationSettings",
@@ -214,11 +214,6 @@ test("live capture counts original speech with history off, excluding assistant/
     rawText: "one two",
     text: "expanded ".repeat(300),
   });
-  await manager._completeActivationCapture("assistant", {
-    success: true,
-    rawText: "one two",
-    assistantConversation: {},
-  });
   await manager._completeActivationCapture("output-only", {
     success: true,
     text: "expanded ".repeat(300),
@@ -226,7 +221,6 @@ test("live capture counts original speech with history off, excluding assistant/
   assert.deepEqual(counts, [
     { id: "local", words: 1 },
     { id: "cloud", words: 2 },
-    { id: "assistant", words: 0 },
     { id: "output-only", words: 0 },
   ]);
 });
@@ -471,34 +465,6 @@ test("erasing an account's failed capture cannot suppress another account", asyn
   await r.manager.close();
   assert.equal(r.calls.at(-1).body.gap, false);
   assert.equal(r.manager.failedCaptures.size, 0);
-});
-
-test("excluded assistant capture still honors immediate startup cancellation", async (t) => {
-  const { createManager } = await loadAudioManager(t, {
-    cachePrefix: "activation-assistant-cancel-",
-    settingsKey: "__activationAssistantCancel",
-    settings: {},
-  });
-  const states = [];
-  const manager = createManager({
-    voiceAgentRequested: true,
-    micRecovery: { stop() {} },
-    cleanupStreamingAudio() {},
-    cleanupStreamingListeners() {},
-    cleanupPreview: async () => {},
-    getStreamingProvider: () => ({ stop: async () => {} }),
-    _streamingCancellationGeneration: 0,
-    _streamingStartSettlementWaiters: [],
-    isRecordingAllowedByPolicy: () => true,
-    onStateChange: (state) => states.push(state),
-  });
-  const start = manager.startStreamingRecording();
-  const cancel = manager.cancelStreamingRecording();
-  assert.deepEqual(await Promise.all([start, cancel]), [false, true]);
-  assert.equal(
-    states.some((state) => state.isRecording),
-    false
-  );
 });
 
 const batches = (r) => r.calls.filter((c) => c.path.endsWith("/batch"));

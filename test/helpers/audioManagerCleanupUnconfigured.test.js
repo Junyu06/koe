@@ -192,9 +192,6 @@ async function loadManagedLlmManager(t, settings) {
   context.setSettings({ agentName: "Sam" });
   Object.assign(context.manager, {
     consumeToneStyle: async () => null,
-    consumeScreenContext: async () => null,
-    consumeSelectionCapture: async () => ({ status: "none" }),
-    consumeAssistantSelectionContext: () => null,
   });
   return { ...context, reasoningCalls };
 }
@@ -207,7 +204,6 @@ test("dictation mentioning an assistant name is treated as ordinary dictation, n
 
   assert.deepEqual(reasoningCalls, [APPROVED]);
   assert.match(text, /CLEANED:/);
-  assert.equal(manager.pendingAssistantConversation, undefined);
 });
 
 test("ordinary dictation still gets cleaned up while the assistant is blocked", async (t) => {

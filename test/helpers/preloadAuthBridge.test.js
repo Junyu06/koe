@@ -318,38 +318,6 @@ test("cloud transcription cancellation is forwarded to the main process", () => 
   assert.deepEqual(sends, [["cloud-transcribe-cancel"]]);
 });
 
-test("agent streaming listeners strip Electron events and preserve correlation", () => {
-  const { api, listeners } = loadPreloadApi();
-  const received = {};
-  const cleanups = [
-    api.onAgentStreamChunk((payload) => {
-      received.chunk = payload;
-    }),
-    api.onAgentStreamError((payload) => {
-      received.error = payload;
-    }),
-    api.onAgentStreamEnd((payload) => {
-      received.end = payload;
-    }),
-  ];
-  const chunk = { requestId: "request-a", chunk: { type: "content", text: "hello" } };
-  const error = { requestId: "request-b", error: "failed", code: "SERVER_ERROR" };
-  const end = { requestId: "request-c" };
-
-  listeners.get("cloud-agent-stream-chunk")?.({ sender: "ipc" }, chunk);
-  listeners.get("cloud-agent-stream-error")?.({ sender: "ipc" }, error);
-  listeners.get("cloud-agent-stream-end")?.({ sender: "ipc" }, end);
-
-  assert.equal(received.chunk, chunk);
-  assert.equal(received.error, error);
-  assert.equal(received.end, end);
-
-  for (const cleanup of cleanups) cleanup();
-  assert.equal(listeners.has("cloud-agent-stream-chunk"), false);
-  assert.equal(listeners.has("cloud-agent-stream-error"), false);
-  assert.equal(listeners.has("cloud-agent-stream-end"), false);
-});
-
 test("prepare-dictation calls back without the Electron event", () => {
   const { api, listeners } = loadPreloadApi();
   const received = [];

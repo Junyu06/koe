@@ -4,7 +4,7 @@ const { loadAudioManager } = require("./harness/audioManager");
 
 // Onboarding's "assistant off" writes the agent scope as this device with no model
 // and turns the agent off (localSetupSettings.ts). For a signed-in user that must
-// never route normal dictation or the voice-assistant key to OpenWhispr Cloud.
+// never route normal dictation to OpenWhispr Cloud.
 const ASSISTANT_OFF = {
   isSignedIn: true,
   useCleanupModel: false,
@@ -59,8 +59,7 @@ async function loadRoute(t) {
     },
   });
   const { resolveReasoningRoute } = await vite.ssrLoadModule("/helpers/audioManager.js");
-  return (text, voiceAgentRequested = false) =>
-    resolveReasoningRoute(text, ASSISTANT_OFF, "Jarvis", voiceAgentRequested, false);
+  return (text) => resolveReasoningRoute(text, ASSISTANT_OFF, "Jarvis", false);
 }
 
 test("speaking an assistant name during dictation goes out as plain dictation", async (t) => {
@@ -68,13 +67,4 @@ test("speaking an assistant name during dictation goes out as plain dictation", 
   const result = route("Jarvis, what is on my calendar today");
   assert.equal(result.kind, "skip");
   assert.equal(result.config, undefined, "no reasoning request is built");
-});
-
-test("the voice-assistant key with the assistant off stays on this device", async (t) => {
-  const route = await loadRoute(t);
-  const result = route("what is on my calendar today", true);
-  assert.equal(result.kind, "agent");
-  assert.equal(result.config.provider, "local");
-  assert.equal(result.model, "");
-  assert.equal(result.config.selectionEditReachable, false);
 });

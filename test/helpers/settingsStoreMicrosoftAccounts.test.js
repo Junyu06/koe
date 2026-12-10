@@ -148,20 +148,3 @@ test("an IPC error does not reveal the shared cache", async (t) => {
   assert.deepEqual(useSettingsStore.getState().mcalAccounts, []);
   assert.equal(storage.getItem("mcalAccounts"), null);
 });
-
-test("a draft target synced from another window is normalised", async (t) => {
-  const storageListeners = [];
-  const { storage, useSettingsStore } = await startSettings(t, {
-    mcalGetConnectionStatus: async () => ({ connected: false, accounts: [] }),
-    storageListeners,
-  });
-  const sync = (newValue) =>
-    storageListeners.forEach((listener) =>
-      listener({ key: "emailDraftTarget", newValue, storageArea: storage })
-    );
-
-  sync("gmail");
-  assert.equal(useSettingsStore.getState().emailDraftTarget, "gmail");
-  sync("yahoo");
-  assert.equal(useSettingsStore.getState().emailDraftTarget, "auto");
-});

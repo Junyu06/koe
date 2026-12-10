@@ -177,16 +177,6 @@ test("SettingsHost routes opens and releases its main-process listeners", async 
   assert.equal(modal.navigation.getState().section, "llms", "duplicate requestId is ignored");
   assert.equal(acknowledgements.length, acksBeforeDup);
 
-  // integrations.<section> routes to openIntegrations and closes Settings.
-  const openedIntegrations = [];
-  modal.navigation.setState({ openIntegrations: (section) => openedIntegrations.push(section) });
-  await React.act(async () => {
-    showSettingsFromMain({ hostId: readyHost, requestId: 6, section: "integrations.calendars" });
-    await flush();
-  });
-  assert.deepEqual(openedIntegrations, ["calendars"]);
-  assert.equal(modal.navigation.getState().section, null, "integrations route closes Settings");
-
   // upgradePrompt opens the control panel's limit dialog, with Settings closed over it.
   let upgradePrompts = 0;
   modal.navigation.setState({ openUpgradePrompt: () => (upgradePrompts += 1) });

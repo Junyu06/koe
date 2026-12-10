@@ -12,25 +12,17 @@ export function buildLiveTranscriptionPreview(committedText = "", partialText = 
 }
 
 /**
- * Assistant-routed recordings (in the dictation window, only the onboarding
- * demo's) answer elsewhere; the floating dictation preview must never appear
- * for them. Single owner of
- * that rule for both the local preview window (AudioManager's `display` flag)
- * and the BYOK streaming preview below.
+ * Single owner of whether the floating dictation preview shows, for both the
+ * local preview window (AudioManager's `display` flag) and the BYOK streaming
+ * preview below.
  */
-export function shouldDisplayDictationPreview(
-  enabled: boolean,
-  voiceAgentRequested: boolean
-): boolean {
-  return !!enabled && !voiceAgentRequested;
+export function shouldDisplayDictationPreview(enabled: boolean): boolean {
+  return !!enabled;
 }
 
 export function shouldShowByokStreamingPreview(
   enabled: boolean,
-  cloudTranscriptionMode: string,
-  voiceAgentRequested = false
+  cloudTranscriptionMode: string
 ): boolean {
-  return (
-    shouldDisplayDictationPreview(enabled, voiceAgentRequested) && cloudTranscriptionMode === "byok"
-  );
+  return shouldDisplayDictationPreview(enabled) && cloudTranscriptionMode === "byok";
 }

@@ -3,54 +3,12 @@ const assert = require("node:assert/strict");
 
 const load = () => import("../../src/helpers/dictationRouting.js");
 
-test("voice agent hotkey routes to the agent", async () => {
-  const { resolveDictationRouteKind } = await load();
-
-  assert.equal(
-    resolveDictationRouteKind({
-      cleanupReachable: true,
-      voiceAgentRequested: true,
-    }),
-    "agent"
-  );
-});
-
-test("voice agent hotkey never triggers cleanup", async () => {
-  const { resolveDictationRouteKind } = await load();
-
-  // Even with the dictation agent unreachable, a voice assistant recording
-  // takes the agent route: standalone commands run on the chat scope in the
-  // panel, so only selection edits (decided later) need this scope.
-  assert.equal(
-    resolveDictationRouteKind({
-      cleanupReachable: true,
-      voiceAgentRequested: true,
-    }),
-    "agent"
-  );
-});
-
-test("voice agent hotkey wins over translation when both flags are present", async () => {
-  const { resolveDictationRouteKind } = await load();
-
-  assert.equal(
-    resolveDictationRouteKind({
-      cleanupReachable: true,
-      voiceAgentRequested: true,
-      translationRequested: true,
-      translationReachable: false,
-    }),
-    "agent"
-  );
-});
-
 test("normal dictation routes to cleanup and never to the agent", async () => {
   const { resolveDictationRouteKind } = await load();
 
   assert.equal(
     resolveDictationRouteKind({
       cleanupReachable: true,
-      voiceAgentRequested: false,
     }),
     "cleanup"
   );
@@ -62,7 +20,6 @@ test("skips reasoning when nothing is reachable", async () => {
   assert.equal(
     resolveDictationRouteKind({
       cleanupReachable: false,
-      voiceAgentRequested: false,
     }),
     "skip"
   );
@@ -154,7 +111,6 @@ test("translation hotkey routes to translation when reachable", async () => {
   assert.equal(
     resolveDictationRouteKind({
       cleanupReachable: true,
-      voiceAgentRequested: false,
       translationRequested: true,
       translationReachable: true,
     }),
@@ -170,7 +126,6 @@ test("unreachable translation degrades to cleanup, not to the agent", async () =
   assert.equal(
     resolveDictationRouteKind({
       cleanupReachable: true,
-      voiceAgentRequested: false,
       translationRequested: true,
       translationReachable: false,
     }),
@@ -184,7 +139,6 @@ test("unreachable translation with unreachable cleanup skips reasoning", async (
   assert.equal(
     resolveDictationRouteKind({
       cleanupReachable: false,
-      voiceAgentRequested: false,
       translationRequested: true,
       translationReachable: false,
     }),
@@ -198,7 +152,6 @@ test("normal dictation never takes the translation route", async () => {
   assert.equal(
     resolveDictationRouteKind({
       cleanupReachable: true,
-      voiceAgentRequested: false,
       translationRequested: false,
       translationReachable: true,
     }),

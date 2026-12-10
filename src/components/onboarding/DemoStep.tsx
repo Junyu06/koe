@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import confetti from "canvas-confetti";
 import { ChevronDown, CornerDownLeft, Mic, RefreshCw, Sparkles } from "../icons";
 import { Button } from "../ui/button";
-import { toolIcons } from "../chat/toolIcons";
 import { VoicePill, type VoicePillState } from "../dictation/VoicePill";
 import { useListeningEntrancePhase } from "../../hooks/useListeningEntrancePhase";
 import {
@@ -483,7 +482,8 @@ function VoiceSurface({
   // The transcript has been handed to the model and no token has landed yet.
   const awaitingReply =
     (status === "processing" || status === "replying") && !!transcript && !value;
-  const ToolIcon = event?.tool ? (toolIcons[event.tool] ?? Sparkles) : null;
+  // Track A removed the chat tool icons; onboarding goes with Track B.
+  const ToolIcon = event?.tool ? Sparkles : null;
 
   return (
     <div

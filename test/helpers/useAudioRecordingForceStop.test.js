@@ -23,7 +23,7 @@ export default class FakeAudioManager {
   setCallbacks(callbacks) {
     this.callbacks = callbacks;
   }
-  setVoiceAgentRequested() {}
+  resetRecordingCaptures() {}
   setTranslationRequested() {}
   startRecording() {
     globalThis.__forceStopStarts += 1;

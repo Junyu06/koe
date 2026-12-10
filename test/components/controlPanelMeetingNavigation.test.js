@@ -448,14 +448,6 @@ test("note navigation closes an open Settings modal before showing the recording
   assert.equal(globalThis.__settingsMounted, false);
 });
 
-test("New chat from the menu opens a new chat, not the conversation Chat had open", async (t) => {
-  const { vite } = await mount(t, null, "automatic", { agentEnabled: true });
-  const { useChatTurnStore, selectChat } = await vite.ssrLoadModule("/stores/chatTurnStore.ts");
-  selectChat({ kind: "conversation", conversationId: 7 });
-  await React.act(async () => globalThis.__newNoteMenu.onNewChat());
-  assert.deepEqual(useChatTurnStore.getState().selection, { kind: "new-chat" });
-});
-
 test("History retry cleans Sarvam's English output and translates it back to a Hindi target", async (t) => {
   let provider = "sarvam";
   let routeKind = null;

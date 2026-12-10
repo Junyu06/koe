@@ -2652,7 +2652,7 @@ test("while a verdict loads, local work runs, new remote work waits for it, and 
 });
 
 test("new remote work doesn't start on a verdict that never settles", async (t) => {
-  const { POLICY_TIMEOUT_MS } = require("../../src/helpers/connectors/connectorIpc");
+  const { POLICY_TIMEOUT_MS } = require("../../src/helpers/policyTimeout");
   const previousApiUrl = process.env.OPENWHISPR_API_URL;
   const previousTokenState = tokenState;
   const lookups = [];

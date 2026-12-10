@@ -53,8 +53,8 @@ async function loadRouteResolver(t, provider = "test", mode = "providers") {
   };
   const resolveReasoningRoute = (await vite.ssrLoadModule("/helpers/audioManager.js"))
     .resolveReasoningRoute;
-  return (text, { voiceAgentRequested = false, translationRequested = false } = {}) =>
-    resolveReasoningRoute(text, settings, "Jarvis", voiceAgentRequested, translationRequested);
+  return (text, { translationRequested = false } = {}) =>
+    resolveReasoningRoute(text, settings, "Jarvis", translationRequested);
 }
 
 test("the cleanup route pins temperature 0 and requires complete output", async (t) => {
@@ -97,14 +97,4 @@ test("a stale Gemini selection does not change other cleanup modes", async (t) =
     resolveRoute("translate this", { translationRequested: true }).cleanupConfig.temperature,
     0
   );
-});
-
-test("the agent route keeps its provider defaults", async (t) => {
-  const resolveRoute = await loadRouteResolver(t);
-
-  const route = resolveRoute("Jarvis, what is on my calendar", { voiceAgentRequested: true });
-
-  assert.equal(route.kind, "agent");
-  assert.equal(route.config.temperature, undefined);
-  assert.equal(route.config.requireCompleteOutput, undefined);
 });

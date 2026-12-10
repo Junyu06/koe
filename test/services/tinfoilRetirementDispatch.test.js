@@ -120,26 +120,6 @@ test("retired Tinfoil streaming selections preserve replacement model temperatur
   usePolicyStore.setState({ status: "unmanaged", appVersion: "1.10.2", policy: null });
 
   for (const temperature of [0, undefined]) {
-    await t.test(
-      `preserves ${temperature === undefined ? "default" : "explicit zero"} temperature`,
-      async () => {
-        const chunks = [];
-        for await (const chunk of reasoningService.processTextStreamingAI(
-          [{ role: "user", content: "synthetic text" }],
-          "glm-5-3-flash",
-          "tinfoil",
-          { systemPrompt: "Answer the user", temperature }
-        )) {
-          chunks.push(chunk);
-        }
-        assert.deepEqual(calls.at(-1), {
-          key: "synthetic-key",
-          model: "glm-5-3",
-          temperature: temperature === undefined ? 0.3 : 0,
-        });
-        assert.ok(chunks.some((chunk) => chunk.type === "content" && chunk.text === "Answer"));
-      }
-    );
   }
 });
 

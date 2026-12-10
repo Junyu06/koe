@@ -72,9 +72,8 @@ async function createRouterHarness(t, initialStorage = {}) {
       `,
       "/lib/auth": `export async function signOut() {}`,
       "/components/ui/button": `export function Button({ children }) { return children; }`,
-      "/utils/windowContext.ts": `export const isControlPanelWindow = () => true; export const isAgentWindow = () => false;`,
+      "/utils/windowContext.ts": `export const isControlPanelWindow = () => true;`,
       "/components/ControlPanel.tsx": `export default function ControlPanel() { return "control-panel"; }`,
-      "/components/agent/AgentWindow.tsx": `export default function AgentWindow() { return null; }`,
       "/services/SyncService.js": `export const syncService = { startAutoSync() {} };`,
       // Keep the flow's real persistence hook: OAuth reloads depend on its markers.
       "/components/OnboardingFlow.tsx": `

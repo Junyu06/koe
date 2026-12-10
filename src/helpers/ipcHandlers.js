@@ -42,7 +42,6 @@ const { bufferToFloat32, normalizeEmbedding } = require("./speakerEmbeddings");
 const { broadcastToWindows } = require("./windowBroadcast");
 const { isFromWindow } = require("./ipcSender");
 const { openExternalUrl } = require("./externalUrlOpener");
-const { hasLinuxMailtoHandler } = require("./connectors/emailConnector");
 const { PRIVACY_SETTINGS_URL, usesAppControlPicker } = require("./macAppControl");
 const { resolveFailedGpuBackends } = require("./whisper");
 const { WHISPER_GPU_FAILURE_REASON_KEYS } = require("./whisperGpuFailureReason");
@@ -58,7 +57,6 @@ const {
 } = require("./authSessionUrl");
 const affiliateLinks = require("./affiliateLinks");
 const { createNoteFilesSync } = require("./noteFilesSync");
-const { registerProductHelpIpc, remoteHelpPolicyState } = require("./productHelp");
 const { captureAuthFence, createCloudApiRequestHandler } = require("./cloudApiRequest");
 const { MetaActivation } = require("./metaActivation");
 const { ProductEvents, createFileStore: createProductEventsStore } = require("./productEvents");
@@ -115,13 +113,7 @@ const {
   isPlansBillingTarget,
   UPGRADE_PROMPT_TARGET,
 } = require("./settingsTargets");
-const {
-  registerConnectorIpc,
-  createConnectorPolicyResolver,
-  createConnectorAuthLookup,
-  POLICY_TIMEOUT_MS,
-} = require("./connectors/connectorIpc");
-const { createNoteAttendeesLookup, searchContacts } = require("./connectors/contactSearch");
+const { POLICY_TIMEOUT_MS } = require("./policyTimeout");
 // The renderer's ModelRegistry is not main-loadable; the route resolver only
 // needs {id, baseUrl} per provider.
 const transcriptionProviderBaseUrls = () => modelRegistryData.transcriptionProviders;
@@ -353,9 +345,6 @@ const { transcribeAssemblyAiRecording } = require("./assemblyAiDictation");
 const { transcribeWithElevenLabs } = require("./elevenLabsTranscription");
 const { transcribeWithCohere } = require("./cohereTranscription");
 const AudioStorageManager = require("./audioStorage");
-const { SkillLibrary } = require("./skills/skillLibrary");
-const { registerSkillsIpc } = require("./skills/skillsIpc");
-const { registerAgentSkillsIpc } = require("./agentSkillsIpc");
 const LocalModelDownloadStatus = require("./localModelDownloadStatus");
 const { readLocalSetupSpace } = require("./localSetupSpace");
 const AgentStreamRequestRegistry = require("./agentStreamRequestRegistry");
@@ -479,8 +468,6 @@ const XAI_STT_URL = "https://api.x.ai/v1/stt";
 
 // Debounce delay: wait for user to stop typing before processing corrections
 const AUTO_LEARN_DEBOUNCE_MS = 1500;
-// Suggestions the invite dialog shows under its field.
-const INVITE_SUGGESTION_LIMIT = 5;
 
 // Route caps vary by provider (Gemini's inline-base64 limit is the lowest), so
 // the message reports the cap that actually applied.
@@ -1031,7 +1018,6 @@ function abortDisallowedRequests(handlers, snapshot, remoteStopped = false) {
       controller.abort();
   }
   for (const [channel, registry] of [
-    ["cloud-agent-stream-start", handlers._agentStreamRequests],
     ["cloud-reason", handlers._cloudReasonRequests],
     ["cloud-transcribe", handlers._cloudTranscriptionRequests],
   ]) {
@@ -1075,7 +1061,6 @@ class IPCHandlers {
     this.whisperCudaManager = managers.whisperCudaManager;
     this.whisperVulkanManager = managers.whisperVulkanManager;
     this.googleCalendarManager = managers.googleCalendarManager;
-    this.connectorManager = managers.connectorManager;
     this.microsoftCalendarManager = managers.microsoftCalendarManager;
     this.appleCalendarManager = managers.appleCalendarManager;
     this.meetingDetectionEngine = managers.meetingDetectionEngine;
@@ -1095,7 +1080,6 @@ class IPCHandlers {
     // upload, bring-your-own-key upload, or local transcription + diarization
     // sharing one id), so a cancel can abort the exact job.
     this._uploadCancelRegistry = createUploadCancelRegistry();
-    this._agentStreamRequests = new AgentStreamRequestRegistry();
     this._cloudReasonRequests = new AgentStreamRequestRegistry();
     this._cloudTranscriptionRequests = new AgentStreamRequestRegistry();
     this._enterpriseReasoningRequests = new AgentStreamRequestRegistry();
@@ -1123,11 +1107,6 @@ class IPCHandlers {
     this._textEditHandler = null;
     this._onboardingDemoSession = null;
     this.audioStorageManager = new AudioStorageManager();
-    this.skillLibrary = new SkillLibrary({
-      userDataDir: app.getPath("userData"),
-      database: this.databaseManager,
-      recommendedDir: path.join(__dirname, "skills", "recommended"),
-    });
     this.localModelDownloadStatus = new LocalModelDownloadStatus();
     this._retentionCleanupInterval = null;
     this._retentionSettings = { ...DEFAULT_RETENTION_SETTINGS }; // Synced from renderer
@@ -1462,8 +1441,6 @@ class IPCHandlers {
       broadcastToWindows("active-account-scope-changed", null);
       this._broadcastDatabaseAccountScope();
       if (scopeChanged) this._broadcastAccountScopedSettings();
-      // As set-active-account-scope does: a connect can't outlive its account.
-      this.connectorManager?.accountChanged();
       if (scopeChanged) this._calendarAccountsChanged();
     }
     this.updateManager?.invalidatePolicy();
@@ -1476,8 +1453,6 @@ class IPCHandlers {
       generation,
       hasToken: Boolean(token),
     });
-    // A sign-out or another account changes whose login shows.
-    void this.connectorManager?.notifyStatusChanged();
   }
 
   // A failed claim leaves the notes where they were, visible signed out, and
@@ -2979,49 +2954,6 @@ class IPCHandlers {
       this.windowManager.permissionGuide.startDrag(event, target)
     );
 
-    // The agent window's own channels; each checks that it is the sender.
-    ipcMain.on("agent-window-ready", (event) => this.windowManager.agentWindow?.markReady(event));
-    ipcMain.on("agent-window-drag", (event, dragging) =>
-      this.windowManager.agentWindow?.setDragging(event, dragging)
-    );
-    ipcMain.on("agent-window-request-started", (event) =>
-      this.windowManager.agentWindow?.requestStarted(event)
-    );
-    ipcMain.handle(
-      "agent-window-set-layout",
-      (event, request) => this.windowManager.agentWindow?.setLayout(event, request) ?? false
-    );
-    ipcMain.handle("agent-window-hide", (event) =>
-      Boolean(this.windowManager.agentWindow?.hide(event))
-    );
-    ipcMain.handle(
-      "agent-window-voice-state",
-      (event, state, attempt) =>
-        this.windowManager.agentWindow?.setVoiceState(event, state, attempt) ?? false
-    );
-    // The dictation window's ways into the assistant: its pill menu's Ask
-    // assistant, and a conversational wake-word command it transcribed.
-    ipcMain.handle("open-agent-window", (event) => {
-      if (!isFromWindow(event, this.windowManager.mainWindow)) return false;
-      this.windowManager.openAgentWindow();
-      return true;
-    });
-    ipcMain.handle("agent-window-submit-command", (event, command) => {
-      if (!isFromWindow(event, this.windowManager.mainWindow)) return false;
-      // The renderer checked the account before sending, but it can change
-      // between that check and this delivery, or while the command waits for
-      // the agent window to load.
-      const workspaceSignal =
-        command?.workspaceId === undefined ? null : captureDictationWorkspace();
-      const isCurrent = () => {
-        if (this.databaseManager.accountChangedSince(command?.spokenAt)) return false;
-        if (!workspaceSignal) return true;
-        return !workspaceSignal.aborted && command.workspaceId === dictationWorkspace();
-      };
-      if (!isCurrent()) return false;
-      return this.windowManager.agentWindow?.deliverCommand(command, { isCurrent }) ?? false;
-    });
-
     // WindowManager owns every teardown path for a demo (id-matched end,
     // onboarding-set-active(false), control panel closed); without this hook a
     // renderer crash mid-demo would leave the session set and broadcast every
@@ -3554,20 +3486,13 @@ class IPCHandlers {
     // in the dictation renderer. Only confirmed renderer state may change the
     // main-process recording gate. Preparing reserves it before the renderer
     // opens the mic; an older attempt cannot release a newer reservation.
-    ipcMain.handle(
-      "dictation-lifecycle-state-changed",
-      (event, state, attempt, voiceAgentRequested) => {
-        const dictationWindow = this.windowManager.mainWindow;
-        if (!isFromWindow(event, dictationWindow) || typeof attempt !== "string" || !attempt) {
-          return false;
-        }
-        return this.windowManager.setDictationLifecycleState(
-          state,
-          attempt,
-          voiceAgentRequested === true
-        );
+    ipcMain.handle("dictation-lifecycle-state-changed", (event, state, attempt) => {
+      const dictationWindow = this.windowManager.mainWindow;
+      if (!isFromWindow(event, dictationWindow) || typeof attempt !== "string" || !attempt) {
+        return false;
       }
-    );
+      return this.windowManager.setDictationLifecycleState(state, attempt);
+    });
 
     // Dictionary handlers
     ipcMain.on("auto-learn-changed", (_event, enabled) => {
@@ -4573,9 +4498,7 @@ class IPCHandlers {
       );
       this._broadcastDatabaseAccountScope();
       if (accountChanged) this._broadcastAccountScopedSettings();
-      this.connectorManager?.accountChanged();
       this._calendarAccountsChanged({ retryOnly: !accountChanged && !calendarLoginsClaimed });
-      void this.connectorManager?.notifyStatusChanged();
       void this.metaActivation?.flush();
       void this.productEvents?.flush();
       return { success: true };
@@ -4639,15 +4562,6 @@ class IPCHandlers {
             await this.googleCalendarManager?.revokeTokens(accountId);
             fence.assertCurrent();
           }
-          // Best effort; each revoke has a 5s deadline (connectorManager.js).
-          // Erasing the device takes the calendar logins with it, so a grant
-          // Gmail shares with a calendar is revoked too: cleanup-app runs
-          // after this and finds no Gmail login left to revoke.
-          await this.connectorManager?.disconnectAll(
-            { erasingDevice: options?.erasingDevice === true },
-            accountId
-          );
-          fence.assertCurrent();
           const snapshots = this._captureMirrorDeletionNotes({
             account_id: accountId,
             remoteDeletionConfirmed,
@@ -4774,214 +4688,6 @@ class IPCHandlers {
       }
       return result;
     });
-
-    // One renderer owns a running turn or a recoverable question. Process lifecycle
-    // events release it even when the renderer cannot run its effect cleanup.
-    const conversationOwners = new Map();
-    const conversationScope = () =>
-      `${this.databaseManager.activeAccountId ?? ""}:${tokenStore.getState().generation}`;
-    ipcMain.handle("claim-agent-conversation", (event, id, ownerId) => {
-      if (
-        !Number.isSafeInteger(id) ||
-        typeof ownerId !== "string" ||
-        !ownerId ||
-        ownerId.length > 128
-      ) {
-        return { owned: false, conversation: null };
-      }
-      const conversation = this.databaseManager.getAgentConversation(id);
-      if (!conversation) return { owned: false, conversation: null };
-      const scope = conversationScope();
-      let owner = conversationOwners.get(id);
-      if (owner && owner.scope !== scope) {
-        owner.release();
-        owner = undefined;
-      }
-      if (owner) {
-        return { owned: owner.sender === event.sender && owner.id === ownerId, conversation };
-      }
-      const sender = event.sender;
-      const release = () => {
-        if (conversationOwners.get(id) !== entry) return;
-        conversationOwners.delete(id);
-        sender.removeListener("destroyed", release);
-        sender.removeListener("render-process-gone", release);
-        sender.removeListener("did-navigate", release);
-        broadcastToWindows("agent-conversation-released", { conversationId: id });
-      };
-      const entry = { sender, id: ownerId, scope, release };
-      conversationOwners.set(id, entry);
-      sender.once("destroyed", release);
-      sender.once("render-process-gone", release);
-      sender.on("did-navigate", release);
-      return { owned: true, conversation };
-    });
-    ipcMain.handle("release-agent-conversation", (event, id, ownerId) => {
-      const owner = conversationOwners.get(id);
-      if (owner?.sender === event.sender && owner.id === ownerId) owner.release();
-    });
-
-    // Agent conversation handlers
-    ipcMain.handle(
-      "db-create-agent-conversation",
-      async (event, title, noteId, spaceId, folderId) => {
-        return this.databaseManager.createAgentConversation(title, noteId, spaceId, folderId);
-      }
-    );
-
-    ipcMain.handle("db-get-conversations-for-note", async (event, noteId, limit) => {
-      return this.databaseManager.getConversationsForNote(noteId, limit);
-    });
-
-    ipcMain.handle(
-      "db-get-conversations-for-container",
-      async (event, spaceId, folderId, limit) => {
-        return this.databaseManager.getConversationsForContainer(spaceId, folderId, limit);
-      }
-    );
-
-    ipcMain.handle("db-protect-conversation", (_, id, notes, deviceOnly, expectedAccountId) =>
-      this.databaseManager.protectConversation(id, notes, deviceOnly, expectedAccountId)
-    );
-
-    ipcMain.handle("db-get-agent-conversations", async (event, limit) => {
-      return this.databaseManager.getAgentConversations(limit);
-    });
-
-    ipcMain.handle("db-get-agent-conversation", async (event, id) => {
-      const conversation = this.databaseManager.getAgentConversation(id);
-      return conversation
-        ? {
-            ...conversation,
-            has_active_turn: conversationOwners.get(id)?.scope === conversationScope(),
-          }
-        : null;
-    });
-
-    ipcMain.handle("db-delete-agent-conversation", async (event, id) => {
-      const result = this.databaseManager.deleteAgentConversation(id);
-      if (this.vectorIndex?.isReady?.()) {
-        this.vectorIndex.deleteConversationChunks(id).catch(() => {});
-      }
-      return result;
-    });
-
-    ipcMain.handle("db-update-agent-conversation-title", async (event, id, title) => {
-      return this.databaseManager.updateAgentConversationTitle(id, title);
-    });
-
-    ipcMain.handle(
-      "db-add-agent-message",
-      async (event, conversationId, role, content, metadata) => {
-        const result = this.databaseManager.addAgentMessage(
-          conversationId,
-          role,
-          content,
-          metadata
-        );
-        if (result && this.vectorIndex?.isReady?.()) {
-          const conv = this.databaseManager.getAgentConversation(conversationId);
-          if (conv && conv.messages?.length % 3 === 0) {
-            this.vectorIndex
-              .upsertConversationChunks(conversationId, conv.title, conv.messages)
-              .catch(() => {});
-          }
-        }
-        return result;
-      }
-    );
-
-    ipcMain.handle("db-update-agent-message", async (event, id, content, metadata) => {
-      return this.databaseManager.updateAgentMessage(id, content, metadata);
-    });
-
-    ipcMain.handle(
-      "db-fork-agent-conversation",
-      async (event, conversationId, throughMessageId, forkContext) => {
-        return this.databaseManager.forkAgentConversation(
-          conversationId,
-          throughMessageId,
-          forkContext
-        );
-      }
-    );
-
-    ipcMain.handle("db-get-agent-messages", async (event, conversationId) => {
-      return this.databaseManager.getAgentMessages(conversationId);
-    });
-
-    ipcMain.handle(
-      "db-get-agent-conversations-with-preview",
-      async (event, limit, offset, includeArchived, spaceIds = null) => {
-        return this.databaseManager.getAgentConversationsWithPreview(
-          limit,
-          offset,
-          includeArchived,
-          spaceIdsArgument(spaceIds)
-        );
-      }
-    );
-
-    ipcMain.handle(
-      "db-search-agent-conversations",
-      async (event, query, limit, spaceIds = null) => {
-        return this.databaseManager.searchAgentConversations(
-          query,
-          limit,
-          spaceIdsArgument(spaceIds)
-        );
-      }
-    );
-
-    ipcMain.handle("db-archive-agent-conversation", async (event, id) => {
-      return this.databaseManager.archiveAgentConversation(id);
-    });
-
-    ipcMain.handle("db-unarchive-agent-conversation", async (event, id) => {
-      return this.databaseManager.unarchiveAgentConversation(id);
-    });
-
-    ipcMain.handle("db-update-agent-conversation-cloud-id", async (event, id, cloudId) => {
-      return this.databaseManager.updateAgentConversationCloudId(id, cloudId);
-    });
-
-    ipcMain.handle(
-      "db-semantic-search-conversations",
-      async (event, query, limit = 20, spaceIds = null) => {
-        const scopeSpaceIds = spaceIdsArgument(spaceIds);
-        const allowedIds = this.databaseManager.getConversationIdsInScope(scopeSpaceIds);
-        if (allowedIds.length === 0) return [];
-        if (this.vectorIndex?.isReady?.()) {
-          try {
-            const vectorResults = await this.vectorIndex.searchConversations(
-              query,
-              limit,
-              allowedIds
-            );
-            if (vectorResults?.length > 0) {
-              const currentIds = new Set(
-                this.databaseManager.getConversationIdsInScope(scopeSpaceIds)
-              );
-              const ids = vectorResults
-                .map((r) => r.conversationId)
-                .filter((id) => currentIds.has(id));
-              const previews = ids
-                .map((id) => this.databaseManager.getAgentConversation(id))
-                .filter(Boolean)
-                .map((c) => ({
-                  ...c,
-                  message_count: c.messages?.length ?? 0,
-                  last_message: c.messages?.[c.messages.length - 1]?.content,
-                }));
-              if (previews.length > 0) return previews;
-            }
-          } catch {
-            // fall through to keyword search
-          }
-        }
-        return this.databaseManager.searchAgentConversations(query, limit, scopeSpaceIds);
-      }
-    );
 
     // Notes sync
     // Full Backup reads personal rows too; SyncService applies the current consent.
@@ -5386,90 +5092,6 @@ class IPCHandlers {
       return result;
     });
 
-    // Conversations sync
-    ipcMain.handle("db-get-pending-conversations", () =>
-      this.databaseManager.getPendingConversations()
-    );
-    ipcMain.handle("db-get-pending-conversation-deletes", () =>
-      this.databaseManager.getPendingConversationDeletes()
-    );
-    ipcMain.handle("db-get-conversation-by-client-id", (_, clientId) =>
-      this.databaseManager.getConversationByClientId(clientId)
-    );
-    ipcMain.handle("db-claim-conversation-from-cloud", (_, cloudConv, expectedAuthGeneration) =>
-      isStaleSyncAck(expectedAuthGeneration)
-        ? STALE_SYNC_ACK
-        : this.databaseManager.claimConversationFromCloud(cloudConv)
-    );
-    ipcMain.handle(
-      "db-upsert-conversation-from-cloud",
-      (_, cloudConv, messages, snapshot, expectedAuthGeneration) =>
-        isStaleSyncAck(expectedAuthGeneration)
-          ? STALE_SYNC_ACK
-          : this.databaseManager.upsertConversationFromCloud(cloudConv, messages, snapshot)
-    );
-    ipcMain.handle("db-mark-conversation-create-attempted", (_, id, expectedAuthGeneration) =>
-      isStaleSyncAck(expectedAuthGeneration)
-        ? STALE_SYNC_ACK
-        : this.databaseManager.markConversationCreateAttempted(id)
-    );
-    ipcMain.handle("db-mark-conversation-pending", (_, id, expectedAuthGeneration) =>
-      isStaleSyncAck(expectedAuthGeneration)
-        ? STALE_SYNC_ACK
-        : this.databaseManager.markConversationPending(id)
-    );
-    ipcMain.handle("db-get-synced-linked-conversations", (_, expectedAuthGeneration) =>
-      isStaleSyncAck(expectedAuthGeneration)
-        ? STALE_SYNC_ACK
-        : this.databaseManager.getSyncedLinkedConversations()
-    );
-    ipcMain.handle("db-clear-conversation-create-attempted", (_, id) =>
-      this.databaseManager.clearConversationCreateAttempted(id)
-    );
-    // Unlike the other tables' acks, a chat's is never dropped: its copy now
-    // exists in the sender's cloud, and an unattributed chat left unlinked would
-    // go up again under whichever account syncs next. It is recorded for the
-    // account that sent it, which may no longer be the active one.
-    ipcMain.handle(
-      "db-acknowledge-conversation-create",
-      (_, id, snapshot, cloudId, accountId, authGeneration) => {
-        const sender = syncSenderAccount(accountId, authGeneration);
-        if (!sender) return { success: false, outcome: "unresolved", cloud_id: null };
-        return this.databaseManager.acknowledgeConversationCreate(id, snapshot, cloudId, sender);
-      }
-    );
-    ipcMain.handle(
-      "db-mark-conversation-synced",
-      (_, id, cloudId, snapshot, cloudUpdatedAt, accountId, authGeneration) => {
-        const sender = syncSenderAccount(accountId, authGeneration);
-        if (!sender) return { success: false };
-        return this.databaseManager.markConversationSynced(
-          id,
-          cloudId,
-          snapshot,
-          cloudUpdatedAt,
-          sender
-        );
-      }
-    );
-    // As the create ack: the tombstone it answers is in the sender's cloud.
-    ipcMain.handle(
-      "db-replace-conversation-client-id",
-      (_, id, expectedClientId, accountId, authGeneration) => {
-        const sender = syncSenderAccount(accountId, authGeneration);
-        if (!sender) return { success: false };
-        return this.databaseManager.replaceConversationClientId(id, expectedClientId, sender);
-      }
-    );
-    ipcMain.handle("db-hard-delete-conversation", (_, id, expectedAuthGeneration) => {
-      if (isStaleSyncAck(expectedAuthGeneration)) return STALE_SYNC_ACK;
-      const result = this.databaseManager.hardDeleteConversation(id, true);
-      if (result?.success) {
-        setImmediate(() => broadcastToWindows("conversation-deleted", { id }));
-      }
-      return result;
-    });
-
     // Transcriptions sync
     ipcMain.handle("db-get-pending-transcriptions", () =>
       this.databaseManager.getPendingTranscriptions()
@@ -5793,39 +5415,6 @@ class IPCHandlers {
           debugLogger.error("Audio file transcription error", { error: error.message });
           return { success: false, error: error.message, code: error.code };
         }
-      });
-    });
-
-    ipcMain.handle("capture-selected-text", async (event, options = {}) => {
-      if (!this.selectionManager) {
-        return { status: "unavailable", code: "selection_manager_unavailable" };
-      }
-      return this.selectionManager.captureSelectedText({
-        probeEditable: options.probeEditable === true,
-      });
-    });
-
-    ipcMain.handle("cancel-selection-edit", (_event, sessionId) => {
-      this.selectionManager?.cancelSelectionEdit(sessionId);
-    });
-
-    ipcMain.handle("replace-selected-text", async (event, sessionId, text, options = {}) => {
-      if (!this.selectionManager) {
-        return { success: false, code: "selection_manager_unavailable" };
-      }
-      return this.selectionManager.replaceSelectedText(sessionId, text, {
-        restoreClipboard: options.restoreClipboard !== false,
-        allowClipboardFallback: options.allowClipboardFallback === true,
-        webContents: event.sender,
-      });
-    });
-
-    ipcMain.handle("paste-at-captured-target", async (event, sessionId, text) => {
-      if (!this.selectionManager) {
-        return { success: false, code: "selection_manager_unavailable" };
-      }
-      return this.selectionManager.pasteAtCapturedTarget(sessionId, text, {
-        webContents: event.sender,
       });
     });
 
@@ -6936,19 +6525,6 @@ class IPCHandlers {
         errors.push(`GCal revoke: ${e.message}`);
       }
 
-      // Revoke every connector login stored on this device (Slack, Gmail) at
-      // its provider, for every account: Settings signs out before this
-      // runs, so there may be no signed-in account left. It must run before
-      // the connectors directory is deleted below. Best effort: the revokes
-      // run in parallel under a 5 s deadline and never block the reset.
-      try {
-        await this.connectorManager?.revokeAllStored();
-      } catch (e) {
-        const { describeError } = require("./connectors/errorSummary");
-        const { errorName, errorCode } = describeError(e);
-        errors.push(`Connector revoke: ${errorCode ?? errorName}`);
-      }
-
       try {
         this.metaActivation?.dispose();
         this.metaActivation = null;
@@ -7088,10 +6664,7 @@ class IPCHandlers {
       } catch (error) {
         errors.push(`Enterprise audio credentials: ${error.message}`);
       }
-      // "connectors" holds encrypted connector logins (Slack, Gmail), all
-      // revoked above. "skills" holds the user's assistant skills, and
-      // "skill-versions" the copies Undo restores.
-      for (const directoryName of ["bin", "llama-cpp", "connectors", "skills", "skill-versions"]) {
+      for (const directoryName of ["bin", "llama-cpp"]) {
         try {
           fs.rmSync(path.join(app.getPath("userData"), directoryName), {
             recursive: true,
@@ -7428,13 +7001,6 @@ class IPCHandlers {
         const { protocol } = new URL(url);
         if (!["http:", "https:", "mailto:"].includes(protocol)) {
           return { success: false, error: `Blocked URL scheme: ${protocol}` };
-        }
-        if (
-          protocol === "mailto:" &&
-          process.platform === "linux" &&
-          !(await hasLinuxMailtoHandler())
-        ) {
-          return { success: false, error: "No mail app is set up for mailto links" };
         }
         await openExternalUrl(url);
         return { success: true };
@@ -10300,91 +9866,6 @@ class IPCHandlers {
     // meeting hotkey, and calendar reminders all read this snapshot.
     this._audioFeaturePolicy.update(this.effectivePolicyManager.getCurrent());
 
-    registerProductHelpIpc({
-      ipcMain,
-      fetch: proxyFetch,
-      canLookup: createConnectorPolicyResolver({
-        getAuthHeader: createConnectorAuthLookup({
-          hasBearerToken: () => Boolean(tokenStore.get()),
-          windowFor: (event) => BrowserWindow.fromWebContents(event.sender),
-          authHeaderFor: getAuthHeaderFromWindow,
-        }),
-        getPolicy: (options) =>
-          this.effectivePolicyManager.getPolicy({ ...options, accountId: getScope().accountId }),
-        peekPolicy: (options) =>
-          this.effectivePolicyManager.peekPolicy({ ...options, accountId: getScope().accountId }),
-        getAuthGeneration: () => tokenStore.getState().generation,
-        classifySnapshot: (snapshot) => remoteHelpPolicyState(snapshot, app.getVersion()),
-        fallbackOnUnavailable: true,
-      }),
-      getBasics: async () => ({
-        // checkAccess reads the cached permission verdict; it never requests access.
-        systemAudioPermission:
-          process.platform === "darwin"
-            ? this.audioTapManager?.checkAccess()?.status || "unknown"
-            : "unknown",
-        platform: process.platform,
-        version: app.getVersion(),
-        microphonePermission:
-          process.platform === "linux"
-            ? "unknown"
-            : systemPreferences.getMediaAccessStatus("microphone"),
-        accessibilityPermission:
-          process.platform === "darwin"
-            ? (await this.clipboardManager.checkAccessibilityPermissions(true))
-              ? "granted"
-              : "not-granted"
-            : "not-applicable",
-      }),
-    });
-    if (this.connectorManager) {
-      registerConnectorIpc({
-        ipcMain,
-        manager: this.connectorManager,
-        getPolicyState: createConnectorPolicyResolver({
-          getAuthHeader: createConnectorAuthLookup({
-            hasBearerToken: () => Boolean(tokenStore.get()),
-            windowFor: (event) => BrowserWindow.fromWebContents(event.sender),
-            authHeaderFor: getAuthHeaderFromWindow,
-          }),
-          getPolicy: (options) =>
-            this.effectivePolicyManager.getPolicy({ ...options, accountId: getScope().accountId }),
-          peekPolicy: (options) =>
-            this.effectivePolicyManager.peekPolicy({ ...options, accountId: getScope().accountId }),
-          getAuthGeneration: () => tokenStore.getState().generation,
-        }),
-        // The account bound to the credential in use, the same binding
-        // get-active-account-scope serves (not the separately synced
-        // database scope, which lags a sign-in or account switch).
-        getAccountScope: () =>
-          accountScopeBinding.resolveActiveAccountScope({
-            ...tokenStore.getState(),
-            binding: accountScopeBinding.read(),
-          }),
-        getSlackWindowTitle: (event) =>
-          this.windowManager?.agentWindow?.slackWindowTitle(event) ?? null,
-        findContacts: (query) =>
-          searchContacts(this.databaseManager.getContactLookupSources(), query),
-        noteAttendees: createNoteAttendeesLookup({
-          getContactLookupSources: () => this.databaseManager.getContactLookupSources(),
-          getCalendarEventById: (id) => this.databaseManager.getCalendarEventById(id),
-          getSpeakerMappings: (noteId) => this.databaseManager.getSpeakerMappings(noteId),
-          getSpeakerProfiles: () => this.databaseManager.getSpeakerProfiles(),
-          getGmailAddress: async () =>
-            (await this.connectorManager.connectorStatus("gmail"))?.accountLabel ?? null,
-        }),
-      });
-    }
-    registerSkillsIpc({
-      ipcMain,
-      library: this.skillLibrary,
-      shell,
-      broadcast: broadcastToWindows,
-    });
-    registerAgentSkillsIpc({
-      ipcMain,
-      isAuthorizedSender: (event) => isFromWindow(event, this.windowManager?.controlPanelWindow),
-    });
     const { createEnterpriseAudioCredentials } = require("./enterpriseAudioCredentials");
     const {
       createEnterpriseAudioTransport,
@@ -17041,216 +16522,6 @@ class IPCHandlers {
       this._cloudReasonRequests.cancelSender(event.sender.id);
     });
 
-    ipcMain.on("cloud-agent-stream-start", async (event, requestId, messages, opts = {}) => {
-      if (typeof requestId !== "string" || !requestId.trim()) return;
-
-      const sender = event.sender;
-      const senderId = sender.id;
-      const controller = this._agentStreamRequests.begin(senderId, requestId);
-      const operation = {
-        channel: "cloud-agent-stream-start",
-        args: [],
-        remote: true,
-        accountId: this.effectivePolicyManager.getCurrent().accountId,
-      };
-      this._productRequests.set(controller, operation);
-      const cancelSenderRequests = () => this._agentStreamRequests.cancelSender(senderId);
-      const sendToRenderer = (channel, payload) => {
-        if (!sender.isDestroyed()) sender.send(channel, payload);
-      };
-      sender.once("destroyed", cancelSenderRequests);
-
-      try {
-        const restricted = () =>
-          Object.assign(new Error(i18nMain.t("common.policyAiProcessingRestricted")), {
-            code: "DEVICE_POLICY_BLOCKED",
-          });
-        if (this.effectivePolicyManager.getCurrent().status === "loading")
-          await awaitVerdict(event);
-        if (!mayStart(operation)) throw restricted();
-        const assertAllowed = () => {
-          const policy = this.effectivePolicyManager.getCurrent();
-          if (
-            policy.localOnly ||
-            !runningOperationAllowed(
-              policy,
-              operation.accountId,
-              app.getVersion(),
-              operation.channel
-            )
-          )
-            throw restricted();
-          controller.signal.throwIfAborted();
-        };
-        assertAllowed();
-        const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-        assertAllowed();
-        let cachedScreenContextId = opts.screenContext
-          ? await resolvePreuploadedScreenContextId(operation.accountId, opts.screenContext)
-          : null;
-        const sendStreamFetch = (usePreuploadedId) =>
-          proxyFetch(`${apiUrl}/api/agent/stream`, {
-            method: "POST",
-            headers: withPolicyHeaders({
-              "Content-Type": "application/json",
-              ...authHeader,
-            }),
-            body: JSON.stringify({
-              messages,
-              systemPrompt: opts.systemPrompt,
-              tools: opts.tools,
-              ...(usePreuploadedId
-                ? { screenContextId: usePreuploadedId }
-                : opts.screenContext
-                  ? { screenContext: opts.screenContext }
-                  : {}),
-              sessionId: this.sessionId,
-              clientType: "desktop",
-              appVersion: app.getVersion(),
-            }),
-            signal: controller.signal,
-          });
-        let response = await sendStreamFetch(cachedScreenContextId);
-        if (cachedScreenContextId && response.status === 409) {
-          evictPreuploadedScreenContext(operation.accountId, opts.screenContext);
-          cachedScreenContextId = null;
-          assertAllowed();
-          response = await sendStreamFetch(null);
-        }
-
-        if (!response.ok) {
-          const error = await readPolicyResponseError(response, `API error: ${response.status}`);
-          if (response.status === 401 && !error.code) error.code = "AUTH_EXPIRED";
-          if (response.status === 503 && !error.code) error.code = "SERVER_ERROR";
-          sendToRenderer("cloud-agent-stream-error", {
-            requestId,
-            ...toPolicyFailure(error),
-          });
-          return;
-        }
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            assertAllowed();
-            if (done) break;
-
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || "";
-
-            for (const line of lines) {
-              if (!line.trim()) continue;
-              try {
-                sendToRenderer("cloud-agent-stream-chunk", {
-                  requestId,
-                  chunk: JSON.parse(line),
-                });
-              } catch {
-                // skip malformed NDJSON line
-              }
-            }
-          }
-          if (buffer.trim()) {
-            try {
-              sendToRenderer("cloud-agent-stream-chunk", {
-                requestId,
-                chunk: JSON.parse(buffer),
-              });
-            } catch {
-              // skip malformed remainder
-            }
-          }
-        } finally {
-          if (controller.signal.aborted)
-            await reader.cancel(controller.signal.reason).catch(() => {});
-          reader.releaseLock();
-        }
-
-        sendToRenderer("cloud-agent-stream-end", { requestId });
-      } catch (error) {
-        if (controller.signal.aborted) {
-          sendToRenderer("cloud-agent-stream-end", { requestId });
-          return;
-        }
-        debugLogger.error("Cloud agent stream error:", error);
-        sendToRenderer("cloud-agent-stream-error", {
-          requestId,
-          ...toPolicyFailure(error),
-        });
-      } finally {
-        sender.removeListener("destroyed", cancelSenderRequests);
-        this._agentStreamRequests.complete(senderId, requestId, controller);
-        this._productRequests.delete(controller);
-      }
-    });
-
-    ipcMain.on("cloud-agent-stream-cancel", (event, requestId) => {
-      if (typeof requestId !== "string" || !requestId.trim()) return;
-      this._agentStreamRequests.cancel(event.sender.id, requestId);
-    });
-
-    ipcMain.handle("agent-open-note", async (_event, noteId) => {
-      try {
-        const note = this.databaseManager.getNote(noteId);
-        await this.windowManager.queueNoteNavigation({
-          noteId,
-          folderId: note?.folder_id ?? null,
-        });
-        return { success: true };
-      } catch (error) {
-        debugLogger.error("Failed to open note from agent:", error);
-        return { success: false, error: error.message };
-      }
-    });
-
-    handleRemoteProduct("agent-web-search", async (event, query, numResults = 5) => {
-      try {
-        const apiUrl = getApiUrl();
-        if (!apiUrl) throw new Error("OpenWhispr API URL not configured");
-
-        const authHeader = await getAuthHeader(event);
-        if (!Object.keys(authHeader).length) throw new Error("Not authenticated");
-
-        debugLogger.debug("Agent web search request", { query, numResults }, "cloud-api");
-
-        const response = await proxyFetch(`${apiUrl}/api/agent/web-search`, {
-          method: "POST",
-          headers: withPolicyHeaders({
-            "Content-Type": "application/json",
-            ...authHeader,
-          }),
-          body: JSON.stringify({ query, numResults }),
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            return { success: false, error: "Session expired", code: "AUTH_EXPIRED" };
-          }
-          if (response.status === 503) {
-            return { success: false, error: "Request timed out", code: "SERVER_ERROR" };
-          }
-          const error = await readPolicyResponseError(response, `API error: ${response.status}`);
-          return toPolicyFailure(error);
-        }
-
-        const data = await response.json();
-        return { success: true, ...data };
-      } catch (error) {
-        debugLogger.error("Agent web search error:", error);
-        return toPolicyFailure(error);
-      }
-    });
-
     ipcMain.handle(
       "cloud-streaming-usage",
       async (event, text, audioDurationSeconds, opts = {}) => {
@@ -19520,40 +18791,6 @@ class IPCHandlers {
       return this.cortiStreaming.getStatus();
     });
 
-    // Agent mode handlers
-    ipcMain.handle("update-voice-agent-hotkey", async (_event, hotkey) => {
-      const hotkeyManager = this.windowManager.hotkeyManager;
-      const voiceAgentCallback = this.windowManager._voiceAgentHotkeyCallback;
-      if (!voiceAgentCallback) {
-        return { success: false };
-      }
-
-      if (!hotkey) {
-        const removed = await hotkeyManager.unregisterSlot("voiceAgent");
-        if (removed === false) return { success: false };
-        this.environmentManager.saveVoiceAgentKey?.("");
-        this.windowManager.reconcileNativeKeyListeners();
-        this._notifyHotkeyChanged("");
-        return { success: true, message: "Voice agent hotkey cleared" };
-      }
-
-      const result = await hotkeyManager.registerSlot("voiceAgent", hotkey, voiceAgentCallback, {
-        atomic: true,
-      });
-      this.windowManager.reconcileNativeKeyListeners();
-      if (result.success) {
-        this.environmentManager.saveVoiceAgentKey?.(hotkey);
-        this._notifyHotkeyChanged(hotkey);
-        return { success: true, message: `Voice agent hotkey updated to: ${hotkey}` };
-      }
-
-      return { success: false, message: result.error };
-    });
-
-    ipcMain.handle("get-voice-agent-key", async () => {
-      return this.environmentManager.getVoiceAgentKey?.() || "";
-    });
-
     ipcMain.handle("update-translation-hotkey", async (_event, hotkey) => {
       const hotkeyManager = this.windowManager.hotkeyManager;
       const translationCallback = this.windowManager._translationHotkeyCallback;
@@ -19812,39 +19049,6 @@ class IPCHandlers {
           "acal"
         );
         return { connected: false, sourceNames: [] };
-      }
-    });
-
-    ipcMain.handle("search-contacts", async (_event, query) => {
-      try {
-        const contacts = this.databaseManager.searchContacts(query);
-        return { success: true, contacts };
-      } catch (error) {
-        return { success: false, contacts: [] };
-      }
-    });
-
-    // Limited to connected calendars and contact sources, like find_contact, with the addresses
-    // the invite dialog can't use left out before the limit so they don't crowd out the rest.
-    ipcMain.handle("search-invite-contacts", async (_event, query, exclude) => {
-      try {
-        const excluded = new Set(
-          (Array.isArray(exclude) ? exclude : []).map((email) => String(email).toLowerCase())
-        );
-        const { contacts } = searchContacts(
-          this.databaseManager.getContactLookupSources(),
-          String(query ?? ""),
-          { limit: excluded.size + INVITE_SUGGESTION_LIMIT }
-        );
-        return {
-          success: true,
-          contacts: contacts
-            .filter((contact) => !excluded.has(contact.email.toLowerCase()))
-            .slice(0, INVITE_SUGGESTION_LIMIT)
-            .map(({ email, name }) => ({ email, name })),
-        };
-      } catch {
-        return { success: false, contacts: [] };
       }
     });
 

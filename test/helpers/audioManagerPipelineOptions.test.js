@@ -87,7 +87,6 @@ test("combined cleanup options honor every eligibility guard and use the actual 
     { settings: { useCleanupModel: false } },
     { settings: { cleanupMode: "local" } },
     { settings: { cleanupCloudMode: "byok" } },
-    { manager: { voiceAgentRequested: true } },
     { manager: { translationRequested: true } },
     { manager: { sttConfig: {} } },
   ];
@@ -96,7 +95,6 @@ test("combined cleanup options honor every eligibility guard and use the actual 
     Object.assign(
       manager,
       {
-        voiceAgentRequested: false,
         translationRequested: false,
         sttConfig: { orukeetPipeline: "gemma12" },
       },
@@ -110,7 +108,6 @@ test("combined cleanup options honor every eligibility guard and use the actual 
   }
   useSettingsStore.setState(good);
   Object.assign(manager, {
-    voiceAgentRequested: false,
     translationRequested: false,
     sttConfig: { orukeetPipeline: "gemma12" },
   });
@@ -143,16 +140,12 @@ test("combined cleanup options honor every eligibility guard and use the actual 
   };
   manager.getOrCreateAudioContext = async () => ({ audioWorklet: { addModule: async () => {} } });
   manager.getWorkletBlobUrl = () => "test";
-  // Warmup prepares the next ordinary dictation, whatever the last one was,
-  // and leaves the last recording's input kind alone.
-  manager.voiceAgentRequested = true;
+  // Warmup prepares the next ordinary dictation.
   await manager.warmupStreamingConnection({ warmMic: false });
   assert.equal(calls.length, 1);
-  assert.equal(manager.voiceAgentRequested, true);
-  assert.equal(manager.getPipelineCleanupOptions(useSettingsStore.getState()), undefined);
   assert.deepEqual(
     calls[0].pipelineOptions,
-    manager.getPipelineCleanupOptions(useSettingsStore.getState(), { voiceAgentRequested: false })
+    manager.getPipelineCleanupOptions(useSettingsStore.getState())
   );
   assert.ok(calls[0].pipelineOptions);
 });

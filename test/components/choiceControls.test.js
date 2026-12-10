@@ -169,16 +169,3 @@ test("a checkbox reports the opposite of its state and says which it is", async 
   await React.act(async () => checkbox.click());
   assert.deepEqual(changes, [true, false]);
 });
-
-test("each interaction tool has its own step icon, and the submit arrow is drawn", async (t) => {
-  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-tool-icons-" });
-  const { toolIcons } = await vite.ssrLoadModule("/components/chat/toolIcons.ts");
-  const icons = await vite.ssrLoadModule("/components/icons/index.ts");
-  assert.equal(toolIcons.ask_user, icons.HelpCircle);
-  assert.equal(toolIcons.request_connection, icons.Link2);
-  assert.equal(toolIcons.request_access, icons.Monitor);
-  assert.equal(toolIcons.request_api_key, icons.KeyRound);
-  assert.equal(toolIcons.open_settings, icons.Settings);
-  const { renderToStaticMarkup } = require("react-dom/server");
-  assert.match(renderToStaticMarkup(React.createElement(icons.ArrowUp)), /M12 19V5/);
-});

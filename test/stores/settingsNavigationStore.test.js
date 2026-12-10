@@ -131,27 +131,6 @@ test("construction is write-free, preferences hydrate on first visit and clicks 
   );
 });
 
-test("hidden agent policy fallback is sticky, including when persistence fails", (t) => {
-  const { storage } = installBrowserGlobals(t);
-  let allowed = true;
-  const navigation = createSettingsNavigationStore("dictationAgent", () => allowed);
-  navigation.getState().openSettings("general");
-  storage.setItem = () => {
-    throw new Error("storage unavailable");
-  };
-  allowed = false;
-  navigation.getState().reconcilePolicy();
-  assert.equal(navigation.getState().section, "general", "policy cannot steal the visible page");
-  assert.equal(navigation.getState().llmTab, "dictationCleanup");
-  allowed = true;
-  navigation.getState().reconcilePolicy();
-  navigation.getState().openSettings("llms");
-  assert.equal(navigation.getState().llmTab, "dictationCleanup");
-  allowed = false;
-  navigation.getState().openSettings("agentMode");
-  assert.equal(navigation.getState().llmTab, "dictationCleanup");
-});
-
 test("scoped hosts cannot leak selected tabs, close state or actions into another host", (t) => {
   installBrowserGlobals(t);
   const first = createSettingsNavigationStore("meetings");

@@ -88,16 +88,9 @@ test.after(() => {
   Module._load = originalLoad;
 });
 
-test("open-settings-section opens agent and provider error destinations only", async () => {
+test("open-settings-section opens settings and provider error destinations only", async () => {
   const open = handlers.get("open-settings-section");
-  for (const section of [
-    "llms",
-    "speechToText",
-    "noteFormatting",
-    "privacyData",
-    "integrations.connectors",
-    "integrations.calendars",
-  ]) {
+  for (const section of ["llms", "speechToText", "noteFormatting", "privacyData"]) {
     opened.length = 0;
     assert.deepEqual(await open({}, section), { success: true }, section);
     assert.deepEqual(opened, [section]);

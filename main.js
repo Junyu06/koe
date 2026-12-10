@@ -304,7 +304,6 @@ const TrayManager = require("./src/helpers/tray");
 const dockManager = require("./src/helpers/dockManager");
 const autoStart = require("./src/helpers/autoStart");
 const IPCHandlers = require("./src/helpers/ipcHandlers");
-const CliBridge = require("./src/helpers/cliBridge");
 const { createRegistryLoader } = require("./src/helpers/registryLoader");
 const { registerRegistryIpc } = require("./src/helpers/registryIpc");
 const { replaceRegistryData, bundledRegistryData } = require("./src/models/registryData.js");
@@ -321,7 +320,6 @@ const LinuxKeyManager = require("./src/helpers/linuxKeyManager");
 const TextEditMonitor = require("./src/helpers/textEditMonitor");
 const SelectionManager = require("./src/helpers/selectionManager");
 const { PermissionGuideManager } = require("./src/helpers/permissionGuideManager");
-const { AgentWindowManager } = require("./src/helpers/agentWindowManager");
 const WhisperCudaManager = require("./src/helpers/whisperCudaManager");
 const WhisperVulkanManager = require("./src/helpers/whisperVulkanManager");
 const {
@@ -364,7 +362,6 @@ let windowManager = null;
 let hotkeyManager = null;
 let databaseManager = null;
 let clipboardManager = null;
-let connectorManager = null;
 let whisperManager = null;
 let parakeetManager = null;
 let diarizationManager = null;
@@ -390,7 +387,6 @@ let windowsLoopbackAudioManager = null;
 let meetingAecManager = null;
 let semanticSearch = null;
 let ipcHandlers = null;
-let cliBridge = null;
 let globeKeyAlertShown = false;
 let macAccessibilityFeaturesReady = false;
 let startMacAccessibilityFeatures = null;
@@ -524,68 +520,6 @@ function initializeCoreManagers() {
   if (bootAccountId) databaseManager.setActiveAccountId(bootAccountId, { atLaunch: true });
   databaseManager.ensureAccountDefaultFolders();
   clipboardManager = new ClipboardManager();
-  const { createConnectorManager } = require("./src/helpers/connectors/connectorManager");
-  const { createPendingActions } = require("./src/helpers/connectors/pendingActions");
-  const { createActionLog } = require("./src/helpers/connectors/actionLog");
-  const { createCredentialStore } = require("./src/helpers/connectors/credentialStore");
-  const { createConnectorCredentials } = require("./src/helpers/connectors/connectorCredentials");
-  const { createConnectors } = require("./src/helpers/connectors/createConnectors");
-  const { createSalesforceNoteReader } = require("./src/helpers/connectors/salesforceNotes");
-  const { runOAuthLoopbackFlow, OAuthFlowError } = require("./src/helpers/oauthLoopbackFlow");
-  const { broadcastToWindows } = require("./src/helpers/windowBroadcast");
-  const { connectorAccountIdFrom } = require("./src/helpers/connectors/connectorIpc");
-  // The same account receipts are filed under (ipcHandlers' getAccountScope):
-  // the one bound to the credential in use. databaseManager's scope doesn't
-  // move when one signed-in token replaces another.
-  const getConnectorAccountScope = () =>
-    accountScopeBinding.resolveActiveAccountScope({
-      ...require("./src/helpers/tokenStore").getState(),
-      binding: accountScopeBinding.read(),
-    });
-  const getConnectorAccountId = connectorAccountIdFrom(getConnectorAccountScope);
-  const connectorCredentials = createConnectorCredentials({
-    store: createCredentialStore({
-      dir: path.join(app.getPath("userData"), "connectors"),
-      secretCrypto: require("./src/helpers/secretCrypto"),
-      logger: debugLogger,
-    }),
-    getAccountId: getConnectorAccountId,
-  });
-  connectorManager = createConnectorManager({
-    connectors: createConnectors({
-      fetch: (url, init) => net.fetch(url, { ...init, useSessionCookies: false }),
-      i18n: i18nMain,
-      runOAuthLoopbackFlow,
-      OAuthFlowError,
-      credentials: connectorCredentials,
-      database: databaseManager,
-      getSalesforceNote: createSalesforceNoteReader({
-        database: databaseManager,
-        getAccountId: getConnectorAccountId,
-      }),
-      logger: debugLogger,
-      env: process.env,
-      openExternal: (url) => require("./src/helpers/externalUrlOpener").openExternalUrl(url),
-      writeClipboard: (text, webContents) => clipboardManager.writeClipboard(text, webContents),
-      // Read only when revoking a Gmail login on the calendar's Google project.
-      // Every OpenWhispr account's calendar logins count, not just the signed-in
-      // one's: the grant is the Google user's.
-      getGoogleCalendarAccounts: () =>
-        (databaseManager?.getAllGoogleTokens() ?? []).map((login) => ({
-          email: login.google_email,
-        })),
-      broadcast: broadcastToWindows,
-      notifyStatusChanged: () => void connectorManager?.notifyStatusChanged(),
-    }),
-    pendingActions: createPendingActions(),
-    actionLog: createActionLog(databaseManager),
-    logger: debugLogger,
-    getAccountId: getConnectorAccountId,
-    credentials: connectorCredentials,
-    onStatusChanged: (statuses) => broadcastToWindows("connector-status-changed", statuses),
-  });
-  // Pending cards expire in main even when no renderer ever answers them.
-  setInterval(() => connectorManager.sweepExpired(), 60 * 1000).unref();
   whisperManager = new WhisperManager();
   if (process.platform !== "darwin") {
     whisperCudaManager = new WhisperCudaManager();
@@ -744,7 +678,6 @@ function initializeCoreManagers() {
   windowManager.windowsKeyManager = windowsKeyManager;
   windowManager.linuxKeyManager = linuxKeyManager;
   windowManager.permissionGuide = new PermissionGuideManager(windowManager);
-  windowManager.agentWindow = new AgentWindowManager(windowManager);
   if (process.platform === "linux") {
     windowManager.hotkeyManager.nativeListenerProbe = (hotkey) =>
       linuxKeyManager.checkAvailability(hotkey);
@@ -771,7 +704,6 @@ function initializeCoreManagers() {
     googleCalendarManager,
     microsoftCalendarManager,
     appleCalendarManager,
-    connectorManager,
     meetingDetectionEngine,
     managedMeetingPolicy,
     managedDevicePolicy,
@@ -1606,12 +1538,6 @@ async function startApp() {
   registerSidecars();
   startAuthBridgeServer();
 
-  cliBridge = new CliBridge(ipcHandlers);
-  cliBridge.start().catch((err) => {
-    debugLogger.error("CLI bridge failed to start", { error: err.message });
-    cliBridge = null;
-  });
-
   await migrateCookieToBearerToken();
   void updateManager.refreshPolicy();
   ipcHandlers.loadLocalModelPolicy();
@@ -1687,9 +1613,9 @@ async function startApp() {
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 
-  windowManager.onDictationStateChanged = (state, voiceAgentRequested) => {
+  windowManager.onDictationStateChanged = (state) => {
     ipcHandlers.dictationSpeechPrewarm.setLifecycleState(state);
-    ipcHandlers.dictationCleanupPrewarm.setLifecycleState(state, voiceAgentRequested);
+    ipcHandlers.dictationCleanupPrewarm.setLifecycleState(state);
     trayManager?.updateTrayMenu();
   };
 
@@ -1731,33 +1657,6 @@ async function startApp() {
   }
 
   await hotkeyManager.hyprlandRegistrationReady;
-
-  // Set up voice agent hotkey (dictation routed straight to the dictation
-  // agent, bypassing cleanup). Tap-only slots gate autorepeat like the
-  // dictation toggle does.
-  const isVoiceAgentPress = createHotkeyRepeatGate();
-  const voiceAgentHotkeyCallback = () => {
-    if (!isVoiceAgentPress()) return;
-    windowManager.sendToggleVoiceAgent();
-  };
-  windowManager._voiceAgentHotkeyCallback = voiceAgentHotkeyCallback;
-
-  const savedVoiceAgentKey = environmentManager.getVoiceAgentKey?.() || "";
-  if (savedVoiceAgentKey) {
-    const result = await hotkeyManager.registerSlot(
-      "voiceAgent",
-      savedVoiceAgentKey,
-      voiceAgentHotkeyCallback
-    );
-    if (!result.success) {
-      debugLogger.warn(
-        "Failed to restore voice agent hotkey",
-        { hotkey: savedVoiceAgentKey },
-        "hotkey"
-      );
-    }
-    hotkeyManager.notifyRestoreFailures(savedVoiceAgentKey, result);
-  }
 
   // Set up translation hotkey (dictation cleaned up and translated into the
   // configured target language before pasting)
@@ -1889,8 +1788,6 @@ async function startApp() {
   const prewarmModel = resolvePrewarmModel({
     cleanupProvider,
     cleanupModel: cleanupLocalModel,
-    dictationAgentProvider: process.env.DICTATION_AGENT_PROVIDER,
-    dictationAgentModel: process.env.LOCAL_DICTATION_AGENT_MODEL,
   });
   if (prewarmModel) {
     const modelManager = require("./src/helpers/modelManagerBridge").default;
@@ -1992,20 +1889,13 @@ async function startApp() {
         }
       }
 
-      // Check voice agent slot for Globe/Fn key
-      const voiceAgentUsesGlobe = hotkeyManager
-        .getSlotHotkeys("voiceAgent")
-        .some(isGlobeLikeHotkey);
       const translationUsesGlobe = hotkeyManager
         .getSlotHotkeys("translation")
         .some(isGlobeLikeHotkey);
-      if (voiceAgentUsesGlobe) {
-        windowManager.sendToggleVoiceAgent();
-      }
       if (translationUsesGlobe) {
         windowManager.sendToggleTranslation();
       }
-      if (!voiceAgentUsesGlobe && !translationUsesGlobe && !dictationUsesGlobe) {
+      if (!translationUsesGlobe && !dictationUsesGlobe) {
         debugLogger?.debug("[Globe] Ignored — hotkey is not GLOBE", { currentHotkey });
       }
     });
@@ -2080,10 +1970,6 @@ async function startApp() {
 
     globeKeyManager.on("right-modifier-down", async (modifier) => {
       hotkeyManager.logHotkeyEvent("macos-native", "down", modifier);
-      // Check voice agent slot for right-modifier
-      if (hotkeyManager.slotHasHotkey("voiceAgent", modifier)) {
-        windowManager.sendToggleVoiceAgent();
-      }
       if (hotkeyManager.slotHasHotkey("translation", modifier)) {
         windowManager.sendToggleTranslation();
       }
@@ -2153,7 +2039,7 @@ async function startApp() {
       }
     });
 
-    const MAC_NATIVE_HOTKEY_SLOTS = ["dictation", "voiceAgent", "translation"];
+    const MAC_NATIVE_HOTKEY_SLOTS = ["dictation", "translation"];
     const syncMacNativeHotkeyConfiguration = () => {
       globeKeyManager.setConfiguration(
         hotkeyManager.getMacNativeListenerConfig(MAC_NATIVE_HOTKEY_SLOTS)
@@ -2171,9 +2057,6 @@ async function startApp() {
       if (!isMouseButtonHotkey(button)) return;
       hotkeyManager.logHotkeyEvent("macos-native", "down", button);
 
-      if (hotkeyManager.slotHasHotkey("voiceAgent", button)) {
-        windowManager.sendToggleVoiceAgent();
-      }
       if (hotkeyManager.slotHasHotkey("translation", button)) {
         windowManager.sendToggleTranslation();
       }
@@ -2324,9 +2207,7 @@ async function startApp() {
         }
         return;
       }
-      if (hotkeyManager.slotHasHotkey("voiceAgent", key)) {
-        windowManager.sendToggleVoiceAgent();
-      } else if (hotkeyManager.slotHasHotkey("translation", key)) {
+      if (hotkeyManager.slotHasHotkey("translation", key)) {
         windowManager.sendToggleTranslation();
       } else if (hotkeyManager.slotHasHotkey("meeting", key)) {
         windowManager.startManualMeeting({ activate: false, startSource: "hotkey" });
@@ -2664,10 +2545,6 @@ function performSyncTeardown() {
   if (authBridgeServer) {
     authBridgeServer.close();
     authBridgeServer = null;
-  }
-  if (cliBridge) {
-    cliBridge.stop().catch(() => {});
-    cliBridge = null;
   }
   if (hotkeyManager) {
     hotkeyManager.unregisterAll();

@@ -2,8 +2,14 @@ import type { TFunction } from "i18next";
 import type { InviteFailure } from "./workspaceErrors";
 import type { InviteOutcome } from "../services/invitePeople";
 import { isolate } from "../utils/bidiIsolate";
-import { parseAddressList } from "../utils/emailApprovalFields";
 import { EMAIL_REGEX } from "../utils/validation";
+
+// Track A removed the email connector's address parser; invitations go with Track B.
+const parseAddressList = (text: string): string[] =>
+  text
+    .split(/[,;\u060c\uff0c\u3001\n]/)
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
 
 export const MAX_INVITE_RECIPIENTS = 100;
 // The server refuses the whole batch over one longer address, so it's caught here, on its chip.
