@@ -55,35 +55,6 @@ async function loadStore(t, initialStorage, cachePrefix) {
   return { ...store, ...inference, vite };
 }
 
-test("a managed policy never invents a target for an unconfigured vision override", async (t) => {
-  const { useSettingsStore, selectPolicyEffectiveSettings, resolveChatStreamingInference } =
-    await loadStore(t, unconfiguredOverride, "openwhispr-policy-vision-unconfigured-test-");
-  const raw = useSettingsStore.getState();
-  assert.equal(raw.dictationAgentVisionModel, "", "precondition: nothing chosen");
-
-  const effective = selectPolicyEffectiveSettings(
-    { ...raw, isSignedIn: true },
-    managedByokPolicy(["openai", "anthropic", "gemini"])
-  );
-
-  await t.test("the override keeps no provider or model", () => {
-    assert.equal(effective.dictationAgentVisionProvider, "");
-    assert.equal(effective.dictationAgentVisionModel, "");
-  });
-
-  await t.test("a screenshot command stays on the cloud with its screenshot", () => {
-    const { config, attachScreenContext } = resolveChatStreamingInference(effective, {
-      inferenceScope: "dictationAgent",
-      hasScreenContext: true,
-      isProviderImageWired: () => true,
-    });
-
-    assert.equal(config.scope, "dictationAgent");
-    assert.equal(config.mode, "openwhispr");
-    assert.equal(attachScreenContext, true);
-  });
-});
-
 test("a forbidden vision mode cannot redirect a local assistant to Cloud", async (t) => {
   const { useSettingsStore, selectPolicyEffectiveSettings, resolveChatStreamingInference } =
     await loadStore(

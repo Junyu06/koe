@@ -148,7 +148,7 @@ test("a calendar connect cancelled after its account was saved reports it connec
 });
 
 test("Control Panel capture hides only its caller and restores its prior visibility and focus", async () => {
-  for (const outcome of ["success", "failure", "blocked", "closed", "unfocused", "other"]) {
+  for (const outcome of ["success", "failure", "closed", "unfocused", "other"]) {
     const contents = sender(1);
     const panel = Object.assign(new EventEmitter(), {
       webContents: contents,

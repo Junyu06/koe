@@ -93,7 +93,6 @@ async function setup(t) {
 
 function assertNoCloud(store, label) {
   const state = store.useSettingsStore.getState();
-  assert.equal(state.isSignedIn, true, `${label}: signed in`);
   for (const scope of SCOPES) {
     const cfg = store.selectResolvedLLMConfig(state, scope);
     assert.equal(cfg.mode, "local", `${label}: ${scope} mode`);
@@ -120,9 +119,6 @@ for (const switches of [
 ]) {
   test(`no scope routes to Cloud: ${JSON.stringify(switches)}`, async (t) => {
     const { store, applyLocalSetupSettings, plan } = await setup(t);
-    // Left alone, a signed-in profile's chat runs on Cloud — the case this guards.
-    assert.equal(store.selectIsCloudChatAgentMode(store.useSettingsStore.getState()), true);
-
     applyLocalSetupSettings(plan(mac({})), switches);
 
     const label = JSON.stringify(switches);

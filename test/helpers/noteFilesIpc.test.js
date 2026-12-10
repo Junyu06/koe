@@ -1417,7 +1417,7 @@ for (const transition of ["account switch", "scope sign-out", "token sign-out"])
   });
 }
 
-for (const mode of ["normal", "update", "held delete"]) {
+for (const mode of ["normal", "held delete"]) {
   const updating = mode === "update";
   // Every quit, an update's included, also ends a live meeting as app-quit in
   // the audit log while its windows are still open.

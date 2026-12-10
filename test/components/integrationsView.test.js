@@ -558,20 +558,6 @@ test("an org minimum version or an unresolvable policy says why API and MCP are 
   }
 });
 
-test("an org minimum version under IT-managed updates says to contact IT", async (t) => {
-  const { container, setPolicy, managedPolicy } = await renderView(t, {
-    section: "api",
-    updateMode: "it_managed",
-  });
-  await setPolicy({
-    status: "managed",
-    policy: managedPolicy({ minAppVersion: "9.0.0" }),
-    appVersion: "1.0.0",
-  });
-  assert.match(shownText(container), /controlPanel\.updateRequiredByOrg\.contactIT/);
-  assert.doesNotMatch(shownText(container), /controlPanel\.updateRequiredByOrg\.description/);
-});
-
 test("a list the policy refused stays hidden until it allows actions, then loads", async (t) => {
   globalThis.__apiKeysListRefused = true;
   t.after(() => delete globalThis.__apiKeysListRefused);

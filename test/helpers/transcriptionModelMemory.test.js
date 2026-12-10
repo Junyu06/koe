@@ -157,23 +157,6 @@ test("per-provider transcription model memory", async (t) => {
     }
   });
 
-  await t.test("setCloudTranscriptionForAllScopes keeps the model for OpenWhispr Cloud", () => {
-    state().setCloudTranscriptionProvider("openai");
-    state().setCloudTranscriptionModel("gpt-4o-transcribe");
-
-    state().setCloudTranscriptionForAllScopes({
-      useLocalWhisper: false,
-      cloudTranscriptionMode: "openwhispr",
-      cloudTranscriptionProvider: "openwhispr",
-    });
-
-    assert.equal(state().cloudTranscriptionProvider, "openwhispr");
-    assert.equal(state().cloudTranscriptionModel, "gpt-4o-transcribe");
-    assert.equal(state().meetingCloudTranscriptionModel, "gpt-4o-transcribe");
-    assert.equal(state().uploadCloudTranscriptionModel, "gpt-4o-transcribe");
-    assert.equal(state().transcriptionModelByProvider["dictation:openai"], "gpt-4o-transcribe");
-  });
-
   await t.test("onboarding assigns GPT-Live-Transcribe only to dictation", () => {
     state().setCloudTranscriptionForAllScopes({
       useLocalWhisper: false,

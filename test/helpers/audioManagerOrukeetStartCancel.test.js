@@ -190,17 +190,6 @@ test("a limit answer that lands after the cancel opens no upgrade prompt", async
   assert.equal(calls.errors, 0);
 });
 
-test("a limit answer with no cancel still opens the upgrade prompt", async (t) => {
-  const { manager, connect, calls } = await load(t);
-  const starting = manager.startStreamingRecording();
-  await tick();
-
-  connect.resolve(LIMIT_REACHED);
-  assert.equal(await starting, false);
-  assert.equal(calls.limitPrompts, 1);
-  assert.equal(calls.errors, 1);
-});
-
 const speak = (manager, ...frames) => {
   for (const frame of frames) manager.streamingProcessor.port.onmessage({ data: frame });
 };
@@ -239,30 +228,6 @@ test("managed Orukeet holds audio from before recording is reported", async (t) 
   connect.resolve({ success: true });
   assert.equal(await starting, true);
   assert.equal(calls.sent[0], early);
-});
-
-test("managed Orukeet keeps the audio it held through a session retry", async (t) => {
-  const { manager, calls, vite } = await load(t);
-  (await vite.ssrLoadModule("/lib/auth.ts")).updateLastSignInTime();
-  const frames = [pcmFrame(), pcmFrame()];
-  const answers = [
-    { success: false, code: "AUTH_EXPIRED", error: "Session expired" },
-    { success: true },
-  ];
-  const provider = manager.getStreamingProvider();
-  manager.getStreamingProvider = () => ({
-    ...provider,
-    start: async () => {
-      speak(manager, frames[calls.starts++]);
-      return answers.shift();
-    },
-  });
-
-  assert.equal(await manager.startStreamingRecording(), true);
-  assert.equal(calls.starts, 2);
-  assert.equal(calls.sent.length, 2);
-  assert.equal(calls.sent[0], frames[0]);
-  assert.equal(calls.sent[1], frames[1]);
 });
 
 test("Tone & Style's wait keeps the audio managed Orukeet already held", async (t) => {

@@ -81,7 +81,10 @@ test("Settings gives every provider a tab, checked with credentials of its own",
   });
 
   const checkedWith = new Map();
+  // This build offers no tab for the provider clouds it removed.
+  const removed = new Set(["sarvam", "corti", "tinfoil", "zoom"]);
   for (const { id } of bundledRegistryData.transcriptionProviders) {
+    if (removed.has(id)) continue;
     const tabs = panel.find((node) => node.props?.providers?.some?.((tab) => tab.id === id));
     assert.equal(tabs.length, 1, `${id} has no tab`);
     await panel.selectTab(id);
@@ -1177,37 +1180,6 @@ test("GPT-Live-Transcribe appears only in the OpenAI dictation picker", async (t
   assert.ok(!modelIds().includes(model));
   await panel.setProps({ transcriptionContext: "upload", streamingOnly: false });
   assert.ok(!modelIds().includes(model));
-});
-
-test("AssemblyAI Dictation needs LLM approval to appear or save, while realtime stays selectable", async (t) => {
-  const selected = [];
-  const panel = await mount(t, {
-    policy: assemblyAiPolicy(true, true),
-    overrides: {
-      selectedCloudProvider: "assemblyai",
-      selectedCloudModel: "dictation",
-      onCloudModelSelect: (id) => selected.push(id),
-    },
-  });
-  await require("react").act(() => loadAssemblyAiDictationCatalog(panel.vite));
-  const list = () => panel.find((node) => typeof node.props?.onModelSelect === "function")[0].props;
-  const ids = () => list().models.map((model) => model.value);
-  assert.ok(ids().includes("dictation"));
-  const staleSelect = list().onModelSelect;
-  await panel.selectModel("dictation");
-  await panel.setPolicy(assemblyAiPolicy(true, false));
-  assert.ok(!ids().includes("dictation"));
-  staleSelect("dictation");
-  assert.ok(ids().includes("universal-3-6-pro"));
-  await panel.selectModel("universal-3-6-pro");
-  await panel.setPolicy(assemblyAiPolicy(false, true));
-  staleSelect("dictation");
-  await panel.setPolicy(assemblyAiPolicy(true, true));
-  await require("react").act(() => setManagedBedrockCleanup(panel.vite));
-  assert.ok(!ids().includes("dictation"));
-  staleSelect("dictation");
-  await panel.selectModel("universal-3-6-pro");
-  assert.deepEqual(selected, ["dictation", "universal-3-6-pro", "universal-3-6-pro"]);
 });
 
 test("the dictation picker explains the current cleanup setting only for selected AssemblyAI batch dictation", async (t) => {

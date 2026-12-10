@@ -131,10 +131,7 @@ test("chat mic takes carry dictation purpose through local, cloud and BYOK file 
     assert.equal(calls.at(-1).options.fourierAccount, undefined);
   }
   assert.equal(calls.length, 6);
-  const {
-    assemblyAiPolicy,
-    setManagedBedrockCleanup,
-  } = require("../helpers/harness/policyFixtures");
+  const { assemblyAiPolicy } = require("../helpers/harness/policyFixtures");
   const mic = t.mock.method(navigator.mediaDevices, "getUserMedia");
   for (const policy of [assemblyAiPolicy(true, false), assemblyAiPolicy(false, true)]) {
     usePolicyStore.setState(policy);
@@ -142,8 +139,4 @@ test("chat mic takes carry dictation purpose through local, cloud and BYOK file 
     assert.match(errors.at(-1), /organization|policyTranscriptionRestricted/i);
     assert.equal(mic.mock.callCount(), 0);
   }
-  usePolicyStore.setState(assemblyAiPolicy(true, true));
-  await setManagedBedrockCleanup(vite);
-  await React.act(async () => assert.equal(await voice.start(), false));
-  assert.equal(mic.mock.callCount(), 0);
 });

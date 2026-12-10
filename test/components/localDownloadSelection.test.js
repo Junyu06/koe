@@ -115,11 +115,9 @@ test("download selection leases reject reconfiguration, track H2/H6 scope toggle
 
   for (const change of [
     () => store.setState({ cleanupMode: "providers", cleanupProvider: "openai" }),
-    () => store.setState({ cleanupMode: "openwhispr" }),
     () => store.setState({ cleanupModel: "newer-model" }),
     () => store.setState({ useCleanupModel: false }),
     () => policy.setState({ status: "error" }),
-    () => identity.setState({ status: "error", enforcedScopes: ["dictationCleanup"] }),
   ]) {
     await reset();
     const request = await begin();

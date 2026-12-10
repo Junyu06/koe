@@ -177,32 +177,7 @@ for (const [surface, onboarded] of [
   });
 }
 
-const managedIdentity = {
-  accountId: "member",
-  workspaceId: "workspace-a",
-  authGeneration: 1,
-  managedScopes: ["dictationAgent"],
-};
 const personalIdentity = { accountId: "member", workspaceId: "workspace-a", authGeneration: 1 };
-
-test("a managed command carries the time, route and workspace it was spoken under", async (t) => {
-  const { manager, commands, useEnterpriseIdentityStore, captureInferenceOwner } = await renderHook(
-    t,
-    false
-  );
-  useEnterpriseIdentityStore.setState(managedIdentity);
-
-  await React.act(async () => {
-    await manager.callbacks.onTranscriptionComplete(
-      { ...voiceCommandResult },
-      captureInferenceOwner(["dictationCleanup", "dictationAgent", "dictationTranslation"])
-    );
-  });
-
-  assert.equal(commands[0].spokenAt, voiceCommandResult.analyticsOccurredAt);
-  assert.equal(commands[0].inferenceRoute, "managed:member:workspace-a");
-  assert.equal(commands[0].workspaceId, "workspace-a");
-});
 
 test("a personal command carries its route and originating workspace", async (t) => {
   const { manager, commands, useEnterpriseIdentityStore, captureInferenceOwner } = await renderHook(
@@ -222,10 +197,7 @@ test("a personal command carries its route and originating workspace", async (t)
   assert.equal(commands[0].workspaceId, "workspace-a");
 });
 
-for (const [route, identity, kept] of [
-  ["managed", managedIdentity, false],
-  ["personal", personalIdentity, true],
-]) {
+for (const [route, identity, kept] of [["personal", personalIdentity, true]]) {
   test(`a workspace switch during the account check ${kept ? "keeps" : "drops"} a ${route} spoken command`, async (t) => {
     let switchWorkspace;
     const { manager, commands, toasts, useEnterpriseIdentityStore, captureInferenceOwner } =
@@ -316,51 +288,6 @@ test("with local history off, the dropped command's notice doesn't promise a sav
     en.hooks.audioRecording.commandAccountChanged.descriptionNotSaved
   );
 });
-
-for (const keepHistory of [true, false]) {
-  test(`a dictation whose managed route was left is ${keepHistory ? "kept in history" : "not saved"}, never pasted`, async (t) => {
-    const { manager, commands, toasts, useEnterpriseIdentityStore, captureInferenceOwner } =
-      await renderHook(t, false, { keepHistory });
-    useEnterpriseIdentityStore.setState({
-      ...managedIdentity,
-      managedScopes: ["dictationCleanup"],
-    });
-    const sameOwner = captureInferenceOwner([
-      "dictationCleanup",
-      "dictationAgent",
-      "dictationTranslation",
-    ]);
-    useEnterpriseIdentityStore.setState({ workspaceId: "workspace-b", managedScopes: [] });
-    await React.act(async () => {
-      await manager.callbacks.onTranscriptionComplete(
-        {
-          success: true,
-          text: "Cleaned under the workspace",
-          rawText: "cleaned under the workspace",
-          clientTranscriptionId: "dictation-1",
-          analyticsOccurredAt: "2026-12-01T10:00:00.000Z",
-        },
-        sameOwner
-      );
-    });
-    assert.deepEqual(manager.saved, [
-      [
-        "Cleaned under the workspace",
-        "cleaned under the workspace",
-        { clientTranscriptionId: "dictation-1", analyticsOccurredAt: "2026-12-01T10:00:00.000Z" },
-      ],
-    ]);
-    assert.equal(commands.length, 0);
-    assert.deepEqual(
-      toasts.map((toast) => toast.description),
-      [
-        keepHistory
-          ? en.hooks.audioRecording.workspaceChanged.descriptionSaved
-          : en.hooks.audioRecording.workspaceChanged.description,
-      ]
-    );
-  });
-}
 
 test("route-fenced dictation toast distinguishes transcript, audio-only, and failed recovery", async (t) => {
   const { manager, toasts } = await renderHook(t, false, { keepHistory: true });

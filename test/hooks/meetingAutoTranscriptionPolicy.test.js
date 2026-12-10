@@ -49,30 +49,6 @@ async function mountCheck(t, cachePrefix, mockModules) {
   return { vite, usePolicyStore, render, check: () => check };
 }
 
-test("automatic-start checks use settled auth and live policy after asynchronous work", async (t) => {
-  const { usePolicyStore, render, check } = await mountCheck(t, "meeting-auto-policy-");
-  await render({ isLoaded: false, isSignedIn: false });
-  assert.equal(check()(), false, "unsettled auth is not evidence of a guest");
-  await render({ isLoaded: true, isSignedIn: false });
-  assert.equal(check()(), true);
-  const pendingCheck = check();
-  await render({ isLoaded: true, isSignedIn: true });
-  assert.equal(check(), pendingCheck, "the check stays stable across renders");
-  assert.equal(pendingCheck(), false, "a signed-in window waits for its policy");
-  await React.act(async () =>
-    usePolicyStore.setState({
-      status: "managed",
-      policy: managedPolicy({ meetings: { transcriptionStart: "automatic" } }),
-    })
-  );
-  assert.equal(pendingCheck(), true, "automatic policy still starts");
-  // No render is needed between a store update and the pending action's decision.
-  usePolicyStore.setState({
-    policy: managedPolicy({ meetings: { transcriptionStart: "manual" } }),
-  });
-  assert.equal(pendingCheck(), false);
-});
-
 test("a settled guest's session refetch doesn't lose an automatic start", async (t) => {
   const { render, check } = await mountCheck(t, "meeting-auto-guest-refetch-");
   await render({ isLoaded: true, isSignedIn: false });

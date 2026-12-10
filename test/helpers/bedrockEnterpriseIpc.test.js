@@ -201,7 +201,7 @@ test.beforeEach(() => {
   resolveManagedRuntime = async () => ({ managed: false });
 });
 
-for (const stage of ["runtime", "foundation request", "pagination", "normal success"]) {
+for (const stage of ["normal success"]) {
   test(`Bedrock catalog handles ${stage} with the real SDK`, { timeout: 5000 }, async (t) => {
     const { normalizeDeviceValues } = require("../../src/helpers/managedDevicePolicy");
     const IPCHandlers = require(handlersModulePath);

@@ -208,9 +208,6 @@ test("cleanup validates completed provider output using the request's prompt set
       assertValidCleanupOutput: (await vite.ssrLoadModule("/utils/cleanupOutput.ts"))
         .assertValidCleanupOutput,
     });
-    useSettingsStore.setState({ cloudTranscriptionProvider: "sarvam" });
-    await retry(row.id);
-    assert.deepEqual(Array.from(retrySettings.keyterms), ["Amaya", "a".repeat(60), "Puebla"]);
     useSettingsStore.setState({ cloudTranscriptionProvider: "assemblyai" });
     await retry(row.id);
     assert.equal(retrySettings.translationSourceLanguage, "es");
@@ -226,16 +223,14 @@ test("cleanup validates completed provider output using the request's prompt set
 
     // A clean retry confirms without a description.
     toasts.length = 0;
-    window.localStorage.setItem("openwhispr:fourier-english:account-a", "1");
     useSettingsStore.setState({
-      cloudTranscriptionMode: "openwhispr",
+      cloudTranscriptionMode: "byok",
       useLocalWhisper: false,
       customDictionary: [],
       sharedDictionaryHints: { space: [], workspace: [] },
     });
     window.electronAPI.processLocalReasoning = async () => ({ success: true, text: RAW });
     await retry(row.id);
-    assert.equal(retrySettings.fourierAccount, "account-a");
     // Toasts are built in the vm's realm; copy them so deepEqual compares values.
     const shown = () => toasts.map((toast) => ({ ...toast }));
     assert.deepEqual(shown(), [{ title: "controlPanel.history.retrySuccess" }]);

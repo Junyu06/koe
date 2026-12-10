@@ -248,8 +248,8 @@ test("rejects final binaries with invalid signatures, timestamp warnings, or une
 test("accepts verified release and approved vendor signatures", async () => {
   const { context } = buildContext([
     {
-      file: "OpenWhispr.exe",
-      publisher: "C=US, ST=Delaware, L=Wilmington, O=Gizmo Labs Inc., CN=Gizmo Labs Inc.",
+      file: "VoiceInput.exe",
+      publisher: "C=US, S=Example, L=Example, O=Example Publisher, CN=Example Publisher",
     },
     { file: "resources\\bin\\DirectML.DLL", publisher: microsoft },
   ]);

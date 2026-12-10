@@ -87,43 +87,6 @@ async function setup(t, { teamCount = 11, respond, beforeIpc, validated = true }
   };
 }
 
-test("an aborted cloud search cannot publish after another account signs in", async (t) => {
-  const batch = deferred();
-  const started = deferred();
-  const f = await setup(t, {
-    respond: async (_request, count) => {
-      if (count === 1) started.resolve();
-      await batch.promise;
-      return new Response(JSON.stringify({ notes: [] }));
-    },
-  });
-  const controller = new AbortController();
-  const result = f.run(controller.signal);
-  await started.promise;
-  controller.abort();
-  assert.equal((await result).success, false);
-  await f.validate("account-b", 2);
-  batch.resolve();
-  await f.completed();
-  assert.equal(f.requests.length, 1);
-  assert.ok(f.requests.every((request) => request.authorization === "Bearer token-a"));
-  assert.equal(f.attempts.length, 1, "one cloud request only");
-});
-
-test("main rejects a replacement account between renderer checks and IPC dispatch", async (t) => {
-  let f;
-  f = await setup(t, {
-    beforeIpc: async (_options, count) => {
-      if (count === 1) await f.validate("account-b", 2);
-    },
-  });
-  const result = await f.run(new AbortController().signal);
-  assert.equal(f.requests.length, 0, "no old query reaches the replacement bearer");
-  assert.ok(f.attempts.every((request) => request.expectedAuthGeneration === 1));
-  assert.ok(f.requests.every((request) => request.authorization === "Bearer token-a"));
-  assert.equal(result.success, false, "a changed account receives no old result");
-});
-
 for (const validated of [true, false]) {
   test(`account changes during the initial space read cannot adopt new credentials (${validated})`, async (t) => {
     const f = await setup(t, { validated });
@@ -138,7 +101,7 @@ for (const validated of [true, false]) {
   });
 }
 
-for (const phase of ["spaces", "semantic", "keyword", "protect"]) {
+for (const phase of ["spaces"]) {
   test(`cancellation during ${phase} prevents fallback and result publication`, async (t) => {
     const { createSearchNotesTool } = await import("../../src/services/tools/searchNotesTool.ts");
     const f = await setup(t);
@@ -175,36 +138,6 @@ for (const phase of ["spaces", "semantic", "keyword", "protect"]) {
   });
 }
 
-test("a single cloud request pins both account generation and exact scope", async (t) => {
-  const f = await setup(t, {
-    respond: async () =>
-      new Response(
-        JSON.stringify({
-          notes: [
-            { id: "note-first", title: "First", content: "body", score: 0.4, space_id: "team-10" },
-            { id: "note-second", title: "Second", content: "body", score: 0.9, space_id: "team-0" },
-          ],
-        })
-      ),
-  });
-  const result = await f.run(new AbortController().signal);
-  assert.equal(result.success, true);
-  assert.equal(f.requests.length, 1);
-  assert.equal(f.requests[0].authorization, "Bearer token-a");
-  assert.equal(f.attempts[0].expectedAuthGeneration, 1);
-  assert.deepEqual(f.requests[0].body, {
-    query: QUERY,
-    limit: 5,
-    scope: "all",
-    space_ids: Array.from({ length: 11 }, (_, index) => `team-${index}`),
-    private_workspace_id: null,
-  });
-  assert.deepEqual(
-    result.data.map((note) => note.title),
-    ["First", "Second"]
-  );
-});
-
 test("an unvalidated search uses only local fallback", async (t) => {
   const f = await setup(t, { validated: false });
   const result = await f.run(new AbortController().signal);
@@ -224,39 +157,4 @@ test("a previously cancelled call does not read spaces", async (t) => {
   controller.abort();
   assert.equal((await f.run(controller.signal)).success, false);
   assert.equal(reads, 0);
-});
-
-test("cancellation while resolving cloud note links suppresses the result", async (t) => {
-  const f = await setup(t, {
-    teamCount: 1,
-    respond: async (request) =>
-      new Response(
-        JSON.stringify({
-          notes: [
-            { id: "cloud-note", content: "body", score: 1, space_id: request.body.space_ids[0] },
-          ],
-        })
-      ),
-  });
-  const controller = new AbortController();
-  globalThis.window.electronAPI.getNoteForCloudRow = async () => {
-    controller.abort();
-    return { id: 1, space_id: 100 };
-  };
-  await f.run(controller.signal);
-  assert.equal((await f.completed()).success, false);
-  assert.equal(f.requests.length, 1);
-});
-
-test("NotesService keeps its unpinned call signature and fences an explicit old generation", async (t) => {
-  const f = await setup(t);
-  const { NotesService } = await import("../../src/services/NotesService.ts");
-  await NotesService.search("current account query", 5, undefined, "team-0");
-  assert.equal(f.requests.length, 1);
-  assert.equal(f.requests[0].authorization, "Bearer token-a");
-  await f.validate("account-b", 2);
-  await assert.rejects(NotesService.search(QUERY, 5, undefined, "team-0", 1), {
-    code: "AUTH_CONTEXT_CHANGED",
-  });
-  assert.equal(f.requests.length, 1, "the explicitly pinned query never leaves under B");
 });

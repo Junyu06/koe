@@ -126,7 +126,7 @@ test("SettingsHost routes opens and releases its main-process listeners", async 
     assert.equal(prevented, true);
     await flush();
   });
-  assert.equal(globalThis.__settingsModalProps.navigation.getState().section, "account");
+  assert.equal(globalThis.__settingsModalProps.navigation.getState().section, "general");
 
   await React.act(async () => globalThis.__settingsModalProps.onOpenChange(false));
   await React.act(async () => {
@@ -187,21 +187,8 @@ test("SettingsHost routes opens and releases its main-process listeners", async 
   assert.deepEqual(openedIntegrations, ["calendars"]);
   assert.equal(modal.navigation.getState().section, null, "integrations route closes Settings");
 
-  // upgradePrompt opens the control panel's limit dialog, with Settings closed over it.
-  let upgradePrompts = 0;
-  modal.navigation.setState({ openUpgradePrompt: () => (upgradePrompts += 1) });
-  await React.act(async () => openSettings("llms"));
-  await React.act(async () => {
-    showSettingsFromMain({ hostId: readyHost, requestId: 7, section: "upgradePrompt" });
-    await flush();
-  });
-  assert.equal(upgradePrompts, 1);
-  assert.equal(modal.navigation.getState().section, null, "the limit dialog closes Settings");
-
-  await React.act(async () => openSettings("help"));
-  assert.equal(modal.navigation.getState().section, "help");
-  await React.act(async () => openSettings("toneStyle"));
-  assert.equal(modal.navigation.getState().section, "toneStyle");
+  await React.act(async () => openSettings("system"));
+  assert.equal(modal.navigation.getState().section, "system");
   await React.act(async () => openSettings("noteFormatting"));
   assert.equal(modal.navigation.getState().llmTab, "noteFormatting");
   assert.equal(backgroundRenders, 1, "named navigation does not rebuild the background tree");
@@ -346,9 +333,9 @@ test("named navigation dismisses open child dialogs for both IPC and in-app trig
   await React.act(async () => setChildDialogOpen(true));
   assert.ok(dom.document.querySelector('[role="dialog"]'));
   await React.act(async () =>
-    showSettingsFromMain({ hostId: readyHost, requestId: 1, section: "help" })
+    showSettingsFromMain({ hostId: readyHost, requestId: 1, section: "system" })
   );
-  assert.equal(navigation.getState().section, "help");
+  assert.equal(navigation.getState().section, "system");
   assert.equal(
     dom.document.querySelector('[role="dialog"]'),
     null,

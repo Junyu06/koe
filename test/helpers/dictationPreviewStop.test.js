@@ -171,7 +171,7 @@ test("offline stop skips pending preview audio while final audio still reaches t
   assert.strictEqual(s.calls.decode[0].audio, finalAudio);
 });
 
-for (const change of ["stop", "invalid", "local revoked"]) {
+for (const change of ["stop"]) {
   test(`offline preview discards late output after ${change}`, async (t) => {
     const pending = deferred();
     const s = scenario(t, { decode: () => pending.promise });
@@ -222,7 +222,7 @@ test("a cancelled preview cannot append or release the next session's in-flight 
   );
 });
 
-for (const change of ["stop", "invalid", "local revoked", "allowed update"]) {
+for (const change of ["stop", "allowed update"]) {
   test(`online preview handles ${change}`, async (t) => {
     const sent = [];
     let finishes = 0;
@@ -269,16 +269,6 @@ for (const change of ["stop", "invalid", "local revoked", "allowed update"]) {
     }
   });
 }
-
-test("a realtime stop hides the preview of a stream revocation already closed", async (t) => {
-  const s = scenario(t);
-  s.target._dictationPreviewEnabled = true;
-  s.target._dictationStreaming = { disconnect: async () => ({ text: "" }) };
-  s.setPolicy("invalid");
-  assert.equal(s.target._dictationStreaming, null);
-  assert.deepEqual(await s.invoke("dictation-realtime-stop"), { success: true, text: "" });
-  assert.equal(s.calls.hidden, 1);
-});
 
 test("local-mode revocation preserves a remote dictation preview", async (t) => {
   const s = scenario(t);

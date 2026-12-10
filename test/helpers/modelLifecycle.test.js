@@ -167,29 +167,6 @@ test("a move made while the control panel is closed still reaches it, once", asy
   assert.deepEqual(toasts.takeQueuedRetiredModelSwitches(), [], "the first window told the user");
 });
 
-test("only a scope that sends its model hears about a move", async (t) => {
-  installBrowserGlobals(t, {
-    initialStorage: {
-      _llmScopeKeysMigrated: "1",
-      _providerSettingsMigrated: "1",
-      chatAgentMode: "openwhispr",
-      chatAgentProvider: "groq",
-      chatAgentModel: "openai/gpt-oss-120b",
-    },
-    window: { location: { search: "?panel=true" } },
-  });
-  const vite = await createRendererServer(t, { cachePrefix: "model-lifecycle-cloud-" });
-  const settings = await vite.ssrLoadModule("/stores/settingsStore.ts");
-  const store = await vite.ssrLoadModule("/models/registryData.js");
-  const toasts = await vite.ssrLoadModule("/stores/retiredModelSwitchStore.ts");
-  const data = structuredClone(seed);
-  retire(data, "cloudProviders", "groq", "openai/gpt-oss-120b", "qwen/qwen3.8-27b");
-  store.replaceRegistryData({ data, manifestVersion: store.getRegistryVersion() + 1 });
-  settings.reconcileRetiredCloudModelSelections();
-  assert.equal(settings.useSettingsStore.getState().chatAgentModel, "qwen/qwen3.8-27b");
-  assert.deepEqual(toasts.takeQueuedRetiredModelSwitches(), []);
-});
-
 test("an unknown model replaced without a retirement says so instead of saying nothing", async (t) => {
   installBrowserGlobals(t, {
     initialStorage: {
@@ -427,7 +404,10 @@ test("a retired meeting model moves to a model meetings can stream", async (t) =
     settings.useSettingsStore.getState().meetingCloudTranscriptionModel,
     "gpt-4o-transcribe"
   );
-  assert.equal(toasts.takeQueuedRetiredModelSwitches()[0].to, "GPT-4o Transcribe");
+  // Dictation now defaults to its own OpenAI key, so its move is queued too.
+  assert.ok(
+    toasts.takeQueuedRetiredModelSwitches().some((change) => change.to === "GPT-4o Transcribe")
+  );
 });
 
 test("a retired speech model with nothing else on disk keeps running, and says so once", async (t) => {
@@ -542,69 +522,6 @@ test("a GGUF pick made while the disk is read is never overwritten", async (t) =
   store.replaceRegistryData({ data, manifestVersion: store.getRegistryVersion() + 1 });
   await settings.reconcileRetiredLocalLlmSelections();
   assert.equal(settings.useSettingsStore.getState().cleanupModel, picked.id);
-});
-
-test("a Bedrock profile outside the US follows its replacement in the same region", async (t) => {
-  const bedrock = seed.enterpriseProviders.find((p) => p.id === "bedrock");
-  const [named, replacement] = bedrock.models.filter((m) => !m.retired && m.id.startsWith("us."));
-  const inRegion = (id) => id.replace(/^us\./, "eu.");
-  installBrowserGlobals(t, {
-    initialStorage: {
-      _llmScopeKeysMigrated: "1",
-      _providerSettingsMigrated: "1",
-      bedrockRegion: "eu-west-1",
-      cleanupMode: "enterprise",
-      cleanupProvider: "bedrock",
-      cleanupModel: inRegion(named.id),
-    },
-    window: { location: { search: "?panel=true" } },
-  });
-  const vite = await createRendererServer(t, { cachePrefix: "model-lifecycle-bedrock-eu-" });
-  const settings = await vite.ssrLoadModule("/stores/settingsStore.ts");
-  const store = await vite.ssrLoadModule("/models/registryData.js");
-  const toasts = await vite.ssrLoadModule("/stores/retiredModelSwitchStore.ts");
-  const data = structuredClone(seed);
-  retire(data, "enterpriseProviders", "bedrock", named.id, replacement.id);
-  store.replaceRegistryData({ data, manifestVersion: store.getRegistryVersion() + 1 });
-  settings.reconcileRetiredCloudModelSelections();
-
-  assert.equal(settings.useSettingsStore.getState().cleanupModel, inRegion(replacement.id));
-  const [event] = toasts.takeQueuedRetiredModelSwitches();
-  assert.deepEqual([event.from, event.to], [named.name, replacement.name]);
-});
-
-test("an enterprise scope follows only a named replacement", async (t) => {
-  const bedrock = seed.enterpriseProviders.find((p) => p.id === "bedrock");
-  const [named, replacement, unnamed] = bedrock.models.filter((m) => !m.retired);
-  installBrowserGlobals(t, {
-    initialStorage: {
-      _llmScopeKeysMigrated: "1",
-      _providerSettingsMigrated: "1",
-      cleanupMode: "enterprise",
-      cleanupProvider: "bedrock",
-      cleanupModel: named.id,
-      chatAgentMode: "enterprise",
-      chatAgentProvider: "bedrock",
-      chatAgentModel: unnamed.id,
-      noteFormattingMode: "enterprise",
-      noteFormattingProvider: "bedrock",
-      noteFormattingModel: "my-own-deployment",
-    },
-    window: { location: { search: "?panel=true" } },
-  });
-  const vite = await createRendererServer(t, { cachePrefix: "model-lifecycle-enterprise-" });
-  const settings = await vite.ssrLoadModule("/stores/settingsStore.ts");
-  const store = await vite.ssrLoadModule("/models/registryData.js");
-  const data = structuredClone(seed);
-  retire(data, "enterpriseProviders", "bedrock", named.id, replacement.id);
-  retire(data, "enterpriseProviders", "bedrock", unnamed.id);
-  store.replaceRegistryData({ data, manifestVersion: store.getRegistryVersion() + 1 });
-  settings.reconcileRetiredCloudModelSelections();
-
-  const state = settings.useSettingsStore.getState();
-  assert.equal(state.cleanupModel, replacement.id);
-  assert.equal(state.chatAgentModel, unnamed.id);
-  assert.equal(state.noteFormattingModel, "my-own-deployment");
 });
 
 test("a replacement chain is followed, so skipping publications stays on that line", async () => {
