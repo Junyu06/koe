@@ -1,4 +1,3 @@
-import { EnterpriseAudioSettings } from "./EnterpriseAudioSettings";
 import { useCallback } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslation } from "react-i18next";
@@ -204,7 +203,6 @@ export function UploadTranscriptionPanel() {
 
   return (
     <div className="space-y-3">
-      <EnterpriseAudioSettings />
       {managedActive && (
         <div className="rounded-lg border border-brand-solid/20 bg-brand-solid/[0.03] p-3">
           <p className="text-sm font-medium">

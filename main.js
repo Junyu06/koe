@@ -512,6 +512,7 @@ function initializeCoreManagers() {
   databaseManager = new DatabaseManager();
   // No account sign-in in this build: the database stays in the signed-out
   // (null account) scope.
+  const accountScopeBinding = require("./src/helpers/accountScopeBinding");
   databaseManager.ensureAccountDefaultFolders();
   clipboardManager = new ClipboardManager();
   const { createConnectorManager } = require("./src/helpers/connectors/connectorManager");

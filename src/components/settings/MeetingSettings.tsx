@@ -1,6 +1,5 @@
 import { useManagedScopeResolution } from "../../stores/enterpriseIdentityStore";
 import { ShieldCheck } from "../icons";
-import { EnterpriseAudioSettings } from "./EnterpriseAudioSettings";
 import { useRegistryVersion } from "../../hooks/useRegistryVersion";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslation } from "react-i18next";
@@ -260,7 +259,6 @@ export function MeetingTranscriptionPanel() {
 
   return (
     <div className="space-y-3">
-      <EnterpriseAudioSettings />
       {managedActive && (
         <div className="rounded-lg border border-brand-solid/20 bg-brand-solid/[0.03] p-3">
           <p className="text-sm font-medium">

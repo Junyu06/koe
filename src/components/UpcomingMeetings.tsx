@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Calendar, ExternalLink, Loader2, Mic, Monitor, Video } from "./icons";
 import { Button } from "./ui/button";
@@ -26,8 +26,6 @@ import { usePolicyStore } from "../stores/policyStore";
 import { isAudioFeatureAllowed, meetingRecordingRefusal } from "../stores/policyRules";
 import { MEETING_RECORDING_REFUSAL_KEYS } from "./notes/shared";
 import { useToast } from "./ui/useToast";
-import TouchGrass from "./TouchGrass";
-import { createGrassRustle, type GrassRustle } from "../utils/grassRustle";
 import { formatTimeRange, parseEventDate } from "../utils/dateFormatting";
 
 interface UpcomingMeetingsProps {
@@ -284,41 +282,12 @@ function EventRow({ event, isNow }: { event: CalendarEvent; isNow: boolean }) {
 
 function DayCard({ group, isNowFn }: { group: DayGroup; isNowFn: (e: CalendarEvent) => boolean }) {
   const { t, i18n } = useTranslation();
-  // Non-null while the empty day shows the grass; it owns that visit's rustle audio.
-  const [rustle, setRustle] = useState<GrassRustle | null>(null);
-  const [sceneHeight, setSceneHeight] = useState(0);
-  const emptyStateRef = useRef<HTMLDivElement>(null);
-  const tryButtonRef = useRef<HTMLButtonElement>(null);
-  const returnFocusRef = useRef(false);
-
-  // A sync can add a meeting to today while the grass is out; the day is no longer empty.
-  if (rustle && group.items.length > 0) setRustle(null);
-
-  useEffect(() => () => rustle?.dispose(), [rustle]);
-
-  useEffect(() => {
-    if (rustle || !returnFocusRef.current) return;
-    returnFocusRef.current = false;
-    tryButtonRef.current?.focus();
-  }, [rustle]);
-
-  const touchGrass = () => {
-    setSceneHeight(emptyStateRef.current?.offsetHeight ?? 0);
-    // Created in the click so the browser lets the audio start.
-    setRustle(createGrassRustle());
-  };
-
-  const leaveGrass = () => {
-    returnFocusRef.current = true;
-    setRustle(null);
-  };
 
   return (
     <div
       className={cn(
         "overflow-clip rounded-xl border border-default/70 bg-clip-padding",
-        // Out on the grass the header goes quiet grey, so the lawn carries the colour.
-        group.isToday && !rustle
+        group.isToday
           ? "bg-[image:var(--gradient-calendar-today)]"
           : "bg-surface-tertiary dark:bg-surface-secondary"
       )}
@@ -326,7 +295,7 @@ function DayCard({ group, isNowFn }: { group: DayGroup; isNowFn: (e: CalendarEve
       <div
         className={cn(
           "flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium",
-          group.isToday && !rustle ? "calendar-today-header text-on-solid" : "text-primary"
+          group.isToday ? "calendar-today-header text-on-solid" : "text-primary"
         )}
       >
         <Calendar size={12} className="shrink-0" />
@@ -337,29 +306,13 @@ function DayCard({ group, isNowFn }: { group: DayGroup; isNowFn: (e: CalendarEve
             month: "short",
           })}
         </span>
-        {rustle && (
-          <button
-            type="button"
-            onClick={leaveGrass}
-            className="ms-auto rounded-sm px-1 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-current/40"
-          >
-            {t("common.back")}
-          </button>
-        )}
       </div>
       {/* The list sits on the header colour with its own rounded top, so that colour shows
           around its corners. The opaque layer keeps the dark tint from mixing with it. */}
       <div className="rounded-t-xl bg-surface-primary">
         <div className="rounded-t-xl px-2">
-          {group.items.length === 0 && rustle ? (
-            <TouchGrass
-              rustle={rustle}
-              height={sceneHeight}
-              label={t("upcoming.touchGrassLabel")}
-              onExit={leaveGrass}
-            />
-          ) : group.items.length === 0 ? (
-            <div ref={emptyStateRef} className="flex flex-col items-center px-1 py-4 text-center">
+          {group.items.length === 0 ? (
+            <div className="flex flex-col items-center px-1 py-4 text-center">
               {/* The artwork is drawn in the middle third of its height; the negative margin
                   trims most of the empty space above and below it, so the card stays short. */}
               <ThemedEmptyIllustration
@@ -373,18 +326,6 @@ function DayCard({ group, isNowFn }: { group: DayGroup; isNowFn: (e: CalendarEve
                 {t("upcoming.noEventsToday")}
               </p>
               <p className="mt-1 text-[13px] text-secondary">{t("upcoming.emptyDayDescription")}</p>
-              <Button
-                ref={tryButtonRef}
-                variant="ghost"
-                onClick={touchGrass}
-                className={cn(
-                  "mt-3",
-                  DAY_CARD_BUTTON_CLASS,
-                  "h-9 rounded-full px-5 text-brand hover:text-brand"
-                )}
-              >
-                {t("upcoming.touchGrass")}
-              </Button>
             </div>
           ) : (
             <div className="divide-y divide-default/60">

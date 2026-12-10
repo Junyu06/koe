@@ -1,21 +1,3 @@
-import {
-  getValidatedAuthGeneration,
-  invalidateValidatedAuthContext,
-  readAuthTokenState,
-} from "../lib/authRequestContext";
-import { recordServerDate } from "../lib/serverClock";
-import i18n from "../i18n";
-
-interface CloudApiResponse<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  code?: string;
-  status?: number;
-  serverDate?: string;
-  requestSent?: boolean;
-}
-
 // Common `{ data: T }` envelope returned by the cloud API.
 export interface DataWrap<T> {
   data: T;
@@ -54,49 +36,17 @@ export function serverRefusalMessage(error: unknown): string | null {
   return message === `API error: ${status}` ? null : message;
 }
 
+// This build has no OpenWhispr account, so every cloud request is refused here,
+// before anything leaves the device. Callers already handle a refused request.
 async function cloudRequest<T = unknown>(
-  method: string,
-  path: string,
-  body?: unknown,
-  isPublic?: boolean,
-  authGenerationOverride?: number,
-  cache?: "no-store"
+  _method: string,
+  _path: string,
+  _body?: unknown,
+  _isPublic?: boolean,
+  _authGenerationOverride?: number,
+  _cache?: "no-store"
 ): Promise<T> {
-  const expectedAuthGeneration = isPublic
-    ? undefined
-    : (authGenerationOverride ?? getValidatedAuthGeneration() ?? undefined);
-  const result = (await window.electronAPI?.cloudApiRequest?.({
-    method,
-    path,
-    body,
-    public: isPublic,
-    expectedAuthGeneration,
-    ...(cache ? { cache } : {}),
-  })) as (CloudApiResponse<T> & { details?: unknown }) | undefined;
-  recordServerDate(result?.serverDate, Date.now());
-
-  if (!result?.success) {
-    if (result?.code === "AUTH_CONTEXT_CHANGED" || result?.code === "AUTH_CONTEXT_UNVALIDATED") {
-      await readAuthTokenState().catch(() => undefined);
-      // A request pinned to a replaced sign-in says nothing about the sign-in
-      // that replaced it.
-      if (expectedAuthGeneration === getValidatedAuthGeneration()) {
-        invalidateValidatedAuthContext();
-      }
-    }
-    throw new CloudApiError(
-      // Main's own wording is for logs; this one reaches error toasts.
-      result?.code === "AUTH_CONTEXT_UNVALIDATED"
-        ? i18n.t("auth.unconfirmedSession")
-        : (result?.error ?? "Cloud API request failed"),
-      result?.status ?? 0,
-      result?.code,
-      result?.details,
-      result?.requestSent
-    );
-  }
-
-  return result.data as T;
+  throw new CloudApiError("Cloud API is not available", 0, "CLOUD_UNAVAILABLE", undefined, false);
 }
 
 export async function cloudGet<T = unknown>(path: string, cache?: "no-store"): Promise<T> {

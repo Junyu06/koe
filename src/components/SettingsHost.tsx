@@ -8,7 +8,6 @@ import { usePolicyStore } from "../stores/policyStore";
 import { isAgentAllowed } from "../stores/policyRules";
 import { DialogDismissalsContext } from "./ui/useDismissGuard";
 import { getCachedPlatform } from "../utils/platform";
-import { UPGRADE_PROMPT_TARGET } from "../helpers/settingsTargets.js";
 
 const SettingsModal = React.lazy(() => import("./SettingsModal"));
 const platform = getCachedPlatform();
@@ -78,12 +77,7 @@ export function SettingsHost({
         return;
       if (request.section !== undefined && typeof request.section !== "string") return;
       lastRequestId = request.requestId;
-      if (request.section === UPGRADE_PROMPT_TARGET) {
-        // The limit dialog is the control panel's, shown over the view, not in Settings.
-        const { openUpgradePrompt, setSettingsOpen } = navigation.getState();
-        openUpgradePrompt?.();
-        setSettingsOpen(false);
-      } else if (request.section?.startsWith(INTEGRATIONS_TARGET_PREFIX)) {
+      if (request.section?.startsWith(INTEGRATIONS_TARGET_PREFIX)) {
         // Integrations is a view, not a Settings section.
         const { openIntegrations, setSettingsOpen } = navigation.getState();
         openIntegrations?.(request.section.slice(INTEGRATIONS_TARGET_PREFIX.length));
