@@ -2130,12 +2130,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   selfHostedSttHeaders: { dictation: [], upload: [], meeting: [] },
   cleanupMode: (() => {
     const v = readString("cleanupMode", "providers");
-    if (
-      v === "providers" ||
-      v === "local" ||
-      v === "self-hosted"
-    )
-      return v;
+    if (v === "providers" || v === "local" || v === "self-hosted") return v;
     return "providers" as InferenceMode;
   })(),
   cleanupRemoteUrl: readString("cleanupRemoteUrl", ""),
@@ -2182,12 +2177,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
   noteFormattingMode: (() => {
     const v = readString("noteFormattingMode", "providers");
-    if (
-      v === "providers" ||
-      v === "local" ||
-      v === "self-hosted"
-    )
-      return v;
+    if (v === "providers" || v === "local" || v === "self-hosted") return v;
     return "providers" as InferenceMode;
   })(),
   noteFormattingProvider: readString("noteFormattingProvider", ""),
@@ -2199,12 +2189,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
   translationMode: (() => {
     const v = readString("translationMode", "providers");
-    if (
-      v === "providers" ||
-      v === "local" ||
-      v === "self-hosted"
-    )
-      return v;
+    if (v === "providers" || v === "local" || v === "self-hosted") return v;
     return "providers" as InferenceMode;
   })(),
   translationProvider: readString("translationProvider", ""),
@@ -2319,12 +2304,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   chatAgentCloudMode: readString("chatAgentCloudMode", "byok"),
   chatAgentMode: (() => {
     const v = readString("chatAgentMode", "providers");
-    if (
-      v === "providers" ||
-      v === "local" ||
-      v === "self-hosted"
-    )
-      return v;
+    if (v === "providers" || v === "local" || v === "self-hosted") return v;
     return "providers" as InferenceMode;
   })(),
   chatAgentRemoteUrl: readString("chatAgentRemoteUrl", ""),
@@ -2333,12 +2313,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
   dictationAgentMode: (() => {
     const v = readString("dictationAgentMode", "providers");
-    if (
-      v === "providers" ||
-      v === "local" ||
-      v === "self-hosted"
-    )
-      return v;
+    if (v === "providers" || v === "local" || v === "self-hosted") return v;
     return "providers" as InferenceMode;
   })(),
   dictationAgentProvider: readString("dictationAgentProvider", ""),

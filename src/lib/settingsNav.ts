@@ -1,12 +1,7 @@
 import { plansBillingTarget } from "../helpers/settingsTargets.js";
 
 export type SettingsSectionType =
-  | "general"
-  | "hotkeys"
-  | "speechToText"
-  | "llms"
-  | "privacyData"
-  | "system";
+  "general" | "hotkeys" | "speechToText" | "llms" | "privacyData" | "system";
 
 export type SettingsNavGroup = "account" | "aiModels" | "system";
 

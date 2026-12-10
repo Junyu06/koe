@@ -3105,7 +3105,6 @@ declare global {
       ) => () => void;
       getAppVersion: () => Promise<AppVersionResult>;
 
-
       openExternal: (url: string) => Promise<{ success: boolean; error?: string }>;
 
       // Hotkey management
@@ -3718,8 +3717,6 @@ declare global {
         totalChunks?: number;
       }>;
 
-
-
       // AssemblyAI Streaming
       assemblyAiStreamingWarmup?: (options?: { sampleRate?: number; language?: string }) => Promise<
         {
@@ -3750,9 +3747,6 @@ declare global {
       onAssemblyAiSessionEnd?: (
         callback: (data: { audioDuration?: number; text?: string }) => void
       ) => () => void;
-
-
-
 
       // Agent Mode
       updateVoiceAgentHotkey?: (hotkey: string) => Promise<{ success: boolean; message?: string }>;

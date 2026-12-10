@@ -84,10 +84,7 @@ export function createSettingsNavigationStore(
 ) {
   const resolve = (request: string): SettingsSectionType =>
     ALIASES[request] ?? (SECTIONS.has(request) ? (request as SettingsSectionType) : "general");
-  const initial: Pick<
-    NavigationState,
-    "section" | "requestedSubTab" | "speechTab" | "llmTab"
-  > = {
+  const initial: Pick<NavigationState, "section" | "requestedSubTab" | "speechTab" | "llmTab"> = {
     section: null,
     requestedSubTab: null,
     speechTab: null,

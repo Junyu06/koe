@@ -97,7 +97,6 @@ const CLOUD_CHUNKS = ["chunk-000.mp3", "chunk-001.mp3", "chunk-002.mp3", "chunk-
 // make it slow and dependent on the runner having a usable binary.
 const wavConversions = [];
 let convertBehavior = async () => CONVERTED_WAV;
-let prepareUploadBehavior;
 let localReasoningBehavior = async () => "local output";
 let localReasoningCancel = () => {};
 
@@ -145,16 +144,6 @@ Module._load = function loadWithMocks(request, parent, isMain) {
           cancel: (id) => localReasoningCancel(id),
         },
       };
-    if (request === "./providerUploadAudio") {
-      const real = originalLoad.call(this, request, parent, isMain);
-      return {
-        ...real,
-        prepareProviderUpload: (...args) =>
-          prepareUploadBehavior
-            ? prepareUploadBehavior(...args)
-            : real.prepareProviderUpload(...args),
-      };
-    }
     if (request === "./cortiTranscription") {
       return {
         transcribeAudio: async (opts) => {

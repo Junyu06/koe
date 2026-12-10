@@ -2535,9 +2535,7 @@ EOF`,
       <KeepAlive active={activeSection === "speechToText"}>
         <SpeechToTextTabs
           navigation={navigation}
-          dictation={
-            <DictationPanel />
-          }
+          dictation={<DictationPanel />}
           noteRecording={speechPanels.noteRecording}
           upload={speechPanels.upload}
         />

@@ -16,15 +16,7 @@ const { transcribeWithDictionary } = require("./localWhisperDictionary");
 const { OrukeetStreaming, MANAGED_STREAM_OPTIONS } = require("./orukeetStreaming");
 const { connectManagedOrukeet, relayCleanupUsage } = require("./orukeetCloudSession");
 const { WARM_IDLE_TIMEOUT_MS } = require("./warmConnectionIdleTimer");
-const {
-  ipcMain,
-  app,
-  shell,
-  BrowserWindow,
-  systemPreferences,
-  net,
-  session,
-} = require("electron");
+const { ipcMain, app, shell, BrowserWindow, systemPreferences, net, session } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -70,7 +62,10 @@ const {
   requiresMeetingAdmission,
   requiresParticipantNotification,
 } = require("./meetingRecordingPolicy");
-const { createEffectivePolicyManager, isScreenContextBlocked } = require("./effectivePolicyManager");
+const {
+  createEffectivePolicyManager,
+  isScreenContextBlocked,
+} = require("./effectivePolicyManager");
 const {
   policyRefusalKey,
   productOperationAllowed,

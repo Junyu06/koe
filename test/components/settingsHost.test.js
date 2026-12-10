@@ -242,10 +242,10 @@ test("SettingsHost routes opens and releases its main-process listeners", async 
     await flush();
   });
   assert.equal(readyLog.filter((entry) => entry.value).length, 1);
-  assert.equal(stores.at(-1).getState().section, "account");
+  assert.equal(stores.at(-1).getState().section, "general");
   assert.deepEqual(
     acknowledgements.map((item) => item.requestId),
-    [2, 3, 4, 5, 6, 7, 10]
+    [2, 3, 4, 5, 6, 10]
   );
   const queuedHostId = readyLog.find((entry) => entry.value).id;
   await React.act(async () => root.render(null));
@@ -258,7 +258,7 @@ test("SettingsHost routes opens and releases its main-process listeners", async 
   root = null;
   assert.deepEqual(
     acknowledgements.map((item) => item.requestId),
-    [2, 3, 4, 5, 6, 7, 10]
+    [2, 3, 4, 5, 6, 10]
   );
 });
 

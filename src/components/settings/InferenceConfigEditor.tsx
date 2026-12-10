@@ -412,7 +412,6 @@ export default function InferenceConfigEditor({
           <Toggle checked={keepLocalModelLoaded} onChange={setKeepLocalModelLoaded} />
         </div>
       )}
-
     </div>
   );
 }
