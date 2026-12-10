@@ -1,7 +1,6 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import App from "./App.jsx";
-import MeetingNotificationOverlay from "./components/MeetingNotificationOverlay.tsx";
 import { PermissionGuideOverlay } from "./components/onboarding/PermissionGuideOverlay";
 import ReauthenticationScreen from "./components/ReauthenticationScreen.tsx";
 import BackgroundModelDownloadTray from "./components/onboarding/BackgroundModelDownloadTray.tsx";
@@ -76,10 +75,6 @@ export default function AppRouter() {
 
   if (params.includes("permission-guide=true")) return <PermissionGuideOverlay />;
 
-  if (params.includes("meeting-notification=true")) {
-    return <MeetingNotificationOverlay />;
-  }
-
   return <MainApp />;
 }
 
@@ -118,15 +113,6 @@ function MainApp() {
   const isDictationPanel = !isControlPanel;
   // Covers every surface this window hosts: onboarding, reauth, the panel.
   useControlPanelWindowDrag(isControlPanel);
-
-  useEffect(() => {
-    // Dictation supplies startup preferences, including on a hidden launch.
-    // Opening the control panel can retry a destination that was unavailable.
-    const { noteFilesEnabled, noteFilesPath } = useSettingsStore.getState();
-    void window.electronAPI?.noteFilesSetEnabled?.(noteFilesEnabled, noteFilesPath || undefined, {
-      startup: true,
-    });
-  }, []);
 
   useEffect(() => {
     if (isControlPanel) {

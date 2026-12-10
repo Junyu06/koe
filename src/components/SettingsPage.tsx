@@ -65,7 +65,6 @@ import { useInsightsSyncOptIn } from "../hooks/useInsightsSyncOptIn";
 import { useLeaderboardParticipation } from "../hooks/useLeaderboardParticipation";
 import { clearInsightsCache } from "../lib/insightsCache";
 import { usePermissions } from "../hooks/usePermissions";
-import { useSystemAudioPermission } from "../hooks/useSystemAudioPermission";
 import SystemUpdates from "./settings/SystemUpdates";
 import HotkeysSection from "./settings/HotkeysSection";
 import { getCachedPlatform } from "../utils/platform";
@@ -80,8 +79,6 @@ import GpuDeviceSelector from "./settings/GpuDeviceSelector";
 import LlmsKeepAlive from "./settings/LlmsSection";
 import SpeechToTextTabs from "./settings/SpeechToTextTabs";
 import { KeepAlive } from "./settings/KeepAlive";
-import { MeetingTranscriptionPanel } from "./settings/MeetingSettings";
-import { UploadTranscriptionPanel } from "./settings/UploadSettings";
 import LanguageSelector from "./ui/LanguageSelector";
 import { Skeleton } from "./ui/skeleton";
 import { useToast } from "./ui/useToast";
@@ -101,12 +98,7 @@ import { useUsage } from "../hooks/useUsage";
 import { cn } from "./lib/utils";
 import { GRADIENT_CIRCLE } from "./ui/gradientCircle";
 import WhisperVadSettings from "./settings/WhisperVadSettings";
-import {
-  startMigration,
-  useMigration,
-  loadFolders,
-  initializeNotesTree,
-} from "../stores/noteStore.js";
+import { startMigration, useMigration } from "../stores/noteStore.js";
 import { syncService } from "../services/SyncService.js";
 import { formatBytes } from "../utils/formatBytes";
 import { discardPendingLocalSetup } from "./onboarding/pendingLocalModels";
@@ -130,7 +122,6 @@ import {
 } from "../stores/policyRules";
 import { usePolicyModeOptions, usePolicySnapshot } from "../hooks/usePolicy";
 import { requestSignIn } from "../utils/requestSignIn";
-import { canManageSystemAudioInApp } from "../utils/systemAudioAccess";
 import WorkspaceGeneralSection from "./settings/WorkspaceGeneralSection";
 import WorkspacePeopleSection from "./settings/WorkspacePeopleSection";
 import WorkspaceTeamspacesSection from "./settings/WorkspaceTeamspacesSection";
@@ -212,243 +203,6 @@ const RETENTION_SELECT_CLASS =
   "h-7 rounded border border-default/70 bg-surface-secondary/80 px-2.5 text-xs font-medium text-primary shadow-sm hover:border-hover hover:bg-surface-primary/70 focus:outline-none focus:ring-2 focus:ring-focus/30 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 transition-colors duration-200";
 
 const noop = () => {};
-
-interface GranolaImportPreview {
-  total: number;
-  newCount: number;
-  duplicateCount: number;
-  sampleTitles: string[];
-  warningCount: number;
-}
-
-type GranolaImportState =
-  | { phase: "idle" }
-  | { phase: "picking" }
-  | { phase: "preview"; preview: GranolaImportPreview }
-  | { phase: "importing"; preview: GranolaImportPreview }
-  | { phase: "done"; imported: number; skipped: number };
-
-function GranolaImportSection({
-  showAlertDialog,
-}: {
-  showAlertDialog: (options: { title: string; description?: string }) => void;
-}) {
-  const { t } = useTranslation();
-  const [state, setState] = useState<GranolaImportState>({ phase: "idle" });
-  // Guards double-clicks: handlers read stale closure state, so state alone
-  // can't prevent a second dialog/run being started in the same frame.
-  const requestInFlightRef = useRef(false);
-
-  const errorDescription = (code?: string) => {
-    switch (code) {
-      case "EMPTY_FILE":
-        return t("settings.granolaImport.error.EMPTY_FILE");
-      case "HEADERS_UNRECOGNIZED":
-        return t("settings.granolaImport.error.HEADERS_UNRECOGNIZED");
-      case "NO_DATA_ROWS":
-        return t("settings.granolaImport.error.NO_DATA_ROWS");
-      case "FILE_TOO_LARGE":
-        return t("settings.granolaImport.error.FILE_TOO_LARGE");
-      default:
-        return t("settings.granolaImport.error.generic");
-    }
-  };
-
-  const showImportError = (code?: string) => {
-    showAlertDialog({
-      title: t("settings.granolaImport.error.title"),
-      description: errorDescription(code),
-    });
-  };
-
-  const handleChooseFile = async () => {
-    if (requestInFlightRef.current) return;
-    requestInFlightRef.current = true;
-    setState({ phase: "picking" });
-    try {
-      let result:
-        | Awaited<ReturnType<NonNullable<typeof window.electronAPI.granolaImportPickAndPreview>>>
-        | undefined;
-      try {
-        result = await window.electronAPI?.granolaImportPickAndPreview?.();
-      } catch {
-        setState({ phase: "idle" });
-        showImportError();
-        return;
-      }
-      if (!result || result.canceled) {
-        setState({ phase: "idle" });
-        return;
-      }
-      if (!result.success) {
-        setState({ phase: "idle" });
-        showImportError(result.error);
-        return;
-      }
-      setState({
-        phase: "preview",
-        preview: {
-          total: result.total ?? 0,
-          newCount: result.newCount ?? 0,
-          duplicateCount: result.duplicateCount ?? 0,
-          sampleTitles: result.sampleTitles ?? [],
-          warningCount: result.rowIssueCount ?? 0,
-        },
-      });
-    } finally {
-      requestInFlightRef.current = false;
-    }
-  };
-
-  const handleConfirm = async () => {
-    if (state.phase !== "preview" || requestInFlightRef.current) return;
-    requestInFlightRef.current = true;
-    setState({ phase: "importing", preview: state.preview });
-    try {
-      let result:
-        Awaited<ReturnType<NonNullable<typeof window.electronAPI.granolaImportRun>>> | undefined;
-      try {
-        result = await window.electronAPI?.granolaImportRun?.();
-      } catch {
-        result = undefined;
-      }
-      if (!result?.success) {
-        setState({ phase: "idle" });
-        showImportError(result?.error);
-        return;
-      }
-      const imported = result.imported ?? 0;
-      setState({ phase: "done", imported, skipped: result.skipped ?? 0 });
-      if (imported > 0) {
-        // One refresh + one batched sync pass — never per-note pushes.
-        void loadFolders();
-        void initializeNotesTree();
-        void syncService.requestSyncAll("manual");
-      }
-    } finally {
-      requestInFlightRef.current = false;
-    }
-  };
-
-  const dialogOpen =
-    state.phase === "preview" || state.phase === "importing" || state.phase === "done";
-  const preview = state.phase === "preview" || state.phase === "importing" ? state.preview : null;
-
-  return (
-    <div>
-      <SectionHeader
-        title={t("settings.granolaImport.title")}
-        description={t("settings.granolaImport.howTo")}
-      />
-      <SettingsPanel>
-        <SettingsPanelRow>
-          <SettingsRow
-            label={t("settings.granolaImport.title")}
-            description={t("settings.granolaImport.description")}
-          >
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 text-xs"
-              disabled={state.phase === "picking"}
-              onClick={handleChooseFile}
-            >
-              {state.phase === "picking" ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                t("settings.granolaImport.chooseFile")
-              )}
-            </Button>
-          </SettingsRow>
-        </SettingsPanelRow>
-      </SettingsPanel>
-
-      <Dialog
-        open={dialogOpen}
-        onOpenChange={(open) => {
-          if (!open && state.phase !== "importing") setState({ phase: "idle" });
-        }}
-      >
-        <DialogContent className="sm:max-w-90">
-          <DialogHeader>
-            <DialogTitle>
-              {state.phase === "done"
-                ? t("settings.granolaImport.done.title")
-                : t("settings.granolaImport.preview.title")}
-            </DialogTitle>
-            {state.phase === "done" ? (
-              <DialogDescription>
-                {t("settings.granolaImport.done.summary", {
-                  imported: state.imported,
-                  skipped: state.skipped,
-                })}
-              </DialogDescription>
-            ) : (
-              preview && (
-                <DialogDescription>
-                  {preview.newCount === 0
-                    ? t("settings.granolaImport.preview.nothingNew")
-                    : t("settings.granolaImport.preview.summary", {
-                        total: preview.total,
-                        newCount: preview.newCount,
-                        duplicateCount: preview.duplicateCount,
-                      })}
-                </DialogDescription>
-              )
-            )}
-          </DialogHeader>
-          {preview && (
-            <div className="space-y-2">
-              {preview.sampleTitles.length > 0 && (
-                <ul className="text-xs text-secondary space-y-1">
-                  {preview.sampleTitles.map((title, index) => (
-                    <li key={`${index}-${title}`} className="truncate">
-                      {title}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {preview.warningCount > 0 && (
-                <p className="text-xs text-secondary/80">
-                  {t("settings.granolaImport.preview.warnings", {
-                    warningCount: preview.warningCount,
-                  })}
-                </p>
-              )}
-            </div>
-          )}
-          <DialogFooter>
-            {state.phase === "done" ? (
-              <Button size="sm" onClick={() => setState({ phase: "idle" })}>
-                {t("common.close")}
-              </Button>
-            ) : (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={state.phase === "importing"}
-                  onClick={() => setState({ phase: "idle" })}
-                >
-                  {t("common.cancel")}
-                </Button>
-                <Button size="sm" disabled={state.phase === "importing"} onClick={handleConfirm}>
-                  {state.phase === "importing" ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  ) : (
-                    t("settings.granolaImport.preview.confirm", {
-                      newCount: preview?.newCount ?? 0,
-                    })
-                  )}
-                </Button>
-              </>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
 
 function TranscriptionSection({
   accountId,
@@ -871,23 +625,6 @@ export default function SettingsPage({
   const registryVersion = useRegistryVersion();
   const navigationSection = useStore(navigation, (state) => state.section ?? "general");
   const activeSection = shownSection ?? navigationSection;
-  // Stable children still isolate hidden panels from unrelated page renders.
-  const speechPanels = useMemo(
-    () => ({
-      noteRecording: (
-        <div className="space-y-6">
-          <MeetingTranscriptionPanel />
-          <WhisperVadSettings context="meeting" />
-        </div>
-      ),
-      upload: (
-        <div className="space-y-6">
-          <UploadTranscriptionPanel />
-        </div>
-      ),
-    }),
-    []
-  );
   const settingsId = useId();
   const { isCompact } = useSettingsLayout();
   const {
@@ -913,12 +650,6 @@ export default function SettingsPage({
     setMicWarmHoldSeconds,
     setUiLanguage,
     updateTranscriptionSettings,
-    notificationsEnabled,
-    setNotificationsEnabled,
-    notifyMeetingDetection,
-    setNotifyMeetingDetection,
-    notifyCalendarReminders,
-    setNotifyCalendarReminders,
     audioCuesEnabled,
     setAudioCuesEnabled,
     pauseMediaOnDictation,
@@ -946,10 +677,6 @@ export default function SettingsPage({
     setDataRetentionEnabled,
     saveDiscardedTranscriptions,
     setSaveDiscardedTranscriptions,
-    noteFilesEnabled,
-    setNoteFilesEnabled,
-    noteFilesPath,
-    setNoteFilesPath,
   } = useSettingsStore(
     useShallow((settings) => ({
       uiLanguage: settings.uiLanguage,
@@ -964,12 +691,6 @@ export default function SettingsPage({
       setMicWarmHoldSeconds: settings.setMicWarmHoldSeconds,
       setUiLanguage: settings.setUiLanguage,
       updateTranscriptionSettings: settings.updateTranscriptionSettings,
-      notificationsEnabled: settings.notificationsEnabled,
-      setNotificationsEnabled: settings.setNotificationsEnabled,
-      notifyMeetingDetection: settings.notifyMeetingDetection,
-      setNotifyMeetingDetection: settings.setNotifyMeetingDetection,
-      notifyCalendarReminders: settings.notifyCalendarReminders,
-      setNotifyCalendarReminders: settings.setNotifyCalendarReminders,
       audioCuesEnabled: settings.audioCuesEnabled,
       setAudioCuesEnabled: settings.setAudioCuesEnabled,
       pauseMediaOnDictation: settings.pauseMediaOnDictation,
@@ -997,21 +718,11 @@ export default function SettingsPage({
       setDataRetentionEnabled: settings.setDataRetentionEnabled,
       saveDiscardedTranscriptions: settings.saveDiscardedTranscriptions,
       setSaveDiscardedTranscriptions: settings.setSaveDiscardedTranscriptions,
-      noteFilesEnabled: settings.noteFilesEnabled,
-      setNoteFilesEnabled: settings.setNoteFilesEnabled,
-      noteFilesPath: settings.noteFilesPath,
-      setNoteFilesPath: settings.setNoteFilesPath,
     }))
   );
 
   // The Settings-wide Linux denial listener must work before Hotkeys is visited.
   const setActivationMode = useSettingsStore((s) => s.setActivationMode);
-  const meetingDetectionIgnoredApps = useSettingsStore(
-    (state) => state.meetingDetectionIgnoredApps
-  );
-  const setMeetingDetectionIgnoredApps = useSettingsStore(
-    (state) => state.setMeetingDetectionIgnoredApps
-  );
 
   const settingsPolicyState = usePolicySnapshot();
   const historyLockedByPolicy = lockedLocalHistoryValue(settingsPolicyState) !== null;
@@ -1053,7 +764,6 @@ export default function SettingsPage({
   const migration = useMigration();
 
   const permissionsHook = usePermissions(showAlertDialog);
-  const systemAudio = useSystemAudioPermission();
   const [audioStorageUsage, setAudioStorageUsage] = useState<{
     fileCount: number;
     totalBytes: number;
@@ -1307,51 +1017,6 @@ export default function SettingsPage({
     } finally {
       if (action === autoStartAction.current && request === autoStartRequest.current)
         setAutoStartLoading(false);
-    }
-  };
-
-  const [noteFilesDefaultPath, setNoteFilesDefaultPath] = useState("");
-  const [noteFilesRebuilding, setNoteFilesRebuilding] = useState(false);
-
-  useEffect(() => {
-    if (activeSection !== "general" || !noteFilesEnabled) return;
-    let active = true;
-    window.electronAPI
-      ?.noteFilesGetDefaultPath?.()
-      .then((p) => {
-        if (active && p) setNoteFilesDefaultPath(p);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [activeSection, noteFilesEnabled]);
-
-  const handleNoteFilesToggle = async (enabled: boolean) => {
-    setNoteFilesEnabled(enabled);
-    await window.electronAPI?.noteFilesSetEnabled?.(enabled, noteFilesPath || undefined);
-  };
-
-  const handleNoteFilesChangePath = async () => {
-    const result = await window.electronAPI?.noteFilesPickFolder?.();
-    if (result?.canceled || !result?.path) return;
-    setNoteFilesPath(result.path);
-    await window.electronAPI?.noteFilesSetPath?.(result.path);
-  };
-
-  const handleNoteFilesRebuild = async () => {
-    setNoteFilesRebuilding(true);
-    try {
-      const result = await window.electronAPI?.noteFilesRebuild?.();
-      if (result && !result.success) {
-        toast({
-          title: t("settings.noteFiles.rebuildError.title"),
-          description: result.error || t("settings.noteFiles.rebuildError.description"),
-          variant: "destructive",
-        });
-      }
-    } finally {
-      setNoteFilesRebuilding(false);
     }
   };
 
@@ -2232,95 +1897,6 @@ export default function SettingsPage({
               </SettingsPanel>
             </div>
 
-            {/* Notifications */}
-            <div>
-              <SectionHeader
-                title={t("settingsPage.general.notifications.title")}
-                description={t("settingsPage.general.notifications.description")}
-              />
-              <SettingsPanel>
-                <SettingsPanelRow>
-                  <SettingsRow
-                    label={t("settingsPage.general.notifications.disableAll")}
-                    description={t("settingsPage.general.notifications.disableAllDescription")}
-                  >
-                    <Toggle
-                      ariaLabel={t("settingsPage.general.notifications.disableAll")}
-                      checked={!notificationsEnabled}
-                      onChange={(v) => setNotificationsEnabled(!v)}
-                    />
-                  </SettingsRow>
-                </SettingsPanelRow>
-                <SettingsPanelRow>
-                  <SettingsRow
-                    label={t("settingsPage.general.notifications.meetingDetection")}
-                    description={t(
-                      "settingsPage.general.notifications.meetingDetectionDescription"
-                    )}
-                  >
-                    <Toggle
-                      ariaLabel={t("settingsPage.general.notifications.meetingDetection")}
-                      checked={notifyMeetingDetection}
-                      onChange={setNotifyMeetingDetection}
-                      disabled={!notificationsEnabled}
-                    />
-                  </SettingsRow>
-                </SettingsPanelRow>
-                {meetingDetectionIgnoredApps.length > 0 && (
-                  // Dimmed like the toggles above while detection is off, but
-                  // Stop ignoring stays usable so the list can still be tidied.
-                  <SettingsPanelRow
-                    className={notificationsEnabled && notifyMeetingDetection ? "" : "opacity-60"}
-                  >
-                    <p className="text-xs font-medium text-primary">
-                      {t("settingsPage.general.notifications.ignoredApps")}
-                    </p>
-                    <p className="text-xs text-secondary/80 mt-0.5 leading-relaxed">
-                      {t("settingsPage.general.notifications.ignoredAppsDescription")}
-                    </p>
-                    <ul className="mt-2 space-y-1">
-                      {meetingDetectionIgnoredApps.map((app) => (
-                        <li key={app.id} className="flex items-center justify-between gap-3">
-                          <span className="min-w-0 truncate text-xs text-primary" title={app.name}>
-                            {app.name}
-                          </span>
-                          <Button
-                            onClick={() =>
-                              setMeetingDetectionIgnoredApps(
-                                meetingDetectionIgnoredApps.filter(
-                                  (ignored) => ignored.id !== app.id
-                                )
-                              )
-                            }
-                            variant="ghost"
-                            size="sm"
-                            className="shrink-0 text-primary/70 hover:text-primary"
-                          >
-                            {t("settingsPage.general.notifications.stopIgnoringApp")}
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </SettingsPanelRow>
-                )}
-                <SettingsPanelRow>
-                  <SettingsRow
-                    label={t("settingsPage.general.notifications.calendarReminders")}
-                    description={t(
-                      "settingsPage.general.notifications.calendarRemindersDescription"
-                    )}
-                  >
-                    <Toggle
-                      ariaLabel={t("settingsPage.general.notifications.calendarReminders")}
-                      checked={notifyCalendarReminders}
-                      onChange={setNotifyCalendarReminders}
-                      disabled={!notificationsEnabled}
-                    />
-                  </SettingsRow>
-                </SettingsPanelRow>
-              </SettingsPanel>
-            </div>
-
             {/* Clipboard */}
             <div>
               <SectionHeader title={t("settingsPage.general.clipboard.title")} />
@@ -2351,71 +1927,6 @@ export default function SettingsPage({
                 </SettingsPanelRow>
               </SettingsPanel>
             </div>
-
-            {/* Save Notes as Files */}
-            <div>
-              <SectionHeader title={t("settings.noteFiles.title")} />
-              <SettingsPanel>
-                <SettingsPanelRow>
-                  <SettingsRow
-                    label={t("settings.noteFiles.title")}
-                    description={t("settings.noteFiles.description")}
-                  >
-                    <Toggle
-                      ariaLabel={t("settings.noteFiles.title")}
-                      checked={noteFilesEnabled}
-                      onChange={handleNoteFilesToggle}
-                    />
-                  </SettingsRow>
-                </SettingsPanelRow>
-                {noteFilesEnabled && (
-                  <>
-                    <SettingsPanelRow>
-                      <SettingsRow
-                        label={t("settings.noteFiles.path")}
-                        description={
-                          <span dir="ltr" className="block break-all">
-                            {noteFilesPath || noteFilesDefaultPath || "..."}
-                          </span>
-                        }
-                      >
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 text-xs"
-                          onClick={handleNoteFilesChangePath}
-                        >
-                          {t("settings.noteFiles.changePath")}
-                        </Button>
-                      </SettingsRow>
-                    </SettingsPanelRow>
-                    <SettingsPanelRow>
-                      <SettingsRow
-                        label={t("settings.noteFiles.rebuild")}
-                        description={t("settings.noteFiles.rebuildDescription")}
-                      >
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 text-xs"
-                          disabled={noteFilesRebuilding}
-                          onClick={handleNoteFilesRebuild}
-                        >
-                          {noteFilesRebuilding ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : (
-                            t("settings.noteFiles.rebuild")
-                          )}
-                        </Button>
-                      </SettingsRow>
-                    </SettingsPanelRow>
-                  </>
-                )}
-              </SettingsPanel>
-            </div>
-
-            {/* Import from Granola */}
-            <GranolaImportSection showAlertDialog={showAlertDialog} />
 
             {/* Floating Icon */}
             <div>
@@ -3487,30 +2998,15 @@ EOF`,
                   buttonText={t("settingsPage.permissions.grantAccess")}
                 />
 
-                {(platform === "darwin" || canManageSystemAudioInApp(systemAudio)) && (
-                  <>
-                    {platform === "darwin" && (
-                      <PermissionCard
-                        icon={Shield}
-                        title={t("settingsPage.permissions.accessibilityTitle")}
-                        description={t("settingsPage.permissions.accessibilityDescription")}
-                        granted={permissionsHook.accessibilityPermissionGranted}
-                        onRequest={permissionsHook.requestAccessibilityPermission}
-                        buttonText={t("settingsPage.permissions.grantAccess")}
-                      />
-                    )}
-                    {canManageSystemAudioInApp(systemAudio) && (
-                      <PermissionCard
-                        icon={Monitor}
-                        title={t("settingsPage.permissions.systemAudioTitle")}
-                        description={t("settingsPage.permissions.systemAudioDescription")}
-                        granted={systemAudio.granted}
-                        onRequest={systemAudio.request}
-                        buttonText={t("settingsPage.permissions.grantAccess")}
-                        badge={t("settingsPage.permissions.optional")}
-                      />
-                    )}
-                  </>
+                {platform === "darwin" && (
+                  <PermissionCard
+                    icon={Shield}
+                    title={t("settingsPage.permissions.accessibilityTitle")}
+                    description={t("settingsPage.permissions.accessibilityDescription")}
+                    granted={permissionsHook.accessibilityPermissionGranted}
+                    onRequest={permissionsHook.requestAccessibilityPermission}
+                    buttonText={t("settingsPage.permissions.grantAccess")}
+                  />
                 )}
               </div>
 
@@ -3754,15 +3250,12 @@ EOF`,
       {/* Mounted on first visit and kept alive so model-download progress and IPC listeners survive section switches. */}
       <KeepAlive active={activeSection === "speechToText"}>
         <SpeechToTextTabs
-          navigation={navigation}
           dictation={
             <DictationPanel
               accountId={isSignedIn && !isOfflineAccount ? user?.id : undefined}
               isSignedIn={isSignedIn ?? false}
             />
           }
-          noteRecording={speechPanels.noteRecording}
-          upload={speechPanels.upload}
         />
       </KeepAlive>
       <HotkeysSection

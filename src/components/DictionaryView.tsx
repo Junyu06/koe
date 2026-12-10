@@ -11,7 +11,6 @@ import { useTranslation } from "react-i18next";
 import {
   ChevronDown,
   Download,
-  FileText,
   NotebookPen,
   PanelRight,
   Plus,
@@ -75,13 +74,6 @@ import { useAuth } from "../hooks/useAuth";
 import { useSharedDictionaryStore, type ListKey } from "../stores/sharedDictionaryStore";
 import { useAgentName } from "../utils/agentName";
 import { parseDictionaryImportText } from "../helpers/dictionaryImport";
-import {
-  DICTIONARY_MAX_WORDS,
-  DICTIONARY_WORD_MAX_LENGTH,
-  decodeDragonExport,
-  parseDragonWordList,
-  planDragonImport,
-} from "../helpers/dragonImport";
 import { dictionaryWordKey, getDictionaryHintTiers } from "../utils/snippets";
 import {
   formatDictionaryPrompt,
@@ -94,28 +86,6 @@ import { workspaceCan } from "../lib/capabilities";
 import { usePolicySnapshot } from "../hooks/usePolicy";
 import { useManagedScopeResolution } from "../stores/enterpriseIdentityStore";
 import { resolveTranscriptionRoute } from "../helpers/transcriptionRoute";
-
-interface DragonImportScope {
-  workspaceId: string | null;
-  userId: string | null;
-  isSignedIn: boolean;
-}
-
-interface DragonFile {
-  scope: DragonImportScope;
-  fileName: string;
-  words: string[];
-  unreadableLines: number;
-  tooLong: number;
-  propertiesIgnored: boolean;
-}
-
-// Read and parse error codes → copy. Anything else falls through to "generic".
-const DRAGON_ERROR_KEYS: Record<string, string> = {
-  EMPTY_FILE: "dictionary.dragonImport.error.emptyFile",
-  UNSUPPORTED_XML: "dictionary.dragonImport.error.unsupportedXml",
-  FILE_TOO_LARGE: "dictionary.dragonImport.error.fileTooLarge",
-};
 
 const SORT_STORAGE_KEY = "dictionarySort";
 const ADD_TARGET_STORAGE_KEY = "dictionaryAddTarget";
@@ -252,21 +222,6 @@ function DictionaryPage({
   // The list whose checkboxes show with nothing ticked yet ("Share from Personal").
   const [selectModeList, setSelectModeList] = useState<ListKey | null>(null);
   const addInputRef = useRef<HTMLInputElement>(null);
-  const [dragonFile, setDragonFile] = useState<DragonFile | null>(null);
-  const dragonPreview = useMemo(
-    () =>
-      dragonFile?.scope === sharingScope
-        ? {
-            ...dragonFile,
-            total: dragonFile.words.length,
-            ...planDragonImport(dragonFile.words, customDictionary),
-          }
-        : null,
-    [dragonFile, customDictionary, sharingScope]
-  );
-  // Guards double-clicks: the handler reads stale closure state, so state
-  // alone can't stop a second picker opening in the same frame.
-  const dragonPickInFlight = useRef(false);
   const bulkImportChosen = useRef(false);
   const bulkTextareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -429,7 +384,6 @@ function DictionaryPage({
 
   useEffect(() => {
     setShareRequest(null);
-    setDragonFile(null);
     clearSelection();
   }, [sharingScope, clearSelection]);
 
@@ -531,98 +485,6 @@ function DictionaryPage({
     }
   };
 
-  const handleDragonImport = useCallback(async (): Promise<void> => {
-    if (dragonPickInFlight.current) return;
-    dragonPickInFlight.current = true;
-    const importScope = currentSharingScope.current;
-    const showError = (code?: string): void => {
-      toast({
-        title: t("dictionary.dragonImport.failedTitle"),
-        description: t(DRAGON_ERROR_KEYS[code ?? ""] ?? "dictionary.dragonImport.error.generic"),
-        variant: "destructive",
-      });
-    };
-    try {
-      const result = await window.electronAPI?.dragonImportPickFile?.();
-      if (importScope !== currentSharingScope.current) return;
-      if (!result || result.canceled) return;
-      if (!result.success || !result.bytes) {
-        showError(result.error);
-        return;
-      }
-      const parsed = parseDragonWordList(decodeDragonExport(result.bytes).text);
-      if (parsed.ok === false) {
-        showError(parsed.error.code);
-        return;
-      }
-      const countWarnings = (...codes: string[]): number =>
-        parsed.warnings.filter((w) => codes.includes(w.code)).length;
-      setDragonFile({
-        scope: importScope,
-        fileName: result.fileName ?? "",
-        words: parsed.words,
-        unreadableLines: countWarnings("AMBIGUOUS_BACKSLASH", "UNREADABLE_CHARACTERS"),
-        tooLong: countWarnings("TOO_LONG"),
-        propertiesIgnored: countWarnings("XML_PROPERTIES_IGNORED") > 0,
-      });
-    } catch {
-      if (importScope === currentSharingScope.current) showError();
-    } finally {
-      dragonPickInFlight.current = false;
-    }
-  }, [toast, t]);
-
-  const confirmDragonImport = useCallback((): void => {
-    if (!dragonPreview || dragonPreview.scope !== currentSharingScope.current) return;
-    // A sync broadcast may update the store before React renders the new preview.
-    const { add } = planDragonImport(dragonPreview.add, getSettings().customDictionary);
-    if (add.length === 0) return;
-    updateCustomDictionary({ add });
-    toast({ title: t("dictionary.dragonImport.done", { count: add.length }) });
-  }, [dragonPreview, updateCustomDictionary, toast, t]);
-
-  // All in the description, not children: with children the dialog leaves
-  // focus on Cancel, and Enter would dismiss instead of import.
-  const dragonDescription = useMemo(() => {
-    if (!dragonPreview) return null;
-    const { add, skippedExisting, overLimit, unreadableLines, tooLong } = dragonPreview;
-    const sentences = [
-      t("dictionary.dragonImport.found", {
-        count: dragonPreview.total,
-        fileName: dragonPreview.fileName,
-      }),
-    ];
-    if (skippedExisting > 0) {
-      sentences.push(
-        add.length === 0 && overLimit === 0
-          ? t("dictionary.dragonImport.nothingNew")
-          : t("dictionary.dragonImport.alreadyPresent", { count: skippedExisting })
-      );
-    }
-    if (overLimit > 0) {
-      sentences.push(
-        t("dictionary.dragonImport.overLimit", {
-          count: overLimit,
-          max: DICTIONARY_MAX_WORDS.toLocaleString(i18n.language),
-        })
-      );
-    }
-    const notes = [
-      unreadableLines > 0 && t("dictionary.dragonImport.unreadable", { count: unreadableLines }),
-      tooLong > 0 &&
-        t("dictionary.dragonImport.tooLong", { count: tooLong, max: DICTIONARY_WORD_MAX_LENGTH }),
-      dragonPreview.propertiesIgnored && t("dictionary.dragonImport.propertiesIgnored"),
-    ].filter(Boolean);
-    return (
-      <>
-        {sentences.join(" ")}
-        {notes.length > 0 && (
-          <span className="mt-2 block text-xs text-primary/45">{notes.join(" ")}</span>
-        )}
-      </>
-    );
-  }, [dragonPreview, t, i18n.language]);
-
   const renderImportMenu = (trigger: ReactNode, align: "start" | "end"): ReactNode => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
@@ -646,10 +508,6 @@ function DictionaryPage({
         >
           <Upload size={14} className="shrink-0 opacity-70" />
           {t("dictionary.importList")}
-        </DropdownMenuItem>
-        <DropdownMenuItem className="gap-2.5" onSelect={handleDragonImport}>
-          <FileText size={14} className="shrink-0 opacity-70" />
-          {t("dictionary.importFromDragon")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -868,21 +726,6 @@ function DictionaryPage({
         cancelText={t("common.cancel")}
         onConfirm={actions.confirmDelete}
         variant="destructive"
-      />
-
-      <ConfirmDialog
-        open={dragonPreview !== null}
-        onOpenChange={(open) => {
-          if (!open) setDragonFile(null);
-        }}
-        title={t("dictionary.dragonImport.title")}
-        description={dragonDescription}
-        confirmText={t("dictionary.dragonImport.confirm", {
-          count: dragonPreview?.add.length ?? 0,
-        })}
-        cancelText={t("common.cancel")}
-        confirmDisabled={!dragonPreview || dragonPreview.add.length === 0}
-        onConfirm={confirmDragonImport}
       />
 
       <ShareWordsPopover

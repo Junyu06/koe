@@ -1678,15 +1678,6 @@ function createBooleanSetter(key: string) {
   };
 }
 
-// Synced from the setter, so only the window the change was made in tells main.
-function createNotificationPreferenceSetter(key: string) {
-  const setValue = createBooleanSetter(key);
-  return (value: boolean) => {
-    setValue(value);
-    if (isBrowser) void window.electronAPI?.syncNotificationPreferences?.({ [key]: value });
-  };
-}
-
 function createNumberSetter(key: string) {
   return (value: number) => {
     if (isBrowser) localStorage.setItem(key, String(value));
@@ -2882,15 +2873,12 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       mcalConnected: accounts.length > 0,
     });
   },
-  setNotificationsEnabled: createNotificationPreferenceSetter("notificationsEnabled"),
-  setNotifyMeetingDetection: createNotificationPreferenceSetter("notifyMeetingDetection"),
-  setNotifyCalendarReminders: createNotificationPreferenceSetter("notifyCalendarReminders"),
+  setNotificationsEnabled: createBooleanSetter("notificationsEnabled"),
+  setNotifyMeetingDetection: createBooleanSetter("notifyMeetingDetection"),
+  setNotifyCalendarReminders: createBooleanSetter("notifyCalendarReminders"),
   setMeetingDetectionIgnoredApps: (apps: MeetingDetectionApp[]) => {
     if (isBrowser) localStorage.setItem("meetingDetectionIgnoredApps", JSON.stringify(apps));
     set({ meetingDetectionIgnoredApps: apps });
-    if (isBrowser) {
-      void window.electronAPI?.syncNotificationPreferences?.({ meetingDetectionIgnoredApps: apps });
-    }
   },
   setAutoUpdatesEnabled: (enabled: boolean) => {
     if (isBrowser) localStorage.setItem("autoUpdatesEnabled", String(enabled));
@@ -2900,21 +2888,16 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setGcalPrimaryOnly: (value: boolean) => {
     if (isBrowser) localStorage.setItem("gcalPrimaryOnly", String(value));
     useSettingsStore.setState({ gcalPrimaryOnly: value });
-    if (isBrowser) window.electronAPI?.gcalSetPrimaryOnly?.(value);
   },
   setMcalPrimaryOnly: (value: boolean) => {
     if (isBrowser) localStorage.setItem("mcalPrimaryOnly", String(value));
     useSettingsStore.setState({ mcalPrimaryOnly: value });
-    if (isBrowser) window.electronAPI?.mcalSetPrimaryOnly?.(value);
   },
   setAppleCalendarConnected: createBooleanSetter("appleCalendarConnected"),
-  setMeetingProcessDetection: createNotificationPreferenceSetter("meetingProcessDetection"),
+  setMeetingProcessDetection: createBooleanSetter("meetingProcessDetection"),
   setSpeakerDiarizationEnabled: (value: boolean) => {
     if (isBrowser) localStorage.setItem("speakerDiarizationEnabled", String(value));
     useSettingsStore.setState({ speakerDiarizationEnabled: value });
-    if (isBrowser) {
-      window.electronAPI?.setSpeakerDiarizationEnabled?.(value);
-    }
   },
   setDictationSileroEnabled: (value: boolean) => {
     if (isBrowser) localStorage.setItem("dictationSileroEnabled", String(value));
@@ -4325,54 +4308,6 @@ async function migrateScopeCustomKeys(
 
 let hasInitialized = false;
 
-// Subscribe before reading either provider. A broadcast or a completed
-// connect during hydration replaces the array and wins over the initial read.
-async function initializeCalendarAccounts(): Promise<void> {
-  const api = window.electronAPI;
-  const { gcalAccounts, mcalAccounts, setGcalAccounts, setMcalAccounts } =
-    useSettingsStore.getState();
-  api?.onGcalConnectionChanged?.((data: { accounts?: CalendarAccount[] }) => {
-    if (Array.isArray(data?.accounts)) setGcalAccounts(data.accounts);
-  });
-  api?.onMcalConnectionChanged?.((data: { accounts?: MicrosoftCalendarAccount[] }) => {
-    if (Array.isArray(data?.accounts)) setMcalAccounts(data.accounts);
-  });
-
-  async function hydrate<T>(
-    provider: string,
-    read: (() => Promise<{ accounts: T[]; failed?: boolean }>) | undefined,
-    unchanged: () => boolean,
-    apply: (accounts: T[]) => void
-  ) {
-    try {
-      const status = await read?.();
-      if (status && !status.failed && Array.isArray(status.accounts) && unchanged()) {
-        apply(status.accounts);
-      }
-    } catch (err) {
-      logger.warn(
-        `Failed to hydrate ${provider} Calendar accounts`,
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-  }
-  await Promise.all([
-    hydrate(
-      "Google",
-      api?.gcalGetConnectionStatus,
-      () => useSettingsStore.getState().gcalAccounts === gcalAccounts,
-      setGcalAccounts
-    ),
-    hydrate(
-      "Microsoft",
-      api?.mcalGetConnectionStatus,
-      () => useSettingsStore.getState().mcalAccounts === mcalAccounts,
-      setMcalAccounts
-    ),
-  ]);
-}
-
 export async function initializeSettings(): Promise<void> {
   if (hasInitialized) return;
   hasInitialized = true;
@@ -4381,7 +4316,6 @@ export async function initializeSettings(): Promise<void> {
 
   localStorage.removeItem("gcalAccounts");
   localStorage.removeItem("mcalAccounts");
-  const calendarAccounts = initializeCalendarAccounts();
 
   const state = useSettingsStore.getState();
   const secretVersions: Record<string, number> = {};
@@ -4447,23 +4381,6 @@ export async function initializeSettings(): Promise<void> {
   const ownsSecret = (key: string) => ownsLocalSecret(key) && secretVersions[key] === undefined;
 
   if (window.electronAPI) {
-    // Preferences are already in localStorage; do not wait for secret or provider hydration.
-    try {
-      await window.electronAPI.syncNotificationPreferences?.({
-        notificationsEnabled: state.notificationsEnabled,
-        notifyMeetingDetection: state.notifyMeetingDetection,
-        notifyCalendarReminders: state.notifyCalendarReminders,
-        meetingProcessDetection: state.meetingProcessDetection,
-        meetingDetectionIgnoredApps: state.meetingDetectionIgnoredApps,
-      });
-    } catch (err) {
-      logger.warn(
-        "Failed to sync notification preferences on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
     // Main starts every launch with no hints; prime it with the persisted ones.
     sendSharedHintsToMain(useSettingsStore.getState());
 
@@ -4776,57 +4693,6 @@ export async function initializeSettings(): Promise<void> {
     } catch (err) {
       logger.warn(
         "Failed to sync automatic updates preference on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    // The main-process DB is the source of truth for the Apple Calendar connection
-    try {
-      const status = await window.electronAPI.acalGetConnectionStatus?.();
-      if (status) {
-        useSettingsStore.getState().setAppleCalendarConnected(status.connected);
-      }
-    } catch (err) {
-      logger.warn(
-        "Failed to hydrate Apple Calendar connection status",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    await calendarAccounts;
-
-    try {
-      const currentState = useSettingsStore.getState();
-      await window.electronAPI.gcalSetPrimaryOnly?.(currentState.gcalPrimaryOnly);
-    } catch (err) {
-      logger.warn(
-        "Failed to sync gcal primary-only on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    try {
-      const currentState = useSettingsStore.getState();
-      await window.electronAPI.mcalSetPrimaryOnly?.(currentState.mcalPrimaryOnly);
-    } catch (err) {
-      logger.warn(
-        "Failed to sync mcal primary-only on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    try {
-      const currentState = useSettingsStore.getState();
-      await window.electronAPI.setSpeakerDiarizationEnabled?.(
-        currentState.speakerDiarizationEnabled
-      );
-    } catch (err) {
-      logger.warn(
-        "Failed to sync speaker diarization preference on startup",
         { error: (err as Error).message },
         "settings"
       );

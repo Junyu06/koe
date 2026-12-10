@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createRendererServer, installBrowserGlobals } = require("../lib/rendererTestHarness");
 
-test("one-shot and AI SDK tool/stream dispatch normalize stale Flash selections with the same key", async (t) => {
+test("one-shot dispatch normalizes stale Flash selections with the same key", async (t) => {
   installBrowserGlobals(t);
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => {
@@ -51,28 +51,7 @@ test("one-shot and AI SDK tool/stream dispatch normalize stale Flash selections 
     }),
     "Cleaned text"
   );
-  const { getAIModel } = await vite.ssrLoadModule("/services/ai/providers.ts");
-  const model = await getAIModel("tinfoil", "glm-5-3-flash", "synthetic-key");
-  await model.doStream({ tools: [{ type: "function", name: "synthetic_tool" }] });
-  assert.deepEqual(calls, [
-    { key: "synthetic-key", model: "glm-5-3", kind: "one-shot" },
-    {
-      key: "synthetic-key",
-      model: "glm-5-3",
-      kind: "stream",
-      tools: [{ type: "function", name: "synthetic_tool" }],
-    },
-  ]);
-  const supported = await getAIModel("tinfoil", "gpt-oss-120b", "synthetic-key");
-  await supported.doStream({});
-  assert.equal(calls.at(-1).model, "gpt-oss-120b");
-  const custom = await getAIModel(
-    "custom",
-    "glm-5-3-flash",
-    "custom-key",
-    "https://example.invalid/v1"
-  );
-  assert.equal(custom.modelId, "glm-5-3-flash");
+  assert.deepEqual(calls, [{ key: "synthetic-key", model: "glm-5-3", kind: "one-shot" }]);
 });
 
 test("retired Tinfoil streaming selections preserve replacement model temperatures", async (t) => {

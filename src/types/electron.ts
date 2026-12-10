@@ -6,23 +6,14 @@ import type { TinfoilCatalogModel } from "../models/tinfoilModels";
 import type { UsageResponse } from "../lib/usageStore";
 import type { DictationTone, ToneAppCategory } from "../config/toneStyle";
 import type { EffectivePolicySnapshot } from "./policy";
-import type { SplitLiveSpeakers } from "../utils/transcriptSpeakerState";
 import type { EnterpriseAudioSetupContext, EnterpriseAudioTestLink } from "./enterpriseAudio";
 import type { TechnicalErrorDetailsData } from "../components/ui/useToast";
 import type { ProviderSettingsTarget } from "../utils/describeProviderError";
-import type { RemovedTranscriptSegment } from "../utils/diarizationCompletion";
 import type { SETTINGS_TARGETS } from "../helpers/settingsTargets.js";
 import type {
   ManagedEnterpriseConfig,
   ManagedEnterpriseRequestContext,
 } from "./enterpriseIdentity";
-import type {
-  CalendarAvailabilityRequest,
-  CalendarAvailabilityResult,
-  CalendarEvent,
-  LinkableCalendarEvent,
-  MicrosoftCalendarAccount,
-} from "./calendar";
 import type {
   CloudSharedEntry,
   SharedDictionaryHideRecord,
@@ -1813,7 +1804,6 @@ declare global {
       registerCancelHotkey?: (key: string) => Promise<unknown>;
       unregisterCancelHotkey?: () => Promise<{ success: boolean }>;
       onCancelHotkeyPressed?: (callback: () => void) => () => void;
-      verifySystemAudioAccess?: () => Promise<SystemAudioAccessResult>;
       beginOnboardingDemo?: (session: { id: string; kind: OnboardingDemoKind }) => Promise<boolean>;
       endOnboardingDemo?: (id: string) => Promise<boolean>;
       stopOnboardingDemo?: (id: string) => Promise<boolean>;
@@ -1873,8 +1863,6 @@ declare global {
       captureDictationTarget?: () => Promise<{ success: boolean; pid: number | null }>;
       captureDictationAppCategory?: () => Promise<ToneAppCategory>;
       onToggleDictation: (callback: () => void) => () => void;
-      onMeetingStartRefused?: (callback: (code: string) => void) => () => void;
-      onMeetingRecordingSwitched?: (callback: (stoppedTitle: string) => void) => () => void;
       onStartDictation?: (callback: () => void) => () => void;
       onStopDictation?: (callback: () => void) => () => void;
       onPrepareDictation?: (callback: () => void) => () => void;
@@ -1882,7 +1870,6 @@ declare global {
       onDictationForceStopped?: (
         callback: (payload?: { reason?: "timeout" | "reset" | "manual" }) => void
       ) => () => void;
-      micWarmHoldChanged?: (active: boolean) => void;
       dictationLifecycleStateChanged: (
         state: "idle" | "preparing" | "recording" | "processing",
         attempt: string
@@ -1909,8 +1896,6 @@ declare global {
       onEffectivePolicyChanged?: (
         callback: (snapshot: EffectivePolicySnapshot) => void
       ) => () => void;
-
-      getNoteRecordingConfig?: () => Promise<NoteRecordingConfigResult | null>;
 
       // Database operations
       saveTranscription: (
@@ -2125,16 +2110,6 @@ declare global {
       ) => Promise<{ success: boolean; note?: NoteItem; error?: string }>;
       discardNoteUndo: (id: number, token?: string) => Promise<void>;
       deleteNote: (id: number) => Promise<{ success: boolean }>;
-      exportNote: (
-        noteId: number,
-        format: "txt" | "md"
-      ) => Promise<{ success: boolean; error?: string }>;
-      exportTranscript: (
-        noteId: number,
-        format: "txt" | "srt" | "json" | "md",
-        /** recorderLabel names the original recorder when someone else exports the note. */
-        options?: { recorderLabel?: string }
-      ) => Promise<{ success: boolean; error?: string }>;
       exportDictionary: (words: string[]) => Promise<{ success: boolean; error?: string }>;
       searchNotes: (
         query: string,
@@ -2142,14 +2117,6 @@ declare global {
         spaceId?: number | null,
         folderId?: number | null,
         spaceIds?: number[] | null
-      ) => Promise<NoteItem[]>;
-      // spaceIds: the spaces the assistant may read; an empty list reads nothing.
-      semanticSearchNotes: (
-        query: string,
-        limit?: number,
-        spaceId?: number | null,
-        folderId?: number | null,
-        spaceIds?: readonly number[] | null
       ) => Promise<NoteItem[]>;
       updateNoteCloudId: (id: number, cloudId: string) => Promise<NoteItem>;
       updateNoteShareState: (
@@ -2331,83 +2298,9 @@ declare global {
       onSpacePurged?: (callback: (payload: { spaceId: number }) => void) => () => void;
       onSpaceSynced?: (callback: (space: SpaceItem) => void) => () => void;
 
-      // Note files (markdown mirror)
-      noteFilesSetEnabled?: (
-        enabled: boolean,
-        customPath?: string,
-        options?: { skipRebuild?: boolean; startup?: boolean }
-      ) => Promise<{ success: boolean; error?: string }>;
-      noteFilesSetPath?: (path: string) => Promise<{ success: boolean; error?: string }>;
-      noteFilesRebuild?: () => Promise<{ success: boolean; error?: string }>;
-      noteFilesSetWorkspaceNames?: (
-        workspaces: Array<{ id: string; name: string }>
-      ) => Promise<{ success: boolean }>;
-      noteFilesGetDefaultPath?: () => Promise<string>;
-      noteFilesPickFolder?: () => Promise<{ canceled: boolean; path?: string }>;
-      granolaImportPickAndPreview?: () => Promise<{
-        canceled: boolean;
-        success?: boolean;
-        error?: string;
-        fileName?: string;
-        total?: number;
-        newCount?: number;
-        duplicateCount?: number;
-        sampleTitles?: string[];
-        rowIssueCount?: number;
-      }>;
-      granolaImportRun?: () => Promise<{
-        success: boolean;
-        error?: string;
-        imported?: number;
-        skipped?: number;
-        errors?: Array<{ clientNoteId: string; error: string }>;
-      }>;
-      dragonImportPickFile?: () => Promise<{
-        canceled: boolean;
-        success?: boolean;
-        error?: string;
-        fileName?: string;
-        bytes?: Uint8Array;
-      }>;
-      showNoteFile?: (noteId: number) => Promise<{ success: boolean }>;
-      showFolderInExplorer?: (folderId: number) => Promise<{ success: boolean }>;
-
-      // Action operations
-      getActions: () => Promise<ActionItem[]>;
-      getAction: (id: number) => Promise<ActionItem | null>;
-      createAction: (
-        name: string,
-        description: string,
-        prompt: string,
-        icon?: string,
-        fields?: { kind?: ActionKind; sections?: TemplateSection[]; output?: ActionOutput }
-      ) => Promise<{ success: boolean; action?: ActionItem; error?: string }>;
-      updateAction: (
-        id: number,
-        updates: {
-          name?: string;
-          description?: string;
-          prompt?: string;
-          icon?: string;
-          sort_order?: number;
-          sections?: TemplateSection[];
-          output?: ActionOutput;
-        }
-      ) => Promise<{ success: boolean; action?: ActionItem; error?: string }>;
-      deleteAction: (id: number) => Promise<{ success: boolean; id?: number; error?: string }>;
-      onActionCreated?: (callback: (action: ActionItem) => void) => () => void;
-      onActionUpdated?: (callback: (action: ActionItem) => void) => () => void;
-      onActionDeleted?: (callback: (payload: { id: number }) => void) => () => void;
-
       // Audio file operations
       saveTempAudio: (buffer: ArrayBuffer) => Promise<{ success: boolean; path: string }>;
       deleteTempAudio: (tempPath: string) => Promise<{ success: boolean; error?: string }>;
-      selectAudioFile: (options?: { multiple?: boolean }) => Promise<{
-        canceled: boolean;
-        filePath?: string;
-        filePaths?: string[];
-      }>;
-      getFileSize?: (filePath: string) => Promise<number>;
       transcribeAudioFile: (
         filePath: string,
         options?: {
@@ -2419,32 +2312,8 @@ declare global {
           [key: string]: unknown;
         }
       ) => Promise<{ success: boolean; text?: string; error?: string; code?: string }>;
-      getPathForFile: (file: File) => string;
 
-      // URL audio download
-      downloadUrlAudio: (
-        url: string,
-        downloadId?: string
-      ) => Promise<
-        | {
-            success: true;
-            tempPath: string;
-            title: string;
-            durationSeconds: number | null;
-            sizeBytes: number;
-          }
-        | { success: false; error: string; code?: string }
-      >;
-      cancelUrlDownload: (downloadId?: string) => Promise<{ success: boolean }>;
       deleteTempFile: (filePath: string) => Promise<{ success: boolean; error?: string }>;
-      onUrlDownloadProgress?: (
-        callback: (data: {
-          stage: "resolving" | "downloading" | "ready";
-          percent: number;
-          title?: string;
-          downloadId?: string;
-        }) => void
-      ) => () => void;
 
       // Note event listeners
       onNoteAdded?: (callback: (note: NoteItem) => void) => () => void;
@@ -2504,8 +2373,6 @@ declare global {
       ) => Promise<{ success: boolean; canceled?: boolean; error?: string }>;
       checkPasteTools: () => Promise<PasteToolsResult>;
 
-      // Audio
-
       // Whisper operations (whisper.cpp)
       transcribeLocalWhisper: (audioBlob: Blob | ArrayBuffer, options?: any) => Promise<any>;
       checkWhisperInstallation: (verifyExecutable?: boolean) => Promise<WhisperCheckResult>;
@@ -2515,10 +2382,6 @@ declare global {
       ) => () => void;
       checkModelStatus: (modelName: string) => Promise<WhisperModelResult>;
       listWhisperModels: () => Promise<WhisperModelsListResult>;
-      isMeetingSpeechModelInUse: (
-        family: "whisper" | "parakeet",
-        model: string
-      ) => Promise<boolean>;
       deleteWhisperModel: (modelName: string) => Promise<WhisperModelDeleteResult>;
       deleteAllWhisperModels: () => Promise<{
         success: boolean;
@@ -2789,8 +2652,6 @@ declare global {
       windowMaximize: () => Promise<void>;
       windowClose: () => Promise<void>;
       windowIsMaximized: () => Promise<boolean>;
-      snapToMeetingMode: () => Promise<void>;
-      restoreFromMeetingMode: () => Promise<void>;
       getPlatform: () => string;
       getSystemInfo: () => { platform: string; arch: string; osVersion: string };
       startWindowDrag: () => Promise<void>;
@@ -2800,7 +2661,6 @@ declare global {
       setMainWindowInteractivity: (interactive: boolean) => Promise<void>;
       setMainWindowInputRegion: (region: MainWindowInputRegion | null) => Promise<boolean>;
       onMainWindowVisibilityChanged: (callback: (visible: boolean) => void) => () => void;
-      setNotificationInteractivity: (interactive: boolean) => Promise<void>;
       resizeMainWindow: (
         sizeKey:
           | "BASE"
@@ -3244,13 +3104,10 @@ declare global {
         platform: string;
         source: "system" | "unavailable";
       }>;
-      checkSystemAudioAccess?: () => Promise<SystemAudioAccessResult>;
-      requestSystemAudioAccess?: () => Promise<SystemAudioAccessResult>;
       openMicrophoneSettings?: () => Promise<{ success: boolean; error?: string }>;
       openSoundInputSettings?: () => Promise<{ success: boolean; error?: string }>;
       openRecordingDevicesSettings?: () => Promise<{ success: boolean; error?: string }>;
       openAccessibilitySettings?: () => Promise<{ success: boolean; error?: string }>;
-      openSystemAudioSettings?: () => Promise<{ success: boolean; error?: string }>;
       openScreenRecordingSettings?: () => Promise<{ success: boolean; error?: string }>;
       openLoginItemsSettings?: () => Promise<{ success: boolean; error?: string }>;
       checkScreenRecordingAccess?: () => Promise<ScreenRecordingAccessResult>;
@@ -3268,7 +3125,6 @@ declare global {
       // Windows Push-to-Talk notifications
       notifyActivationModeChanged?: (mode: "tap" | "push") => void;
       notifyHotkeyChanged?: (hotkey: string) => void;
-      registerMeetingHotkey?: (hotkey: string) => Promise<{ success: boolean; message?: string }>;
       notifyFloatingIconAutoHideChanged?: (enabled: boolean) => void;
       onFloatingIconAutoHideChanged?: (callback: (enabled: boolean) => void) => () => void;
       notifyStartMinimizedChanged?: (enabled: boolean) => void;
@@ -3490,74 +3346,8 @@ declare global {
         } & PolicyFailureMetadata
       >;
 
-      // Cloud audio file transcription
-      transcribeAudioFileCloud?: (
-        filePath: string,
-        options?: {
-          requestId?: string;
-          purpose?: "dictation" | "upload";
-          fourierAccount?: string;
-          language?: string;
-          prompt?: string;
-        }
-      ) => Promise<
-        {
-          success: boolean;
-          text?: string;
-          segments?: Array<{ text: string; start: number; end: number }>;
-          warning?: string;
-          failedChunks?: number;
-          totalChunks?: number;
-        } & PolicyFailureMetadata
-      >;
-
-      cancelUploadTranscription?: (requestId: string) => Promise<{ success: boolean }>;
-
-      onUploadTranscriptionProgress?: (
-        callback: (data: { stage: string; chunksTotal: number; chunksCompleted: number }) => void
-      ) => () => void;
-
       // BYOK audio file transcription
       getSarvamKeyGeneration: () => Promise<number>;
-      transcribeAudioFileByok?: (options: {
-        sarvamMode?: SarvamMode;
-        sarvamKeyGeneration?: number | null;
-        keyterms?: string[];
-        filePath: string;
-        durationSeconds?: number;
-        requestId?: string;
-        purpose?: "dictation" | "upload";
-        apiKey: string;
-        baseUrl: string;
-        model: string;
-        diarize?: boolean;
-        timestamps?: boolean;
-        provider?: string;
-        language?: string;
-        environment?: string;
-        tenant?: string;
-        transcriptionMode?: string;
-        remoteTranscriptionUrl?: string;
-        remoteTranscriptionModel?: string;
-        managed?: {
-          kind: "managed";
-          provider: "azure" | "openai-compatible";
-          deployment: string;
-          context: ManagedEnterpriseRequestContext;
-        };
-      }) => Promise<{
-        success: boolean;
-        provider?: string;
-        text?: string;
-        error?: string;
-        code?: string;
-        messageKey?: string;
-        diarized?: boolean;
-        segments?: Array<{ text: string; start: number; end: number; speaker?: string }>;
-        warning?: string;
-        failedChunks?: number;
-        totalChunks?: number;
-      }>;
 
       // Usage limit events
       notifyLimitReached?: (data: { wordsUsed: number; limit: number }) => void;
@@ -3741,364 +3531,7 @@ declare global {
       onCortiError?: (callback: (error: string) => void) => () => void;
       onCortiSessionEnd?: (callback: (data: { text?: string }) => void) => () => void;
 
-      // Google Calendar
-      gcalStartOAuth?: (
-        requestId?: string
-      ) => Promise<{ success: boolean; email?: string; error?: string }>;
-      calendarCancelConnect?: (requestId: string) => Promise<boolean>;
-      gcalDisconnect?: (email?: string) => Promise<{ success: boolean; error?: string }>;
-      gcalGetConnectionStatus?: () => Promise<{
-        connected: boolean;
-        accounts: Array<{ email: string }>;
-        email: string | null;
-        // Main couldn't read the logins, so the list says nothing.
-        failed?: boolean;
-      }>;
-      gcalGetCalendars?: () => Promise<{ success: boolean; calendars: any[] }>;
-      gcalSetCalendarSelection?: (
-        calendarId: string,
-        isSelected: boolean
-      ) => Promise<{ success: boolean; error?: string }>;
-      gcalSetPrimaryOnly?: (value: boolean) => Promise<{ success: boolean; error?: string }>;
-      gcalSyncEvents?: () => Promise<{ success: boolean; error?: string }>;
-      gcalGetUpcomingEvents?: (
-        windowMinutes?: number,
-        options?: { includeAllDay?: boolean }
-      ) => Promise<{ success: boolean; events: any[] }>;
-      calendarGetAvailability?: (
-        request: CalendarAvailabilityRequest
-      ) => Promise<
-        | { success: true; availability: CalendarAvailabilityResult }
-        | { success: false; error: string }
-      >;
-      gcalGetEvent?: (eventId: string) => Promise<{
-        success: boolean;
-        event: CalendarEvent | null;
-      }>;
-      calendarGetLinkableEvents?: () => Promise<{
-        success: boolean;
-        events: LinkableCalendarEvent[];
-      }>;
-
-      upsertContact: (contact: {
-        email: string;
-        displayName?: string | null;
-      }) => Promise<{ success: boolean }>;
       getMD5Hash: (text: string) => Promise<string>;
-
-      // Meeting transcription (streaming, dual-channel)
-      meetingTranscriptionPrepare?: (options: {
-        sessionId?: string;
-        enterpriseSetupMode?: ManagedEnterpriseRequestContext["setupMode"];
-        enterpriseIdentity?: Pick<
-          ManagedEnterpriseRequestContext,
-          "accountId" | "workspaceId" | "authGeneration"
-        >;
-        provider?: string;
-        mode?: string;
-        baseUrl?: string;
-        model?: string;
-        sarvamMode?: SarvamMode;
-        language?: string;
-        keyterms?: string[];
-      }) => Promise<{ success: boolean; alreadyPrepared?: boolean } & PolicyFailureMetadata>;
-      meetingTranscriptionStart?: (options: {
-        enterpriseSetupMode?: ManagedEnterpriseRequestContext["setupMode"];
-        enterpriseIdentity?: Pick<
-          ManagedEnterpriseRequestContext,
-          "accountId" | "workspaceId" | "authGeneration"
-        >;
-        provider?: string;
-        mode?: string;
-        baseUrl?: string;
-        model?: string;
-        sarvamMode?: SarvamMode;
-        language?: string;
-        keyterms?: string[];
-        noteId?: number | null;
-        sessionId: string;
-        autoEndEligible: boolean;
-        aecEnabled?: boolean;
-        speakerIndexBase?: number;
-        startSource?: MeetingStartSource;
-      }) => Promise<
-        {
-          success: boolean;
-          sessionId?: string;
-          error?: string;
-          systemAudioMode?: SystemAudioMode;
-          systemAudioStrategy?: SystemAudioStrategy;
-          oneOnOneAttendee?: { displayName: string; email: string | null } | null;
-          speakerIndexBase?: number;
-        } & PolicyFailureMetadata
-      >;
-      /** "accepted": main registered the start, so a stop can cancel it; "retrying": a fresh connection attempt follows. */
-      onMeetingTranscriptionStartProgress?: (
-        callback: (sessionId: string, phase: "accepted" | "retrying") => void
-      ) => () => void;
-      checkMeetingRecordingStart?: (options: {
-        noteId: number | null;
-        sessionId: string;
-        reuseRecentNotice?: boolean;
-      }) => Promise<MeetingRecordingAdmissionResult>;
-      releaseMeetingRecordingStart?: (sessionId: string) => void;
-      onMeetingRecordingAdmissionRevoked?: (
-        callback: (data: {
-          sessionId: string;
-          code:
-            | "POLICY_EXTERNAL_ATTENDEES"
-            | "POLICY_ATTENDEES_UNVERIFIABLE"
-            | "POLICY_PARTICIPANT_NOTIFICATION_REQUIRED"
-            | "AUDIO_OPERATION_CANCELLED";
-        }) => void
-      ) => () => void;
-      onMeetingParticipantNoticePrompt?: (
-        callback: (prompt: MeetingParticipantNoticePrompt) => void
-      ) => () => void;
-      onMeetingParticipantNoticeDismiss?: (
-        callback: (data: { sessionId: string }) => void
-      ) => () => void;
-      onMeetingParticipantNoticePosted?: (
-        callback: (data: MeetingParticipantNoticePosted) => void
-      ) => () => void;
-      onMeetingParticipantNoticeStatus?: (
-        callback: (data: MeetingParticipantNoticeStatus) => void
-      ) => () => void;
-      answerMeetingParticipantNotice?: (
-        sessionId: string,
-        action: ParticipantNoticePromptAction
-      ) => void;
-      /** An OpenWhispr Cloud meeting that just stopped used up the month's meeting hours. */
-      onMeetingLimitReached?: (callback: () => void) => () => void;
-      isMeetingRecordingDisabled?: () => Promise<boolean>;
-      meetingRecordingRefused?: (details: {
-        noteId: number | null;
-        startSource?: MeetingStartSource;
-        reason: string;
-      }) => Promise<void>;
-      meetingTranscriptionSend?: (
-        buffer: ArrayBuffer,
-        source: "mic" | "system",
-        capturedAt?: number
-      ) => void;
-      meetingTranscriptionSetSystemAudioAvailable?: (
-        sessionId: string,
-        available: boolean
-      ) => Promise<{ success: boolean; reason?: "stale-session" }>;
-      meetingTranscriptionSetMicMuted?: (
-        sessionId: string,
-        muted: boolean
-      ) => Promise<{ success: boolean; reason?: "stale-session" }>;
-      meetingTranscriptionStop?: (
-        expectedSessionId?: string,
-        reason?: MeetingStopReason
-      ) => Promise<{
-        success: boolean;
-        transcript?: string;
-        partialTranscript?: boolean;
-        diarizationSessionId?: string;
-        error?: string;
-        reason?: "stale-session";
-      }>;
-      meetingTranscriptionCancel?: () => Promise<{
-        success: boolean;
-        reason?: "recording-active";
-      }>;
-      onMeetingTranscriptionSegment?: (
-        callback: (data: {
-          text: string;
-          source: "mic" | "system";
-          type: "partial" | "final" | "retract";
-          timestamp?: number;
-          endTimestamp?: number;
-          replaceText?: string;
-        }) => void
-      ) => () => void;
-      onMeetingSpeakerIdentified?: (
-        callback: (data: {
-          speakerId: string;
-          displayName?: string | null;
-          startTime: number;
-          endTime: number;
-          speechStartTime?: number;
-          speechEndTime?: number;
-          retainFromTime?: number;
-          retroactive?: boolean;
-          tentative?: boolean;
-          rejudged?: boolean;
-        }) => void
-      ) => () => void;
-      onMeetingSpeakersMerged?: (
-        callback: (
-          merges: Array<{
-            keep: string;
-            remove: string;
-            displayName?: string | null;
-            similarity: number;
-          }>
-        ) => void
-      ) => () => void;
-      onMeetingSessionSpeakerConfigUpdated?: (
-        callback: (config: { enabled: boolean; expectedCount: number; auto?: boolean }) => void
-      ) => () => void;
-      onMeetingTranscriptionError?: (callback: (error: string) => void) => () => void;
-      onMeetingTranscriptionFatalError?: (callback: (error: string) => void) => () => void;
-      onMeetingSystemAudioSilent?: (
-        callback: (data: { systemAudioStrategy: SystemAudioStrategy }) => void
-      ) => () => void;
-      onMeetingSystemAudioDegraded?: (callback: () => void) => () => void;
-      onMeetingSystemAudioInterrupted?: (
-        callback: (data: MeetingSystemAudioInterruption) => void
-      ) => () => void;
-      onMeetingSystemAudioResumed?: (callback: () => void) => () => void;
-
-      // Speaker diarization
-      downloadDiarizationModels?: () => Promise<{ success: boolean; error?: string }>;
-      getDiarizationModelStatus?: () => Promise<{
-        available: boolean;
-        modelsDownloaded: boolean;
-      }>;
-      deleteDiarizationModels?: () => Promise<{ success: boolean }>;
-      cancelDiarizationDownload?: () => Promise<{
-        success: boolean;
-        message?: string;
-        error?: string;
-      }>;
-      mergeSpeakerText?: (
-        segments: Array<{ start: number; end: number; speaker: string }>,
-        text: string,
-        duration: number
-      ) => Promise<{
-        success: boolean;
-        text?: string;
-        segments?: Array<{ text: string; start: number; end: number; speaker: string }>;
-        error?: string;
-      }>;
-      diarizeAudioFile?: (
-        filePath: string,
-        options?: { numSpeakers?: number; threshold?: number; requestId?: string }
-      ) => Promise<{
-        success: boolean;
-        segments?: Array<{ start: number; end: number; speaker: string }>;
-        durationSeconds?: number;
-        error?: string;
-        code?: string;
-      }>;
-      onDiarizationDownloadProgress?: (callback: (data: any) => void) => () => void;
-      onMeetingDiarizationComplete?: (
-        callback: (data: {
-          sessionId?: string;
-          noteId?: number | null;
-          segments: Array<{
-            id: string;
-            text: string;
-            source: "mic" | "system";
-            timestamp?: number;
-            speaker?: string;
-            speakerName?: string;
-            speakerIsPlaceholder?: boolean;
-            suggestedName?: string;
-            suggestedProfileId?: number;
-            speakerStatus?: "provisional" | "confirmed" | "suggested" | "locked";
-            speakerLocked?: boolean;
-            speakerLockSource?: "user" | "diarization" | "suggestion";
-            splitGroupId?: string;
-            splitParentText?: string;
-          }>;
-          speakerEmbeddings?: Record<string, number[]> | null;
-          removedSegments?: RemovedTranscriptSegment[];
-          splitLiveSpeakers?: SplitLiveSpeakers;
-          reconciledLiveSpeakerIds?: Record<string, string>;
-        }) => void
-      ) => () => void;
-
-      // Speaker name mapping
-      getSpeakerMappings?: (noteId: number) => Promise<
-        Array<{
-          note_id: number;
-          speaker_id: string;
-          profile_id: number | null;
-          display_name: string;
-        }>
-      >;
-      setSpeakerMapping?: (
-        noteId: number,
-        speakerId: string,
-        displayName: string,
-        email?: string | null,
-        profileId?: number | null
-      ) => Promise<{ success: boolean; profileId: number | null }>;
-      removeSpeakerMapping?: (noteId: number, speakerId: string) => Promise<{ success: boolean }>;
-      getSpeakerProfiles?: () => Promise<
-        Array<{
-          id: number;
-          display_name: string;
-          email: string | null;
-          sample_count: number;
-          created_at: string;
-          updated_at: string;
-        }>
-      >;
-      attachSpeakerEmail?: (
-        profileId: number,
-        email: string | null
-      ) => Promise<{
-        success: boolean;
-        error?: string;
-        profile?: {
-          id: number;
-          display_name: string;
-          email: string | null;
-          sample_count: number;
-          created_at: string;
-          updated_at: string;
-        };
-      }>;
-      mergeNoteSpeakers?: (
-        noteId: number,
-        sourceSpeakerId: string,
-        targetSpeakerId: string,
-        targetDisplayName?: string | null,
-        targetProfileId?: number | null
-      ) => Promise<{ success: boolean; profileId?: number | null; error?: string }>;
-      deleteSpeakerProfile?: (
-        profileId: number
-      ) => Promise<{ success: boolean; deleted?: boolean; error?: string }>;
-      renameSpeakerProfile?: (
-        profileId: number,
-        displayName: string,
-        email?: string | null
-      ) => Promise<{
-        success: boolean;
-        error?: string;
-        profile?: {
-          id: number;
-          display_name: string;
-          email: string | null;
-          sample_count: number;
-          created_at: string;
-          updated_at: string;
-        };
-      }>;
-      mergeSpeakerProfiles?: (
-        targetProfileId: number,
-        sourceProfileId: number
-      ) => Promise<{
-        success: boolean;
-        error?: string;
-        profile?: {
-          id: number;
-          display_name: string;
-          email: string | null;
-          sample_count: number;
-          created_at: string;
-          updated_at: string;
-        };
-      }>;
-      saveNoteSpeakerEmbeddings?: (
-        noteId: number,
-        embeddings: Record<string, number[]>
-      ) => Promise<{ success: boolean }>;
 
       // Dictation realtime streaming
       dictationRealtimeWarmup?: (
@@ -4133,57 +3566,6 @@ declare global {
       ) => () => void;
       onDictationRealtimeSessionEnd?: (callback: (data: { text: string }) => void) => () => void;
 
-      // Google Calendar event listeners
-      onGcalConnectionChanged?: (callback: (data: any) => void) => () => void;
-      onGcalEventsSynced?: (callback: (data: any) => void) => () => void;
-
-      // Microsoft Calendar
-      mcalStartOAuth?: (requestId?: string) => Promise<{
-        success: boolean;
-        email?: string;
-        tenantId?: string | null;
-        error?: string;
-      }>;
-      mcalDisconnect?: (email?: string) => Promise<{ success: boolean; error?: string }>;
-      mcalGetConnectionStatus?: () => Promise<{
-        connected: boolean;
-        accounts: MicrosoftCalendarAccount[];
-        // Main couldn't read the logins, so the list says nothing.
-        failed?: boolean;
-      }>;
-      mcalSetPrimaryOnly?: (value: boolean) => Promise<{ success: boolean; error?: string }>;
-      onMcalConnectionChanged?: (callback: (data: any) => void) => () => void;
-      onMcalEventsSynced?: (callback: (data: any) => void) => () => void;
-
-      // Apple Calendar (macOS EventKit)
-      acalConnect?: (
-        requestId?: string
-      ) => Promise<{ success: boolean; reason?: string; error?: string }>;
-      acalDisconnect?: () => Promise<{ success: boolean; error?: string }>;
-      acalGetConnectionStatus?: () => Promise<{ connected: boolean; sourceNames: string[] }>;
-      openCalendarPrivacySettings?: () => Promise<{ success: boolean; error?: string }>;
-      onAcalConnectionChanged?: (
-        callback: (data: { connected: boolean; sourceNames: string[] }) => void
-      ) => () => void;
-      onAcalEventsSynced?: (callback: (data: any) => void) => () => void;
-
-      syncNotificationPreferences?: (
-        prefs: Partial<{
-          notificationsEnabled: boolean;
-          notifyMeetingDetection: boolean;
-          notifyCalendarReminders: boolean;
-          meetingProcessDetection: boolean;
-          meetingDetectionIgnoredApps: MeetingDetectionApp[];
-        }>
-      ) => Promise<{ success: boolean }>;
-      setSpeakerDiarizationEnabled?: (
-        enabled: boolean
-      ) => Promise<{ success: boolean; error?: string }>;
-      setMeetingSessionSpeakerConfig?: (config: {
-        enabled: boolean;
-        expectedCount: number;
-        countIsExplicit?: boolean;
-      }) => Promise<{ success: boolean; error?: string }>;
       getWhisperVadConfig?: () => Promise<{
         success: boolean;
         config?: {
@@ -4210,70 +3592,6 @@ declare global {
         speechPadMs?: number;
         samplesOverlap?: number;
       }) => Promise<{ success: boolean; config?: Record<string, unknown>; error?: string }>;
-      onMeetingNotificationData?: (callback: (data: MeetingNotificationData) => void) => () => void;
-      onMeetingAutoEndRequested?: (
-        callback: (request: MeetingAutoEndRequest) => void
-      ) => () => void;
-      onMeetingStopRequested?: (callback: (request: { sessionId: string }) => void) => () => void;
-      getMeetingNotificationDestination: () => Promise<MeetingResult<MeetingDestinationContext>>;
-      selectMeetingNotificationFolder: (
-        folder: MeetingFolderRef
-      ) => Promise<MeetingResult<MeetingDestinationContext>>;
-      createMeetingNotificationFolder: (request: {
-        requestId: string;
-        name: string;
-        spaceId: number;
-      }) => Promise<MeetingResult<MeetingDestinationContext & { createdFolder: MeetingFolderRef }>>;
-      onMeetingNotificationFolderCreated: (
-        callback: (hint: { folderId: number }) => void
-      ) => () => void;
-      setMeetingNotificationSurface: (
-        state: MeetingSurfaceState
-      ) => Promise<MeetingResult<{ width: number; height: number; maxHeight: number }>>;
-      onMeetingNotificationSurfaceClosed: (
-        callback: (data: { revision: number }) => void
-      ) => () => void;
-      onMeetingNotificationSurfaceResized: (
-        callback: (data: { revision: number }) => void
-      ) => () => void;
-      getMeetingNotificationData?: () => Promise<MeetingNotificationData | null>;
-      meetingNotificationReady?: () => Promise<void>;
-      meetingNotificationRespond?: (
-        detectionId: string,
-        action: string,
-        options?: {
-          existingNote?: Pick<MeetingExistingNote, "noteId" | "spaceId" | "folderId">;
-        }
-      ) => Promise<MeetingResult<null>>;
-      confirmMeetingNoteNavigation: (
-        navigationId: string,
-        status?: "ready" | "cancel"
-      ) => Promise<MeetingResult<NoteItem>>;
-      joinCalendarMeeting?: (
-        eventId: string,
-        notesOnly?: boolean
-      ) => Promise<{ success: boolean; code?: string; error?: string }>;
-      // Resolves with nothing once started, or with why it could not start.
-      startManualMeeting?: () => Promise<{ success: false; code?: string; error: string } | void>;
-      getPendingMeetingNoteNavigation?: () => Promise<{
-        navigationId?: string;
-        noteSessionId?: string;
-        spaceId?: number;
-        noteId: number;
-        folderId: number | null;
-        event: any;
-        trigger?: "hotkey" | "manual" | "calendar-join";
-        startSource?: MeetingStartSource;
-      } | null>;
-      onMeetingNoteNavigationPending?: (callback: () => void) => () => void;
-      meetingNoteOpenedWithoutRecording?: (noteSessionId: string) => Promise<void>;
-      meetingNoteClosed?: (noteSessionId: string) => Promise<void>;
-      getPendingNoteNavigation?: () => Promise<{
-        noteId: number;
-        folderId?: number | null;
-        recordingSessionId?: string;
-      } | null>;
-      onNoteNavigationPending?: (callback: () => void) => () => void;
       onPreviewText?: (callback: (text: string) => void) => () => void;
       onPreviewAppend?: (callback: (text: string) => void) => () => void;
       onPreviewHold?: (callback: (payload: { showCleanup: boolean }) => void) => () => void;

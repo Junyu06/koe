@@ -243,33 +243,3 @@ test("a window that reloads, crashes or closes while it holds Esc gives it back"
   first.emit("destroyed");
   assert.deepEqual(calls, []);
 });
-
-for (const [navigation, id] of [
-  ["blocked", 502],
-  ["failed", 503],
-]) {
-  test(`a ${navigation} main-frame navigation retains conversation ownership`, async () => {
-    target.databaseManager = {
-      activeAccountId: null,
-      getAgentConversation: (id) => ({ id, messages: [] }),
-    };
-    const first = makeContents();
-    const peer = makeContents();
-    const claim = handlers.get("claim-agent-conversation");
-    assert.equal((await claim(frameOf(first), id, "first")).owned, true);
-    first.emit("did-start-navigation", {}, "file:///missing", false, true);
-    if (navigation === "failed") {
-      first.emit("did-fail-load", {}, -6, "ERR_FILE_NOT_FOUND", "file:///missing", true);
-    }
-    assert.equal(
-      (await claim(frameOf(peer), id, "peer")).owned,
-      false,
-      "a navigation that never committed leaves the current owner alive"
-    );
-    assert.equal(
-      (await handlers.get("db-get-agent-conversation")(frameOf(peer), id)).has_active_turn,
-      true
-    );
-    first.emit("destroyed");
-  });
-}

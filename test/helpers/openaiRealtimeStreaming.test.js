@@ -73,8 +73,6 @@ for (const [message, expected] of [
 ]) {
   test(`an enterprise session's hidden handshake failure keeps its kind: ${message}`, async () => {
     const Streaming = (await load()).default;
-    const { isTransientMeetingConnectionError } =
-      await import("../../src/helpers/meetingConnectionStartup.js");
     const socket = makeFakeSocket(WS.CONNECTING);
     const pending = new Streaming().connect({
       mode: "enterprise",
@@ -86,7 +84,6 @@ for (const [message, expected] of [
     assert.notEqual(error.message, message, "the enterprise message stays hidden");
     if (expected.networkCode) assert.equal(error.networkCode, expected.networkCode);
     if (expected.code) assert.equal(error.code, expected.code);
-    assert.equal(isTransientMeetingConnectionError(error), expected.transient ?? true);
   });
 }
 
@@ -132,10 +129,8 @@ test("an OpenAI-compatible server that refuses one session field can still becom
   );
 });
 
-test("enterprise socket setup failures preserve transient classification through redaction", async () => {
+test("enterprise socket setup failures stay redacted", async () => {
   const Streaming = (await load()).default;
-  const { isTransientMeetingConnectionError } =
-    await import("../../src/helpers/meetingConnectionStartup.js");
   for (const raw of [
     Object.assign(new TypeError("fetch failed"), {
       cause: Object.assign(new Error("reset"), { code: "ECONNRESET" }),
@@ -157,7 +152,6 @@ test("enterprise socket setup failures preserve transient classification through
       })
       .catch((rejection) => rejection);
     assert.notEqual(error.message, raw.message, "enterprise error message stays redacted");
-    assert.equal(isTransientMeetingConnectionError(error), true, raw.message);
   }
 });
 

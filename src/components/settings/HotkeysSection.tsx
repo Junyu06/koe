@@ -14,7 +14,6 @@ import { BIDI_VALUE_TOKEN, BidiInterpolatedText } from "../ui/BidiInterpolatedTe
 import { HotkeyListInput } from "../ui/HotkeyListInput";
 import { ActivationModeSelector } from "../ui/ActivationModeSelector";
 import LinuxPttSetupInfo from "../ui/LinuxPttSetupInfo";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingsPanel, SettingsPanelRow, SectionHeader } from "../ui/SettingsSection";
 import { KeepAlive } from "./KeepAlive";
 
@@ -24,33 +23,19 @@ interface Props {
   showAlertDialog: (options: { title: string; description?: string }) => void;
 }
 
-const meetingRegisterFn = async (hotkey: string) => {
-  const result = await window.electronAPI?.registerMeetingHotkey?.(hotkey);
-  // Omit message so useHotkeyRegistration uses its translated failure text.
-  return result ?? { success: false };
-};
-
 function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) {
   const { t } = useTranslation();
   const {
     dictationKey,
     setDictationKey,
-    meetingKey,
-    setMeetingKey,
     activationMode,
     setActivationMode,
-    meetingHotkeyLayoutMode,
-    setMeetingHotkeyLayoutMode,
   } = useSettingsStore(
     useShallow((settings) => ({
       dictationKey: settings.dictationKey,
       setDictationKey: settings.setDictationKey,
-      meetingKey: settings.meetingKey,
-      setMeetingKey: settings.setMeetingKey,
       activationMode: settings.activationMode,
       setActivationMode: settings.setActivationMode,
-      meetingHotkeyLayoutMode: settings.meetingHotkeyLayoutMode,
-      setMeetingHotkeyLayoutMode: settings.setMeetingHotkeyLayoutMode,
     }))
   );
   const { registerHotkey, isRegistering: isHotkeyRegistering } = useHotkeyRegistration({
@@ -62,34 +47,7 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
     showAlert: showAlertDialog,
   });
 
-  const { registerHotkey: registerMeetingHotkey, isRegistering: isMeetingHotkeyRegistering } =
-    useHotkeyRegistration({
-      onSuccess: (registeredHotkey) => {
-        setMeetingKey(registeredHotkey);
-      },
-      showSuccessToast: false,
-      showErrorToast: true,
-      showAlert: showAlertDialog,
-      registerFn: meetingRegisterFn,
-    });
-
-  const validateDictationHotkey = (hotkey: string) =>
-    validateHotkeyForSlot(
-      hotkey,
-      {
-        "settingsPage.general.meetingHotkey.title": meetingKey,
-      },
-      t
-    );
-
-  const validateMeetingHotkey = (hotkey: string) =>
-    validateHotkeyForSlot(
-      hotkey,
-      {
-        "settingsPage.general.hotkey.title": dictationKey,
-      },
-      t
-    );
+  const validateDictationHotkey = (hotkey: string) => validateHotkeyForSlot(hotkey, {}, t);
 
   const {
     isUsingNativeShortcut,
@@ -220,72 +178,6 @@ function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) 
               )}
             </SettingsPanelRow>
           )}
-        </SettingsPanel>
-      </div>
-
-      {/* Meeting Mode Hotkey */}
-      <div>
-        <SectionHeader
-          title={t("settingsPage.general.meetingHotkey.title")}
-          description={t("settingsPage.general.meetingHotkey.description")}
-        />
-        <SettingsPanel>
-          <SettingsPanelRow>
-            <HotkeyListInput
-              ariaLabel={t("settingsPage.general.meetingHotkey.title")}
-              value={meetingKey}
-              onChange={(list) => registerMeetingHotkey(list)}
-              onClear={async (): Promise<boolean> => {
-                try {
-                  const result = await window.electronAPI?.registerMeetingHotkey?.("");
-                  if (result?.success) {
-                    setMeetingKey("");
-                    return true;
-                  }
-                  showAlertDialog({
-                    title: t("hooks.hotkeyRegistration.titles.notRegistered"),
-                    description:
-                      result?.message || t("hooks.hotkeyRegistration.errors.couldNotRegister"),
-                  });
-                } catch {
-                  showAlertDialog({
-                    title: t("hooks.hotkeyRegistration.titles.notRegistered"),
-                    description: t("hooks.hotkeyRegistration.errors.couldNotRegister"),
-                  });
-                }
-                return false;
-              }}
-              validate={validateMeetingHotkey}
-              disabled={isMeetingHotkeyRegistering}
-              maxHotkeys={isUsingNativeShortcut ? 1 : undefined}
-            />
-          </SettingsPanelRow>
-          <SettingsPanelRow className="flex items-center justify-between gap-3 border-t border-default/70">
-            <span className="text-xs text-secondary/80">
-              {t("settingsPage.general.meetingHotkey.layoutLabel")}
-            </span>
-            <Select
-              value={meetingHotkeyLayoutMode}
-              onValueChange={(value) =>
-                setMeetingHotkeyLayoutMode(value as "side-panel" | "full-width")
-              }
-            >
-              <SelectTrigger
-                aria-label={t("settingsPage.general.meetingHotkey.layoutLabel")}
-                className="h-7 w-36 text-xs rounded-lg px-2.5 [&>svg]:h-3 [&>svg]:w-3"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="full-width" className="text-xs py-1.5 ps-2.5 pe-7 rounded-md">
-                  {t("settingsPage.general.meetingHotkey.layoutFullWidth")}
-                </SelectItem>
-                <SelectItem value="side-panel" className="text-xs py-1.5 ps-2.5 pe-7 rounded-md">
-                  {t("settingsPage.general.meetingHotkey.layoutSidePanel")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </SettingsPanelRow>
         </SettingsPanel>
       </div>
     </div>

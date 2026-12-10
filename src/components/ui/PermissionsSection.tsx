@@ -1,31 +1,19 @@
 import { useTranslation } from "react-i18next";
-import { Mic, Shield, Monitor } from "../icons";
+import { Mic, Shield } from "../icons";
 import PermissionCard from "./PermissionCard";
 import MicPermissionWarning from "./MicPermissionWarning";
 import PasteToolsInfo from "./PasteToolsInfo";
 import { needsLinuxPasteToolGuidance } from "../../utils/linuxPasteTools";
 import type { UsePermissionsReturn } from "../../hooks/usePermissions";
-import type { SystemAudioAccessResult } from "../../types/electron";
-import { canManageSystemAudioInApp } from "../../utils/systemAudioAccess";
 
 interface PermissionsSectionProps {
   permissions: UsePermissionsReturn;
-  systemAudio: Pick<SystemAudioAccessResult, "granted" | "mode" | "supportsOnboardingGrant"> & {
-    request: () => Promise<boolean>;
-  };
-  /** Badge system audio as "Recommended" (e.g. when the user came for meeting notes). */
-  systemAudioRecommended?: boolean;
 }
 
-export default function PermissionsSection({
-  permissions,
-  systemAudio,
-  systemAudioRecommended = false,
-}: PermissionsSectionProps) {
+export default function PermissionsSection({ permissions }: PermissionsSectionProps) {
   const { t } = useTranslation();
   const platform = permissions.pasteToolsInfo?.platform;
   const isMacOS = platform === "darwin";
-  const shouldShowSystemAudioPermission = canManageSystemAudioInApp(systemAudio);
 
   return (
     <>
@@ -52,22 +40,6 @@ export default function PermissionsSection({
               permissions.accessibilityTroubleshooting
                 ? t("onboarding.permissions.accessibilityTroubleshooting")
                 : undefined
-            }
-          />
-        )}
-
-        {shouldShowSystemAudioPermission && (
-          <PermissionCard
-            icon={Monitor}
-            title={t("onboarding.permissions.systemAudioTitle")}
-            description={t("onboarding.permissions.systemAudioDescription")}
-            granted={systemAudio.granted}
-            onRequest={systemAudio.request}
-            buttonText={t("onboarding.permissions.grantAccess")}
-            badge={
-              systemAudioRecommended
-                ? t("onboarding.permissions.recommended")
-                : t("onboarding.permissions.optional")
             }
           />
         )}
