@@ -65,10 +65,6 @@ const { ProductEvents, createFileStore: createProductEventsStore } = require("./
 const { decodeLeaderboardPngDataUrl, leaderboardImageFilename } = require("./leaderboardImage");
 const { withPolicyRequestHeaders, withWorkspaceHeader } = require("./policyRequestHeaders");
 const {
-  createWorkspacePolicyManager,
-  isScreenContextBlocked,
-} = require("./workspacePolicyManager");
-const {
   createEnterpriseIdentityManager,
   CONFIG_REFRESH_MS,
 } = require("./enterpriseIdentityManager");
@@ -80,8 +76,7 @@ const {
   requiresMeetingAdmission,
   requiresParticipantNotification,
 } = require("./meetingRecordingPolicy");
-const { createEffectivePolicyManager } = require("./effectivePolicyManager");
-const { devicePolicyNetworkAllowed } = require("./devicePolicyNetwork");
+const { createEffectivePolicyManager, isScreenContextBlocked } = require("./effectivePolicyManager");
 const {
   policyRefusalKey,
   productOperationAllowed,
@@ -9616,17 +9611,8 @@ class IPCHandlers {
 
     // Honors system proxy via Electron's net stack. useSessionCookies:false so
     // Electron doesn't auto-attach jar cookies on top of our explicit headers.
-    const controlOrigins = () =>
-      [getApiUrl(), getRendererAuthUrl()].filter(Boolean).map((url) => new URL(url).origin);
-    const networkAllowed = (url) => {
-      const authUrl = getRendererAuthUrl();
-      return devicePolicyNetworkAllowed(
-        this.effectivePolicyManager.getCurrent(),
-        url,
-        controlOrigins(),
-        authUrl ? getAuthBasePath(authUrl) : null
-      );
-    };
+    // No device policy restricts the network in this build.
+    const networkAllowed = () => true;
     this.isProductNetworkAllowed = networkAllowed;
     const proxyFetch = async (url, init = {}) => {
       const operation = this._productRequestContext.getStore();
@@ -9895,25 +9881,6 @@ class IPCHandlers {
       this.metaActivation?.finish(id, words)
     );
     ipcMain.handle("activation-cancel", (_event, id) => this.metaActivation?.cancel(id));
-    const workspacePolicyManager = createWorkspacePolicyManager({
-      cachePath: path.join(app.getPath("userData"), "workspace-policy.json"),
-      getApiUrl,
-      getAppVersion: () => app.getVersion(),
-      proxyFetch,
-      tokenStore,
-      // Only the binding main validated may hand a verdict to a rotated credential.
-      getValidatedAccountId: () =>
-        accountScopeBinding.resolveActiveAccountScope({
-          ...tokenStore.getState(),
-          binding: accountScopeBinding.read(),
-        })?.accountId ?? null,
-      broadcast: (snapshot) => this.effectivePolicyManager?.updateWorkspace(snapshot),
-      logger: debugLogger,
-    });
-    let cookieGeneration = null;
-    // The credential generation whose session was last read. Until it is, no
-    // bearer doesn't prove a guest: a cookie session may await its migration.
-    let credentialsGeneration = null;
     const getScope = () => {
       const state = tokenStore.getState();
       const active = accountScopeBinding.resolveActiveAccountScope({
@@ -9930,102 +9897,14 @@ class IPCHandlers {
             : null),
         authGeneration: state.generation,
         authenticated:
-          Boolean(state.token) ||
-          typeof this.databaseManager.activeAccountId === "string" ||
-          cookieGeneration === state.generation,
+          Boolean(state.token) || typeof this.databaseManager.activeAccountId === "string",
       };
     };
-    this.effectivePolicyManager = createEffectivePolicyManager({
-      devicePolicy: this.managedDevicePolicy,
-      workspacePolicyManager: {
-        heldPolicy: (request) => workspacePolicyManager.heldPolicy(request),
-        // A session cookie the API rejects has expired: with no bearer and no
-        // account this is a guest, not an identity waiting on its policy.
-        getPolicy: async (request) => {
-          const policy = await workspacePolicyManager.getPolicy(request);
-          if (
-            !request.authHeaders?.Authorization &&
-            typeof this.databaseManager.activeAccountId !== "string" &&
-            policy.code !== "POLICY_UNRESOLVABLE" &&
-            policy.httpStatus === 401
-          )
-            cookieGeneration = null;
-          return policy;
-        },
-      },
-      getScope,
-      broadcast: (snapshot, updatePolicy) => {
-        // Known restrictions still apply while the workspace decision is pending.
-        if (snapshot.status !== "loading" || !snapshot.deviceReady || snapshot.policy)
-          this._audioFeaturePolicy?.update(snapshot);
-        if (snapshot.success || snapshot.policy) this._meetingAdmission?.recheck();
-        if (snapshot.workspaceRequired || snapshot.authGeneration === credentialsGeneration)
-          this._localModelPolicy?.update(snapshot);
-        // The updater would take a verdict still loading for a failed lookup.
-        if (updatePolicy.status !== "loading") this.updateManager?.updatePolicy?.(updatePolicy);
-        if (
-          !snapshot.deviceReady ||
-          snapshot.localOnly ||
-          (snapshot.status === "error" && snapshot.managed)
-        )
-          this._stopRemoteProductWork();
-        else if (snapshot.success || snapshot.policy) {
-          this._retireDisallowedProductWork(snapshot);
-          if (snapshot.success) this._startRemoteProductWork();
-        }
-        broadcastToWindows("effective-policy-changed", snapshot);
-      },
-    });
-    this.refreshEffectivePolicy = async (event, { refresh = false, held = false } = {}) => {
-      const scope = getScope();
-      if (this.managedDevicePolicy.getSnapshot().status === "loading")
-        return this.effectivePolicyManager.getCurrent();
-      let authHeaders;
-      try {
-        authHeaders = event?.sender
-          ? await getAuthHeader(event)
-          : await getAuthHeaderFromWindow(
-              [this.windowManager.controlPanelWindow, this.windowManager.mainWindow].find(
-                (win) => win && !win.isDestroyed()
-              ) ??
-                // With no window yet, a cookie session is in the default session.
-                (session.defaultSession && { webContents: { session: session.defaultSession } })
-            );
-      } catch (error) {
-        debugLogger.warn("Policy credentials could not be read", { error: error.message });
-        if (scope.authGeneration !== tokenStore.getState().generation)
-          return this.effectivePolicyManager.getCurrent();
-        cookieGeneration = scope.authGeneration;
-        credentialsGeneration = scope.authGeneration;
-        // Not the server's verdict: only an account last seen managed fails closed.
-        this.effectivePolicyManager.updateWorkspace({
-          success: false,
-          code: "POLICY_CREDENTIALS_UNREADABLE",
-          accountId: scope.accountId,
-          authGeneration: scope.authGeneration,
-          managed: workspacePolicyManager.accountWasManaged(scope.accountId),
-        });
-        return this.effectivePolicyManager.getCurrent();
-      }
-      if (scope.authGeneration !== tokenStore.getState().generation)
-        return this.effectivePolicyManager.getCurrent();
-      // Other cookies in the jar say nothing about who this is, so none is sent.
-      const sessionCookie = SESSION_COOKIE_PATTERN.test(authHeaders.Cookie ?? "");
-      cookieGeneration = sessionCookie ? scope.authGeneration : null;
-      credentialsGeneration = scope.authGeneration;
-      const currentScope = getScope();
-      return this.effectivePolicyManager.getPolicy({
-        accountId: currentScope.accountId,
-        expectedAuthGeneration: scope.authGeneration,
-        authHeaders: authHeaders.Authorization || sessionCookie ? authHeaders : {},
-        refresh,
-        held,
-      });
-    };
-    this.getUpdatePolicy = async (options) => {
-      await this.refreshEffectivePolicy(undefined, options);
-      return this.effectivePolicyManager.getUpdatePolicy();
-    };
+    // No account, workspace or device management in this build: the policy is
+    // pinned to "unmanaged" (see effectivePolicyManager).
+    this.effectivePolicyManager = createEffectivePolicyManager();
+    this.refreshEffectivePolicy = async () => this.effectivePolicyManager.getCurrent();
+    this.getUpdatePolicy = async () => this.effectivePolicyManager.getUpdatePolicy();
     const { createAudioFeaturePolicy } = require("./audioFeaturePolicy");
     // CLI and tray-only sessions also refresh while a native server stays loaded.
     this._localModelPolicyRefreshTimer = this._localModelPolicy?.startPeriodicRefresh(
