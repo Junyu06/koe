@@ -19,6 +19,32 @@ const RESTART_RESET_MS = 10000;
 // Crash recovery is best-effort and must never hold the rest of app startup.
 const PREFERENCE_RECOVERY_TIMEOUT_MS = 2000;
 const PREFERENCE_RECOVERY_TERMINATION_TIMEOUT_MS = 1000;
+// A listener line never comes near this; anything longer is garbage to drop.
+const MAX_PENDING_STDOUT_CHARS = 64 * 1024;
+
+// Parses a listener `FOCUS {json}` line into
+// { app, bundleId, pid, title, windowId }, or null when the line is malformed.
+function parseFocusLine(line) {
+  if (typeof line !== "string" || !line.startsWith("FOCUS ")) {
+    return null;
+  }
+  let data;
+  try {
+    data = JSON.parse(line.slice("FOCUS ".length));
+  } catch {
+    return null;
+  }
+  if (!data || typeof data !== "object" || !Number.isInteger(data.pid) || data.pid <= 0) {
+    return null;
+  }
+  return {
+    app: typeof data.app === "string" ? data.app : "",
+    bundleId: typeof data.bundleId === "string" ? data.bundleId : "",
+    pid: data.pid,
+    title: typeof data.title === "string" ? data.title : "",
+    windowId: Number.isInteger(data.windowId) && data.windowId > 0 ? data.windowId : 0,
+  };
+}
 
 class GlobeKeyManager extends EventEmitter {
   constructor({ preferenceStatePath = null } = {}) {
@@ -262,9 +288,16 @@ class GlobeKeyManager extends EventEmitter {
     }, RESTART_RESET_MS);
 
     child.stdout.setEncoding("utf8");
+    // FOCUS lines carry window titles and can outgrow one pipe chunk, so a
+    // trailing partial line waits for the rest instead of being parsed early.
+    let pendingStdout = "";
     child.stdout.on("data", (chunk) => {
-      chunk
-        .split(/\r?\n/)
+      const lines = (pendingStdout + chunk).split(/\r?\n/);
+      pendingStdout = lines.pop();
+      if (pendingStdout.length > MAX_PENDING_STDOUT_CHARS) {
+        pendingStdout = "";
+      }
+      lines
         .map((line) => line.trim())
         .filter(Boolean)
         .forEach((line) => {
@@ -298,6 +331,11 @@ class GlobeKeyManager extends EventEmitter {
             const button = line.replace("MOUSE_BUTTON_UP:", "").trim();
             if (button) {
               this.emit("mouse-button-up", button);
+            }
+          } else if (line.startsWith("FOCUS ")) {
+            const focus = parseFocusLine(line);
+            if (focus) {
+              this.emit("focus-changed", focus);
             }
           }
         });
@@ -484,3 +522,4 @@ class GlobeKeyManager extends EventEmitter {
 }
 
 module.exports = GlobeKeyManager;
+module.exports.parseFocusLine = parseFocusLine;
