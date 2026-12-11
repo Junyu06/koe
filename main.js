@@ -40,7 +40,7 @@ try {
 }
 
 const VALID_CHANNELS = new Set(["development", "staging", "production"]);
-const BASE_WINDOWS_APP_ID = "com.voiceinput.app";
+const BASE_WINDOWS_APP_ID = "com.koe.app";
 
 function isElectronBinaryExec() {
   const execPath = (process.execPath || "").toLowerCase();
@@ -76,11 +76,11 @@ process.env.OPENWHISPR_CHANNEL = APP_CHANNEL;
 function configureChannelUserDataPath() {
   // Never share OpenWhispr's folder: its .env, keys and database belong to that app.
   if (APP_CHANNEL === "production") {
-    app.setPath("userData", path.join(app.getPath("appData"), "VoiceInput"));
+    app.setPath("userData", path.join(app.getPath("appData"), "Koe"));
     return;
   }
 
-  const isolatedPath = path.join(app.getPath("appData"), `VoiceInput-${APP_CHANNEL}`);
+  const isolatedPath = path.join(app.getPath("appData"), `Koe-${APP_CHANNEL}`);
   app.setPath("userData", isolatedPath);
 }
 
@@ -138,7 +138,7 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!gotSingleInstanceLock) {
   console.warn(
-    "[Startup] Could not acquire the single-instance lock; another OpenWhispr instance may already be running. Exiting."
+    "[Startup] Could not acquire the single-instance lock; another Koe instance may already be running. Exiting."
   );
   app.exit(0);
 }
@@ -146,8 +146,8 @@ if (!gotSingleInstanceLock) {
 const isLiveWindow = (window) => window && !window.isDestroyed();
 
 // Ensure macOS menus use the proper casing for the app name
-if (process.platform === "darwin" && app.getName() !== "VoiceInput") {
-  app.setName("VoiceInput");
+if (process.platform === "darwin" && app.getName() !== "Koe") {
+  app.setName("Koe");
 }
 
 // Add global error handling for uncaught exceptions

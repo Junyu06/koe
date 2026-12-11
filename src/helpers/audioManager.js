@@ -3322,8 +3322,7 @@ class AudioManager {
     const settings = getSettings();
     const cleanupProvider = settings.cleanupProvider || "auto";
     const cleanupReachable = !!settings.useCleanupModel && (!!cleanupModel || isCloud);
-    const agentName =
-      typeof window !== "undefined" && window.localStorage ? getAgentName() : "OpenWhispr";
+    const agentName = typeof window !== "undefined" && window.localStorage ? getAgentName() : "Koe";
 
     // A provider that cleaned the transcript itself (AssemblyAI Dictation) can
     // stand in for the cleanup step.

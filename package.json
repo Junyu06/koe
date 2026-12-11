@@ -1,6 +1,6 @@
 {
   "name": "open-whispr",
-  "productName": "VoiceInput",
+  "productName": "Koe",
   "version": "1.12.6",
   "description": "A desktop dictation application using whisper.cpp for speech-to-text transcription",
   "main": "main.js",

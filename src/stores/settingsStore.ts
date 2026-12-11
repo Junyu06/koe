@@ -1952,7 +1952,7 @@ function writeSecret(storeKey: string, saver: SecretProvider, value: unknown, sa
 registerSecretGetter("selfHostedSttHeaders", "selfHostedSttHeaders");
 
 export const useSettingsStore = create<SettingsState>()((set, get) => ({
-  agentName: readString("agentName", "OpenWhispr").trim() || "OpenWhispr",
+  agentName: readString("agentName", "Koe").trim() || "Koe",
   uiLanguage: normalizeUiLanguage(
     isBrowser ? localStorage.getItem("uiLanguage") || i18n.language : null
   ),

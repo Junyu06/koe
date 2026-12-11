@@ -1,8 +1,8 @@
 {
-  "appId": "com.voiceinput.app",
+  "appId": "com.koe.app",
   "afterPack": "scripts/afterPack.js",
   "afterSign": "scripts/afterSign.js",
-  "productName": "VoiceInput",
+  "productName": "Koe",
   "directories": {
     "output": "dist"
   },
@@ -154,8 +154,8 @@
     "extendInfo": {
       "LSUIElement": false,
       "CFBundleIconName": "openwhispr",
-      "NSMicrophoneUsageDescription": "VoiceInput uses the microphone to capture your voice for transcription.",
-      "NSAccessibilityUsageDescription": "VoiceInput needs accessibility permissions to paste transcribed text into other applications."
+      "NSMicrophoneUsageDescription": "Koe uses the microphone to capture your voice for transcription.",
+      "NSAccessibilityUsageDescription": "Koe needs accessibility permissions to paste transcribed text into other applications."
     }
   },
   "win": {
@@ -236,7 +236,7 @@
     "include": "resources/nsis/installer.nsh"
   },
   "dmg": {
-    "title": "VoiceInput",
+    "title": "Koe",
     "icon": "src/assets/icon.icns",
     "window": {
       "width": 540,

@@ -248,7 +248,7 @@ test("rejects final binaries with invalid signatures, timestamp warnings, or une
 test("accepts verified release and approved vendor signatures", async () => {
   const { context } = buildContext([
     {
-      file: "VoiceInput.exe",
+      file: "Koe.exe",
       publisher: "C=US, S=Example, L=Example, O=Example Publisher, CN=Example Publisher",
     },
     { file: "resources\\bin\\DirectML.DLL", publisher: microsoft },

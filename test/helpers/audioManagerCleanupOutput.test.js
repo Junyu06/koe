@@ -193,7 +193,7 @@ test("invalid completed cleanup keeps raw text across dictation routes", async (
         // Prompt Studio runs the selected model with the edited cleanup prompt and
         // the same language context as dictation.
         const { preferredLanguage, chineseScriptPreference } = useSettingsStore.getState();
-        const preview = await service.processText(mixed, "claude-opus-5-5", "OpenWhispr", {
+        const preview = await service.processText(mixed, "claude-opus-5-5", "Koe", {
           inferenceScope: "dictationCleanup",
           ...getCleanupLanguageContext(preferredLanguage, chineseScriptPreference),
         });
