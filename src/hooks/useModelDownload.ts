@@ -617,24 +617,12 @@ export function useModelDownload({
       showConfirm: (dialog: Omit<ConfirmDialogState, "open">) => void,
       onComplete?: () => void
     ): Promise<void> => {
-      if (
-        modelType !== "llm" &&
-        (await window.electronAPI
-          ?.isMeetingSpeechModelInUse?.(modelType, modelId)
-          .catch(() => false))
-      ) {
-        toast({
-          title: t("transcription.deleteModel.title"),
-          description: t("transcription.deleteModel.recordingInProgress"),
-        });
-        return;
-      }
       showConfirm({
         ...getModelDeleteConfirmation(t, modelType, modelId),
         onConfirm: () => deleteModel(modelId, onComplete),
       });
     },
-    [deleteModel, modelType, t, toast]
+    [deleteModel, modelType, t]
   );
 
   const cancelDownload = useCallback(

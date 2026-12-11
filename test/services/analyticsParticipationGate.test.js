@@ -37,7 +37,6 @@ test("analytics uploads depend on Sync consent, not leaderboard participation", 
     cachePrefix: "openwhispr-analytics-participation-gate-",
     mockModules: {
       "/services/NotesService.js": "export const NotesService = {};",
-      "/services/ConversationsService.js": "export const ConversationsService = {};",
       "/services/FoldersService.js": "export const FoldersService = {};",
       "/services/SpacesService.js": "export const SpacesService = {};",
       "/services/TranscriptionsService.js": "export const TranscriptionsService = {};",

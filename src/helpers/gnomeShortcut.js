@@ -19,15 +19,14 @@ const SLOT_CONFIG = {
     path: "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/openwhispr-meeting/",
     name: "OpenWhispr Meeting",
   },
-  voiceAgent: {
-    path: "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/openwhispr-voice-agent/",
-    name: "OpenWhispr Voice Assistant",
-  },
-  translation: {
-    path: "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/openwhispr-translation/",
-    name: "OpenWhispr Translation",
-  },
 };
+
+// Keybindings older builds saved for slots this build no longer has.
+const RETIRED_KEYBINDING_PATHS = [
+  "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/openwhispr-agent/",
+  "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/openwhispr-voice-agent/",
+  "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/openwhispr-translation/",
+];
 
 const KEYBINDING_SCHEMA = "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding";
 const PORTAL_MODIFIER_NAMES = new Set([
@@ -181,8 +180,6 @@ class GnomeShortcutManager {
     this.bus = null;
     this.dictationCallback = null;
     this.meetingCallback = null;
-    this.voiceAgentCallback = null;
-    this.translationCallback = null;
     this.globalShortcutsPortal = new GnomeGlobalShortcutsPortal();
     // Escape is bound only while a recording runs, in its own portal session.
     this.cancelShortcutsPortal = new GnomeGlobalShortcutsPortal({
@@ -217,41 +214,29 @@ class GnomeShortcutManager {
     debugLogger.log("[GnomeShortcut] Meeting callback registered");
   }
 
-  setVoiceAgentCallback(callback) {
-    this.voiceAgentCallback = callback;
-    debugLogger.log("[GnomeShortcut] Voice agent callback registered");
-  }
-
-  setTranslationCallback(callback) {
-    this.translationCallback = callback;
-    debugLogger.log("[GnomeShortcut] Translation callback registered");
-  }
-
   // Older builds persisted a gsettings keybinding for the removed chat-agent
   // slot; its dbus-send command targets a method this app no longer exports,
   // so the entry errors silently forever and squats its key. Prune it once.
   removeRetiredAgentKeybinding() {
-    const retiredPath =
-      "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/openwhispr-agent/";
     try {
       const existing = this.getExistingKeybindings();
-      if (!existing.includes(retiredPath)) return;
-      const remaining = existing.filter((p) => p !== retiredPath);
+      const retired = RETIRED_KEYBINDING_PATHS.filter((p) => existing.includes(p));
+      if (retired.length === 0) return;
+      const remaining = existing.filter((p) => !retired.includes(p));
       const bindingsStr = remaining.length ? "['" + remaining.join("', '") + "']" : "[]";
       execFileSync(
         "gsettings",
         ["set", "org.gnome.settings-daemon.plugins.media-keys", "custom-keybindings", bindingsStr],
         { stdio: "pipe" }
       );
-      execFileSync("gsettings", ["reset-recursively", `${KEYBINDING_SCHEMA}:${retiredPath}`], {
-        stdio: "pipe",
-      });
-      debugLogger.log("[GnomeShortcut] Removed retired chat-agent keybinding");
+      for (const retiredPath of retired) {
+        execFileSync("gsettings", ["reset-recursively", `${KEYBINDING_SCHEMA}:${retiredPath}`], {
+          stdio: "pipe",
+        });
+      }
+      debugLogger.log("[GnomeShortcut] Removed retired keybindings", { retired });
     } catch (err) {
-      debugLogger.log(
-        "[GnomeShortcut] Failed to remove retired chat-agent keybinding:",
-        err.message
-      );
+      debugLogger.log("[GnomeShortcut] Failed to remove retired keybindings:", err.message);
     }
   }
 
@@ -286,18 +271,6 @@ class GnomeShortcutManager {
               this.meetingCallback();
             }
           },
-          ToggleVoiceAgent: () => {
-            this.onHotkeyEvent?.("voiceAgent", "press");
-            if (this.voiceAgentCallback) {
-              this.voiceAgentCallback();
-            }
-          },
-          ToggleTranslation: () => {
-            this.onHotkeyEvent?.("translation", "press");
-            if (this.translationCallback) {
-              this.translationCallback();
-            }
-          },
         },
         DBUS_OBJECT_PATH,
         {
@@ -305,8 +278,6 @@ class GnomeShortcutManager {
           methods: {
             Toggle: ["", ""],
             ToggleMeeting: ["", ""],
-            ToggleVoiceAgent: ["", ""],
-            ToggleTranslation: ["", ""],
           },
         }
       );
@@ -485,8 +456,6 @@ class GnomeShortcutManager {
     const SLOT_DBUS_METHOD = {
       dictation: "Toggle",
       meeting: "ToggleMeeting",
-      voiceAgent: "ToggleVoiceAgent",
-      translation: "ToggleTranslation",
     };
     const dbusMethod = SLOT_DBUS_METHOD[slotName] || "Toggle";
     const command = `dbus-send --session --type=method_call --dest=${DBUS_SERVICE_NAME} ${DBUS_OBJECT_PATH} ${DBUS_INTERFACE}.${dbusMethod}`;

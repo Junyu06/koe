@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Building2, Lock, Users } from "../icons";
 import { SettingsPanel, SettingsPanelRow } from "../ui/SettingsSection";
-import { UpsellBar } from "../integrations/IntegrationsPane";
+import { UpsellBar } from "../ui/UpsellBar";
 import type { SharedScope } from "../../types/sharedDictionary";
 import { workspaceListLabel, type SharedAccessState } from "./dictionaryViewModel";
 

@@ -13,8 +13,6 @@ const DBUS_NAME_REQUEST_TIMEOUT_MS = 5000;
 const SLOT_TOGGLE_METHOD = {
   dictation: "Toggle",
   meeting: "ToggleMeeting",
-  voiceAgent: "ToggleVoiceAgent",
-  translation: "ToggleTranslation",
 };
 
 // Map Electron modifier names to Hyprland modifier names

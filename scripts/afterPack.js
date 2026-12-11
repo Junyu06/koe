@@ -245,28 +245,6 @@ function wrapLinuxBinary(context) {
   fs.writeFileSync(binaryPath, buildLinuxWrapperScript(binaryName), { mode: 0o755 });
 }
 
-function verifyMeetingAecHelper(context) {
-  const platform = context.electronPlatformName;
-  const archName = Arch[context.arch];
-
-  if (!["darwin", "linux", "win32"].includes(platform)) {
-    return;
-  }
-
-  const binaryName = `meeting-aec-helper-${platform}-${archName}${platform === "win32" ? ".exe" : ""}`;
-  const resourcesDir = resolveResourcesDir(context);
-  const binaryPath = path.join(resourcesDir, "bin", binaryName);
-
-  if (!fs.existsSync(binaryPath)) {
-    console.warn(`  afterPack: missing optional meeting AEC helper (${binaryName})`);
-    return;
-  }
-
-  if (platform !== "win32") {
-    fs.chmodSync(binaryPath, 0o755);
-  }
-}
-
 // download-sherpa-onnx.js renames the bundled ONNX Runtime so the Windows
 // loader can never resolve it to C:\Windows\System32\onnxruntime.dll (#2054).
 // A stray onnxruntime.dll or a missing private DLL means that step was skipped
@@ -417,7 +395,6 @@ exports.default = async function (context) {
   verifyRegistryPinned(process.argv, require("../src/models/registryMetadata.json"));
   stripOnnxruntimeBinaries(context);
   wrapLinuxBinary(context);
-  verifyMeetingAecHelper(context);
   verifyUnpackedBinaries(context);
   verifyNoGgmlBesideWhisperServer(path.join(resolveResourcesDir(context), "bin"));
   if (shouldVerifyLinuxSqliteBaseline(context.electronPlatformName, Arch[context.arch])) {

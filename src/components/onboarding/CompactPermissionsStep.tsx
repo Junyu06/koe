@@ -8,11 +8,8 @@ import { Button } from "../ui/button";
 // corners baked in as transparency.
 import microphoneIcon from "@/assets/onboarding-permission-microphone.webp";
 import accessibilityIcon from "@/assets/onboarding-permission-accessibility.webp";
-import systemAudioIcon from "@/assets/onboarding-permission-system-audio.webp";
 import type { UsePermissionsReturn } from "../../hooks/usePermissions";
-import type { SystemAudioAccessResult } from "../../types/electron";
 import type { PermissionGuideId } from "../../types/permissionGuide";
-import { canManageSystemAudioInApp } from "../../utils/systemAudioAccess";
 import { getPlatform } from "../../utils/platform";
 import { areRequiredPermissionsMet } from "../../utils/permissions";
 import { needsLinuxPasteToolGuidance } from "../../utils/linuxPasteTools";
@@ -27,9 +24,6 @@ interface CompactPermissionsStepProps {
     error: boolean;
   };
   permissions: UsePermissionsReturn;
-  systemAudio: Pick<SystemAudioAccessResult, "granted" | "mode" | "supportsOnboardingGrant"> & {
-    request: () => Promise<boolean>;
-  };
   screenContext?: {
     enabled: boolean;
     granted: boolean;
@@ -124,7 +118,6 @@ function PermissionRow({
 export default function CompactPermissionsStep({
   guide,
   permissions,
-  systemAudio,
   screenContext,
   onBack,
   onContinue,
@@ -132,14 +125,11 @@ export default function CompactPermissionsStep({
   const { t } = useTranslation();
   const [busyPermission, setBusyPermission] = useState<PermissionGuideId | null>(null);
   const platform = getPlatform();
-  const canRequestSystemAudio = canManageSystemAudioInApp(systemAudio);
   const requiredGranted = areRequiredPermissionsMet(permissions.micPermissionGranted);
-  // Only macOS has grantable Accessibility (auto-paste) and System Audio
-  // permissions. Windows auto-grants both (SendKeys needs nothing, WASAPI
-  // loopback is permissionless) and Linux has no in-app grant for either, so
-  // showing those rows there is either a no-op button or a dead disabled one.
+  // Only macOS has a grantable Accessibility (auto-paste) permission. Windows
+  // needs none (SendKeys) and Linux has no in-app grant, so the row would be a
+  // no-op button there.
   const showAccessibility = platform === "darwin";
-  const showSystemAudio = platform === "darwin";
   // Screen Context: macOS grants via TCC, Windows is a permissionless opt-in;
   // Linux is hidden because Wayland capture is unsupported.
   const showScreenContext = platform === "darwin" || platform === "win32";
@@ -190,21 +180,6 @@ export default function CompactPermissionsStep({
                 onRequest={() =>
                   request("accessibility", permissions.requestAccessibilityPermission)
                 }
-              />
-            </>
-          )}
-          {showSystemAudio && (
-            <>
-              <div className="h-px bg-[var(--onboarding-surface-tertiary)]" />
-              <PermissionRow
-                title={t("onboarding.rehaul.permissions.systemAudioTitle")}
-                description={t("onboarding.rehaul.permissions.systemAudioDescription")}
-                badge={t("onboarding.permissions.optional")}
-                granted={systemAudio.granted}
-                busy={busyPermission === "system-audio"}
-                disabled={!canRequestSystemAudio}
-                iconSrc={systemAudioIcon}
-                onRequest={() => request("system-audio", systemAudio.request)}
               />
             </>
           )}

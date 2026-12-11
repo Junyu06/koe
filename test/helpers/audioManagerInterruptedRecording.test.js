@@ -142,7 +142,7 @@ test("a spool that only holds the container header is dropped without a row", as
   assert.equal(recording.discarded, true);
 });
 
-test("recordings are only spooled when their audio would be kept, with their route", async (t) => {
+test("recordings are only spooled when their audio would be kept", async (t) => {
   const { createManager, setSettings } = await load(t);
   const routes = [];
   globalThis.__interruptedSpools = {
@@ -151,10 +151,10 @@ test("recordings are only spooled when their audio would be kept, with their rou
       return fakeSpool("kept");
     },
   };
-  const manager = createManager({ translationRequested: true });
+  const manager = createManager();
 
   assert.equal(manager._startRecordingSpool().name, "kept");
-  assert.deepEqual(routes, ["translation"]);
+  assert.equal(routes.length, 1);
   setSettings({ dataRetentionEnabled: true, audioRetentionDays: 0 });
   assert.equal(manager._startRecordingSpool(), null);
 });

@@ -41,8 +41,7 @@ test("startup hydration and awaited migration never overwrite newer edits/clears
   const read = deferred(),
     migration = deferred();
   const writes = [];
-  let notifications = 0,
-    reads = 0;
+  let reads = 0;
   const { api } = createFakeSecretApi({
     onSave: (field, key) => {
       writes.push({ field, key });
@@ -50,7 +49,6 @@ test("startup hydration and awaited migration never overwrite newer edits/clears
     },
   });
   Object.assign(api, {
-    syncNotificationPreferences: async () => notifications++,
     getOpenAIKey: () => {
       reads++;
       return read.promise;
@@ -72,7 +70,6 @@ test("startup hydration and awaited migration never overwrite newer edits/clears
   });
   const init = initializeSettings();
   await Promise.resolve();
-  assert.equal(notifications, 1, "startup preferences precede key reads");
   store.getState().setOpenaiApiKey("fake-new-openai");
   store.getState().setGeminiApiKey("");
   store.getState().setAzureApiKey("fake-new-azure");

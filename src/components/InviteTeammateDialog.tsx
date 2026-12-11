@@ -3,11 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Dialog } from "./ui/dialog";
 import { useToast } from "./ui/useToast";
 import { isolate } from "../utils/bidiIsolate";
-import {
-  InvitePeopleView,
-  SUGGESTION_MIN_CHARS,
-  type InviteProfile,
-} from "./workspace/InvitePeopleView";
+import { InvitePeopleView, type InviteProfile } from "./workspace/InvitePeopleView";
 import {
   createInviteFlow,
   inviteConfirmed,
@@ -58,7 +54,6 @@ interface Roster {
 
 type Contact = { email: string; name: string | null };
 
-const SUGGESTION_DEBOUNCE_MS = 150;
 // How long Send shows as sent before the dialog closes.
 const CONFIRMATION_MS = 1600;
 
@@ -149,29 +144,7 @@ export default function InviteTeammateDialog({
   ]);
   const excluded = useMemo((): string[] => JSON.parse(excludedKey) as string[], [excludedKey]);
 
-  const query = state.draft.trim();
-  useEffect(() => {
-    if (!open || query.length < SUGGESTION_MIN_CHARS) {
-      setContacts([]);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      Promise.resolve()
-        .then(() => window.electronAPI.searchInviteContacts(query, excluded))
-        .then((result) => {
-          if (!cancelled) setContacts(result?.success ? result.contacts : []);
-        })
-        .catch(() => {
-          if (!cancelled) setContacts([]);
-        });
-    }, SUGGESTION_DEBOUNCE_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [open, query, excluded]);
-
+  // The contacts behind suggestions came from calendar sync, which this build no longer has.
   // Filtered again here: an answer can land just after a chip or the roster changed.
   const suggestions = useMemo(() => inviteSuggestions(contacts, excluded), [contacts, excluded]);
 

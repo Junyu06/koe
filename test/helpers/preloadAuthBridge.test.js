@@ -47,17 +47,6 @@ function loadPreloadApi() {
   return { api: exposedApi, invocations, listeners, sends };
 }
 
-test("conversation release subscribes with a real listener and forwards only its payload", () => {
-  const { api, listeners } = loadPreloadApi();
-  let received;
-  const unsubscribe = api.onAgentConversationReleased((payload) => (received = payload));
-  const payload = { conversationId: 42 };
-  listeners.get("agent-conversation-released")({ sender: {} }, payload);
-  assert.equal(received, payload);
-  unsubscribe();
-  assert.equal(listeners.has("agent-conversation-released"), false);
-});
-
 test("auth token-state listener strips the Electron event object", () => {
   const { api, listeners } = loadPreloadApi();
   const payload = { generation: 7, hasToken: true };
@@ -119,17 +108,11 @@ test("sync writes forward the sign-in that read them and the account a chat was 
   await api.getSnippetForCloudMerge({ id: "s" }, 7);
   await api.upsertSnippetFromCloud({ id: "s" }, 7);
   await api.hardDeleteSnippet(1, 7);
-  await api.hardDeleteConversation(1, 7);
   await api.hardDeleteTranscription(1, 7);
   await api.hardDeleteDictionary(1, 7);
-  await api.claimConversationFromCloud({ id: "c" }, 7);
-  await api.upsertConversationFromCloud({ id: "c" }, [], null, 7);
   await api.markTranscriptionSynced(1, "t", 7);
   await api.markDictionarySynced(1, "d", "now", "word", "manual", "manual", null, 7);
   await api.markSnippetSynced(1, "s", "now", "addr", "home", 7);
-  await api.acknowledgeConversationCreate(1, { title: "Chat" }, "c", "account-a", 7);
-  await api.markConversationSynced(1, "c", { title: "Chat" }, "now", "account-a", 7);
-  await api.replaceConversationClientId(1, "client", "account-a", 7);
 
   assert.deepEqual(invocations, [
     ["db-upsert-transcription-from-cloud", { id: "t" }, 7],
@@ -137,66 +120,13 @@ test("sync writes forward the sign-in that read them and the account a chat was 
     ["db-get-snippet-for-cloud-merge", { id: "s" }, 7],
     ["db-upsert-snippet-from-cloud", { id: "s" }, 7],
     ["db-hard-delete-snippet", 1, 7],
-    ["db-hard-delete-conversation", 1, 7],
     ["db-hard-delete-transcription", 1, 7],
     ["db-hard-delete-dictionary", 1, 7],
-    ["db-claim-conversation-from-cloud", { id: "c" }, 7],
-    ["db-upsert-conversation-from-cloud", { id: "c" }, [], null, 7],
     ["db-mark-transcription-synced", 1, "t", 7],
     ["db-mark-dictionary-synced", 1, "d", "now", "word", "manual", "manual", null, 7],
     ["db-mark-snippet-synced", 1, "s", "now", "addr", "home", 7],
-    ["db-acknowledge-conversation-create", 1, { title: "Chat" }, "c", "account-a", 7],
-    ["db-mark-conversation-synced", 1, "c", { title: "Chat" }, "now", "account-a", 7],
-    ["db-replace-conversation-client-id", 1, "client", "account-a", 7],
   ]);
 });
-
-test("meeting stop forwards the optional expected recording session ID and stop reason", async () => {
-  const { api, invocations } = loadPreloadApi();
-
-  await api.meetingTranscriptionStop("meeting-2", "auto-end");
-
-  assert.deepEqual(invocations, [["meeting-transcription-stop", "meeting-2", "auto-end"]]);
-});
-
-test("a meeting start the renderer refuses is forwarded for the audit log", async () => {
-  const { api, invocations } = loadPreloadApi();
-  const details = { noteId: 4, startSource: "record-button", reason: "POLICY_UNRESOLVABLE" };
-
-  await api.meetingRecordingRefused(details);
-
-  assert.deepEqual(invocations, [["meeting-recording-refused", details]]);
-});
-
-test("meeting system-audio availability forwards the scoped session", async () => {
-  const { api, invocations } = loadPreloadApi();
-
-  await api.meetingTranscriptionSetSystemAudioAvailable("meeting-2", true);
-
-  assert.deepEqual(invocations, [
-    ["meeting-transcription-set-system-audio-available", "meeting-2", true],
-  ]);
-});
-
-for (const [method, channel, payload] of [
-  ["onMeetingAutoEndRequested", "meeting-auto-end-requested", { sessionId: "meeting-2" }],
-  ["onMeetingStopRequested", "meeting-stop-requested", { sessionId: "meeting-2" }],
-  ["onMeetingRecordingSwitched", "meeting-recording-switched", "Standup"],
-]) {
-  test(`${channel} listener strips the event and can unsubscribe`, () => {
-    const { api, listeners } = loadPreloadApi();
-    let received;
-    const unsubscribe = api[method]((request) => {
-      received = request;
-    });
-
-    listeners.get(channel)?.({ sender: "ipc" }, payload);
-
-    assert.equal(received, payload);
-    unsubscribe();
-    assert.equal(listeners.has(channel), false);
-  });
-}
 
 test("note and folder sync receipts forward their originating sign-in", async () => {
   const { api, invocations } = loadPreloadApi();
@@ -239,53 +169,11 @@ test("dictation lifecycle reports reach main", async () => {
   const { api, invocations } = loadPreloadApi();
 
   await api.dictationLifecycleStateChanged("preparing", "take-1");
-  await api.dictationLifecycleStateChanged("recording", "take-1", true);
+  await api.dictationLifecycleStateChanged("recording", "take-1");
 
   assert.deepEqual(invocations, [
-    ["dictation-lifecycle-state-changed", "preparing", "take-1", false],
-    ["dictation-lifecycle-state-changed", "recording", "take-1", true],
-  ]);
-});
-
-test("the agent window's bridges reach their channels and strip the Electron event", async () => {
-  const { api, invocations, listeners, sends } = loadPreloadApi();
-  const command = { text: "hi", attachment: null, selectedContext: null };
-
-  api.agentWindowReady();
-  await api.agentWindowSetLayout({ layout: "modal", focus: true });
-  await api.agentWindowHide();
-  await api.agentWindowSetVoiceState("recording", "take-1");
-  await api.openAgentWindow();
-  await api.submitAgentCommand(command);
-
-  assert.deepEqual(sends, [["agent-window-ready"]]);
-  assert.deepEqual(invocations, [
-    ["agent-window-set-layout", { layout: "modal", focus: true }],
-    ["agent-window-hide"],
-    ["agent-window-voice-state", "recording", "take-1"],
-    ["open-agent-window"],
-    ["agent-window-submit-command", command],
-  ]);
-
-  let received;
-  const unsubscribe = api.onAgentWindowHotkey((payload) => (received = payload));
-  listeners.get("agent-window-hotkey")({ sender: {} }, { external: true });
-  assert.deepEqual(received, { external: true });
-  unsubscribe();
-  assert.equal(listeners.has("agent-window-hotkey"), false);
-});
-
-test("agent streaming forwards correlated start and cancel messages", () => {
-  const { api, sends } = loadPreloadApi();
-  const messages = [{ role: "user", content: "hello" }];
-  const options = { systemPrompt: "Answer clearly." };
-
-  api.startAgentStream("request-a", messages, options);
-  api.cancelAgentStream("request-a");
-
-  assert.deepEqual(sends, [
-    ["cloud-agent-stream-start", "request-a", messages, options],
-    ["cloud-agent-stream-cancel", "request-a"],
+    ["dictation-lifecycle-state-changed", "preparing", "take-1"],
+    ["dictation-lifecycle-state-changed", "recording", "take-1"],
   ]);
 });
 
@@ -316,38 +204,6 @@ test("cloud transcription cancellation is forwarded to the main process", () => 
   api.cancelCloudTranscription();
 
   assert.deepEqual(sends, [["cloud-transcribe-cancel"]]);
-});
-
-test("agent streaming listeners strip Electron events and preserve correlation", () => {
-  const { api, listeners } = loadPreloadApi();
-  const received = {};
-  const cleanups = [
-    api.onAgentStreamChunk((payload) => {
-      received.chunk = payload;
-    }),
-    api.onAgentStreamError((payload) => {
-      received.error = payload;
-    }),
-    api.onAgentStreamEnd((payload) => {
-      received.end = payload;
-    }),
-  ];
-  const chunk = { requestId: "request-a", chunk: { type: "content", text: "hello" } };
-  const error = { requestId: "request-b", error: "failed", code: "SERVER_ERROR" };
-  const end = { requestId: "request-c" };
-
-  listeners.get("cloud-agent-stream-chunk")?.({ sender: "ipc" }, chunk);
-  listeners.get("cloud-agent-stream-error")?.({ sender: "ipc" }, error);
-  listeners.get("cloud-agent-stream-end")?.({ sender: "ipc" }, end);
-
-  assert.equal(received.chunk, chunk);
-  assert.equal(received.error, error);
-  assert.equal(received.end, end);
-
-  for (const cleanup of cleanups) cleanup();
-  assert.equal(listeners.has("cloud-agent-stream-chunk"), false);
-  assert.equal(listeners.has("cloud-agent-stream-error"), false);
-  assert.equal(listeners.has("cloud-agent-stream-end"), false);
 });
 
 test("prepare-dictation calls back without the Electron event", () => {

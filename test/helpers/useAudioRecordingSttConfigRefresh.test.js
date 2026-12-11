@@ -25,7 +25,7 @@ export default class FakeAudioManager {
   setSttConfig(config) { this.sttConfig = config; }
   shouldUseStreaming() { return false; }
   prepareMicCapture() {}
-  setVoiceAgentRequested() {}
+  resetRecordingCaptures() {}
   setTranslationRequested() {}
   async startRecording() { globalThis.__sttRefreshStarts.push(globalThis.__sttRefreshFetches); return true; }
   cleanup() {}
@@ -144,7 +144,7 @@ export default class FakeAudioManager {
   shouldUseStreaming() { return true; }
   warmupStreamingConnection(options) { globalThis.__sttSwitchWarms.push(options); }
   prepareMicCapture() {}
-  setVoiceAgentRequested() {}
+  resetRecordingCaptures() {}
   setTranslationRequested() {}
   async startStreamingRecording() { globalThis.__sttSwitchRecording = true; return true; }
   cleanup() {}

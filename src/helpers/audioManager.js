@@ -23,7 +23,6 @@ import { withSessionRefresh } from "../lib/auth";
 import {
   getBaseLanguageCode,
   getCloudTranscriptionLanguageHint,
-  getLanguageLabel,
   getProviderLanguageHint,
   getWhisperLanguageHint,
 } from "../utils/languageSupport";
@@ -79,15 +78,12 @@ import {
   useSettingsStore,
   getEffectiveCleanupModel,
   isCloudCleanupMode,
-  isCloudDictationAgentMode,
-  isCloudTranslationMode,
   selectResolvedLLMConfig,
 } from "../stores/settingsStore";
 
 import {
   effectiveAudioRetentionDays,
   effectiveLocalHistoryEnabled,
-  isAgentAllowed,
   isCloudBackupAllowed,
   isLlmSelectionAllowed,
   isLocalChoiceRefusal,
@@ -149,26 +145,11 @@ import {
   redactProviderBody,
 } from "./providerHttpErrors";
 import {
-  executeTranslationChain,
-  hasTextContent,
-  resolveTranslatedText,
-  shouldRunTranslateStep,
-} from "./translationChain";
-import {
   cleanupUnconfiguredNotice,
   providerCleanupStandsIn,
   resolveDictationRouteKind,
-  resolveAgentImageTarget,
 } from "./dictationRouting";
-import {
-  resolveDictationAgentInference,
-  resolveDictationAgentVisionInference,
-} from "./dictationAgentInference";
-import { providerSupportsImages } from "../services/ai/inferenceProviders";
-import { resolveDictationTranslationInference } from "./dictationTranslationInference";
-import { resolvePrompt, appendScreenContextSuffix } from "../config/prompts";
 import { resolveDictationToneStyle } from "../config/toneStyle";
-import { selectionEditToneSentence } from "../config/prompts/toneStyle";
 import { syncService } from "../services/SyncService.js";
 import { evaluateFinishedRecording, withSalvageWarning } from "./recordingValidation";
 import { isEmptyRecording } from "./recordingGuard";
@@ -207,26 +188,12 @@ import {
   limitBatchKeyterms,
   getCloudLlmDictionaryFields,
   getKeywordDictionaryWords,
-  getLlmDictionaryWords,
   MAX_SHARED_KEYTERMS,
 } from "../utils/snippets";
 import { sanitizeElevenLabsKeyterms } from "../utils/elevenLabsKeyterms.js";
 import { SCRIBE_SILENCE_MARKER } from "../utils/scribeSilence.js";
-import { normalizeAgentSelectionContext } from "../utils/agentSelectionContext";
 import { getAgentName } from "../utils/agentName";
 import { shouldDisplayDictationPreview } from "../utils/transcriptionPreview";
-import {
-  buildSelectionEditSystemPrompt,
-  buildSelectionEditUserPrompt,
-  buildLocalSelectionEditSystemPrompt,
-  buildLocalSelectionEditUserPrompt,
-  createSelectionCompletionMarker,
-  extractLocalSelectionEditReplacement,
-  SELECTION_EDIT_RESPONSE_FORMAT,
-  extractSelectionEditReplacement,
-  getSelectionCaptureDisposition,
-  isSelectionQuestionResponse,
-} from "./selectionEditing";
 import {
   isOpenAiRealtimeSelection,
   isGeminiLiveSelection,
@@ -322,23 +289,6 @@ function createAssemblyAiAudioQueue(send) {
   };
 }
 
-// A selection edit that fails leaves its transcript behind; it rides out on the
-// error so the failed history entry keeps it. Only those errors carry it: they
-// are created per dictation, while others can be one cached rejection shared by
-// every dictation. Non-enumerable, so a logged error never writes the text out.
-const attachTranscript = (error, transcript, clientTranscriptionId) => {
-  if (!error?.selectionEditFatal || error.transcript !== undefined) return;
-  const text = typeof transcript === "string" ? transcript.trim() : "";
-  if (!text) return;
-  Object.defineProperty(error, "transcript", { value: text, configurable: true });
-  if (clientTranscriptionId) {
-    Object.defineProperty(error, "transcriptClientId", {
-      value: clientTranscriptionId,
-      configurable: true,
-    });
-  }
-};
-
 const cleanupFailureFromError = (error) => ({
   message: error?.message || String(error),
   ...(error?.messageKey ? { messageKey: error.messageKey } : {}),
@@ -397,38 +347,11 @@ function analyticsSyncEnabled(settings = getSettings()) {
   );
 }
 
-// Shared by the agent route and its text-only retry, which needs the prompt
-// without the screen-context suffix.
-function dictationAgentPrompt(settings, agentName) {
-  return resolvePrompt("dictationAgent", {
-    agentName,
-    language: settings.preferredLanguage,
-    customDictionary: getLlmDictionaryWords(settings, { includeTriggers: true }),
-    uiLanguage: settings.uiLanguage,
-  });
+function hasTextContent(value) {
+  return typeof value === "string" && value.trim().length > 0;
 }
 
-function dictationAgentReachable(settings) {
-  return resolveDictationAgentInference(settings, { isCloudAgent: isCloudDictationAgentMode() })
-    .reachable;
-}
-
-function translationChainReachable(settings) {
-  return resolveDictationTranslationInference(settings, {
-    isCloudTranslation: isCloudTranslationMode(),
-  }).reachable;
-}
-
-function resolveReasoningRoute(
-  text,
-  settings,
-  agentName,
-  voiceAgentRequested,
-  translationRequested,
-  screenContext,
-  _detectedLanguage,
-  transcriptLanguage
-) {
+function resolveReasoningRoute(text, settings, agentName, _detectedLanguage, transcriptLanguage) {
   const cleanup = selectResolvedLLMConfig(settings, "dictationCleanup");
   // Pin cleanup to 0 where supported; bridges otherwise default to 0.7 (local)
   // or 0.3 (Anthropic/enterprise). Zero does not guarantee determinism.
@@ -437,48 +360,13 @@ function resolveReasoningRoute(
     cleanup.mode === "providers" && cleanup.provider === "gemini" ? undefined : 0;
   const cleanupReachable =
     !!settings.useCleanupModel && (!!cleanup.model?.trim() || isCloudCleanupMode());
-  const agent = resolveDictationAgentInference(settings, {
-    isCloudAgent: isCloudDictationAgentMode(),
-  });
-
-  const translation = resolveDictationTranslationInference(settings, {
-    isCloudTranslation: isCloudTranslationMode(),
-  });
-
-  const kind = resolveDictationRouteKind({
-    cleanupReachable,
-    voiceAgentRequested,
-    translationRequested,
-    translationReachable: translation.reachable,
-  });
-  logger.logReasoning("ROUTE_RESOLVED", {
-    kind,
-    voiceAgentRequested,
-    agentReachable: agent.reachable,
-    agentMode: settings.dictationAgentMode,
-    agentProvider: agent.displayProvider,
-    agentModel: agent.model,
-    hasScreenContext: !!screenContext,
-  });
-  if (translationRequested && kind !== "translation") {
-    logger.warn(
-      "Translation requested but unreachable, falling back",
-      {
-        kind,
-        useDictationTranslation: settings.useDictationTranslation,
-        hasTarget: !!settings.translationTargetLanguage?.trim(),
-      },
-      "transcription"
-    );
-  }
-  // Shared by ordinary cleanup and the translation chain's cleanup step.
+  const kind = resolveDictationRouteKind({ cleanupReachable });
+  logger.logReasoning("ROUTE_RESOLVED", { kind });
   // A truncated reply must fail rather than replace the dictation with its first part:
-  // the cleanup route pastes the raw transcript and the chain translates it, and both
-  // raise the cleanup-failed toast (#2091).
+  // the cleanup route pastes the raw transcript and raises the cleanup-failed toast (#2091).
   const cleanupConfig = {
     ...getCleanupLanguageContext(
-      transcriptLanguage ??
-        (translationRequested ? settings.translationSourceLanguage : settings.preferredLanguage),
+      transcriptLanguage ?? settings.preferredLanguage,
       settings.chineseScriptPreference
     ),
     inferenceScope: /** @type {const} */ ("dictationCleanup"),
@@ -487,65 +375,6 @@ function resolveReasoningRoute(
     temperature: cleanupTemperature,
     requireCompleteOutput: true,
   };
-  if (kind === "translation") {
-    return {
-      kind: "translation",
-      model: translation.model,
-      cleanupReachable,
-      cleanupConfig,
-      config: {
-        ...translation.config,
-        systemPrompt: resolvePrompt("translate", {
-          agentName,
-          targetLanguageLabel: getLanguageLabel(settings.translationTargetLanguage),
-          customDictionary: getLlmDictionaryWords(settings, { includeTriggers: true }),
-          uiLanguage: settings.uiLanguage,
-        }),
-      },
-    };
-  }
-  if (kind === "agent") {
-    const vision = resolveDictationAgentVisionInference(settings, {
-      isSignedIn: settings.isSignedIn,
-    });
-    const { attach, useVisionOverride } = resolveAgentImageTarget({
-      hasScreenContext: !!screenContext,
-      visionOverrideActive: vision.active,
-      visionProviderImageWired: providerSupportsImages(vision.config.provider),
-      baseProviderImageWired: providerSupportsImages(agent.config.provider),
-      isCloudAgent: isCloudDictationAgentMode(),
-      baseModelSupportsVision: !!getCloudModel(agent.model, agent.config.provider)?.supportsVision,
-    });
-    const target = useVisionOverride ? vision : agent;
-    logger.logReasoning("AGENT_IMAGE_TARGET", {
-      hasScreenContext: !!screenContext,
-      visionOverrideActive: vision.active,
-      attach,
-      useVisionOverride,
-    });
-
-    const systemPrompt = dictationAgentPrompt(settings, agentName);
-
-    return {
-      kind: "agent",
-      cleanupReachable,
-      model: target.model,
-      config: {
-        ...target.config,
-        systemPrompt: attach
-          ? appendScreenContextSuffix(systemPrompt, settings.uiLanguage)
-          : systemPrompt,
-        ...(attach ? { screenContext, textOnlySystemPrompt: systemPrompt } : {}),
-        // Selection edits run on this (dictation) scope, so they need it
-        // reachable; standalone commands resolve the same scope again in the
-        // agent window and report their own configuration problems there.
-        selectionEditReachable: agent.reachable,
-        // The assistant re-decides attach/drop for its own request, so carry
-        // the raw screenshot past this attach gate for that path.
-        ...(screenContext ? { rawScreenContext: screenContext } : {}),
-      },
-    };
-  }
   if (kind === "cleanup") {
     return { kind: "cleanup", cleanupReachable, config: cleanupConfig };
   }
@@ -879,11 +708,9 @@ class AudioManager {
     this.cachedApiKeyProvider = null;
     this._micWarmedAt = 0;
     this._startInProgress = false;
-    this._micOpenReported = false;
     this.preparedMicCapture = new PreparedMicCapture({
       dispose: (prepared) => this._disposePrepared(prepared),
       onActiveChange: () => {
-        this._syncMicOpenGate();
         this.onStateChange?.(this.getState());
       },
     });
@@ -892,7 +719,6 @@ class AudioManager {
     this._micDeviceKey = micDeviceKey(micSettings);
     this.micStreamHold = new MicStreamHold({
       holdSeconds: this._micHoldSeconds,
-      onHoldChange: () => this._syncMicOpenGate(),
       isBusy: () =>
         this.isRecording ||
         this.isStreaming ||
@@ -989,20 +815,13 @@ class AudioManager {
     this.streamingFallbackRecorder = null;
     this.streamingFallbackChunks = [];
     this._recordingSpool = null;
-    this.voiceAgentRequested = false;
-    this.translationRequested = false;
-    this.translationApplied = false;
-    this.pendingSelectionEdit = null;
-    this.pendingAssistantConversation = null;
     this.pendingCleanupFailure = null;
     this._shownCleanupSetupKey = null;
     this._processingCancellationGeneration = 0;
     this._activeProcessingPipeline = null;
-    this.screenContextPromise = null;
     this.toneStylePromise = null;
     this.lastToneAppCategory = null;
     this.toneStyleStartDeadline = 0;
-    this.selectionCapturePromise = null;
     this.sttConfig = null;
     this.sttConfigFetchedAt = null;
     // Bumped by invalidateSttConfig, so a fetch issued before it (for the
@@ -1059,7 +878,7 @@ class AudioManager {
   _startRecordingSpool() {
     const { dataRetentionEnabled, audioRetentionDays } = getEffectiveRetentionPreferences();
     if (!dataRetentionEnabled || audioRetentionDays <= 0) return null;
-    return startRecordingSpool(this.translationRequested ? "translation" : null);
+    return startRecordingSpool();
   }
 
   _takeRecordingSpool() {
@@ -1108,19 +927,8 @@ class AudioManager {
     return getDictionaryHintTiers(settings)[0].join(", ") || null;
   }
 
-  // Script conversion targets whatever the user ends up pasting: the translation
-  // target when translating, otherwise the dictation language. Using the STT
-  // language here would force zh-TW source audio back to Traditional even when
-  // the user asked to translate into Simplified.
-  //
-  // Only a completed translate step actually moves text into the target language.
-  // When translation is unreachable, skipped or fails, the source transcript is
-  // what gets pasted, so it must be scripted as the STT language — otherwise a
-  // failed ja → zh-CN run would run Japanese through OpenCC (会議の資料 → 会议の数据).
+  // Script conversion targets the language of what gets pasted: the dictation language.
   getEffectiveOutputLanguage(settings, transcriptLanguage) {
-    if (this.translationRequested && this.translationApplied) {
-      return settings.translationTargetLanguage || "auto";
-    }
     return transcriptLanguage ?? this.getEffectiveSttLanguage(settings);
   }
 
@@ -1136,7 +944,6 @@ class AudioManager {
     );
   }
 
-  // Cleanup runs before the translate step, so it still works in the STT language.
   getEffectiveCleanupLanguageContext(settings, transcriptLanguage) {
     return getCleanupLanguageContext(
       transcriptLanguage ?? this.getEffectiveSttLanguage(settings),
@@ -1149,9 +956,6 @@ class AudioManager {
     settings = getSettings(),
     { afterCleanup = false, transcriptLanguage } = {}
   ) {
-    // A selection edit has already applied its explicit language instruction.
-    // A dictation-wide script preference must not rewrite that document again.
-    if (this.pendingSelectionEdit) return text;
     const target = resolveChineseScriptTarget(
       this.getEffectiveOutputLanguage(settings, transcriptLanguage),
       settings.chineseScriptPreference,
@@ -1207,7 +1011,6 @@ class AudioManager {
     onTranscriptionComplete,
     onPartialTranscript,
     onStreamingCommit,
-    onTranslationFallback,
     onRouteFenced,
   }) {
     this.onStateChange = onStateChange;
@@ -1216,13 +1019,7 @@ class AudioManager {
     this.onTranscriptionComplete = onTranscriptionComplete;
     this.onPartialTranscript = onPartialTranscript;
     this.onStreamingCommit = onStreamingCommit;
-    this.onTranslationFallback = onTranslationFallback;
     this.onRouteFenced = onRouteFenced;
-  }
-
-  // Fail-open: translation degraded/failed but raw text is still pasted. Surface why.
-  notifyTranslationFallback(reason, error = null) {
-    this.onTranslationFallback?.({ reason, error });
   }
 
   setMicCaptureStatus(status) {
@@ -1280,73 +1077,16 @@ class AudioManager {
       );
   }
 
-  setVoiceAgentRequested(requested) {
-    this.voiceAgentRequested = requested;
-    this.pendingSelectionEdit = null;
-    this.pendingAssistantConversation = null;
+  // Called at every recording start, before that recording's captures begin.
+  resetRecordingCaptures() {
     this.pendingCleanupFailure = null;
     // No recording must ever see a stale capture (e.g. left over from a
-    // cancelled voice-agent recording, even after the setting was turned
-    // off). A live voice-agent start re-captures right after this call.
-    this.screenContextPromise = null;
+    // cancelled recording). A live start re-captures right after this call.
     this.toneStylePromise = null;
-    // Same for a prefetched selection: bounded to one recording, so a read taken
-    // in an earlier app can never be edited in place by this command.
-    this.selectionCapturePromise = null;
   }
 
-  setTranslationRequested(requested) {
-    this.translationRequested = requested;
-    this.translationApplied = false;
-  }
-
-  // In translation mode the STT hint is the configured source language, not
-  // the UI-wide preferred language; "auto" keeps whisper auto-detection.
   getEffectiveSttLanguage(settings) {
-    if (this.translationRequested) {
-      return settings.translationSourceLanguage || "auto";
-    }
     return settings.preferredLanguage;
-  }
-
-  // Kicked off at voice-agent recording start (so the screenshot reflects the
-  // invocation moment) and consumed after transcription by the reasoning route.
-  beginScreenContextCapture() {
-    this.screenContextPromise = window.electronAPI?.captureScreenContext?.() ?? null;
-  }
-
-  // Kicked off at voice-agent recording start, alongside the screenshot, so the
-  // read resolves while the user is still speaking.
-  beginSelectionCapture() {
-    this.selectionCapturePromise = window.electronAPI?.captureSelectedText?.() ?? null;
-    // Marks the stored promise handled without consuming it: a failure nobody is
-    // awaiting yet must not surface as an unhandled rejection, and the awaiting
-    // caller must still see the original error.
-    this.selectionCapturePromise?.catch(() => {});
-  }
-
-  consumeSelectionCapture() {
-    const pending = this.selectionCapturePromise;
-    this.selectionCapturePromise = null;
-    return pending ?? window.electronAPI?.captureSelectedText?.();
-  }
-
-  async consumeScreenContext() {
-    const pending = this.screenContextPromise;
-    this.screenContextPromise = null;
-    if (!pending) return null;
-    try {
-      // Capture resolves in well under a second; the race only protects the
-      // paste path if the IPC ever hangs.
-      const image = await Promise.race([
-        pending,
-        new Promise((resolve) => setTimeout(() => resolve(null), 3000)),
-      ]);
-      if (!image) logger.logReasoning("SCREEN_CONTEXT_UNAVAILABLE", {});
-      return image;
-    } catch {
-      return null;
-    }
   }
 
   // Kicked off at dictation start while Tone & Style is on, so the target app
@@ -1360,8 +1100,7 @@ class AudioManager {
     this.toneStyleStartDeadline = performance.now() + 250;
   }
 
-  // Consumed by the cleanup route, and by an agent command's rewrite of the
-  // selection. Translation keeps its source's tone.
+  // Consumed by the cleanup route.
   async consumeToneStyle() {
     const pending = this.toneStylePromise;
     this.toneStylePromise = null;
@@ -1379,46 +1118,17 @@ class AudioManager {
     return toneStyle;
   }
 
-  // An agent-route failure pastes the spoken command verbatim into the focused
-  // app — surface that. Cleanup failures stay quiet; raw text is a fine result.
-  _notifyAgentReasoningFailed() {
-    this.onError?.({
-      code: "AGENT_REASONING_FAILED",
-      title: "Agent Unavailable",
-      messageKey: "hooks.audioRecording.errorDescriptions.agentReasoningFailed",
-    });
-  }
-
-  // The command still ran, so this is a downgrade notice rather than a failure.
-  _notifyScreenContextSkipped() {
-    this.onError?.({
-      code: "SCREEN_CONTEXT_SKIPPED",
-      title: "Screen Context Skipped",
-      messageKey: "hooks.audioRecording.errorDescriptions.screenContextSkipped",
-      variant: "default",
-    });
-  }
-
   isRecordingAllowedByPolicy() {
     const policyState = usePolicyStore.getState();
     return (
-      (isManagedTranscriptionActive() ||
-        isTranscriptionContextAllowed(
-          policyState,
-          getSettings(),
-          "dictation",
-          allowsPersonalDictationCleanup
-        )) &&
-      (!this.voiceAgentRequested || isAgentAllowed(policyState))
+      isManagedTranscriptionActive() ||
+      isTranscriptionContextAllowed(
+        policyState,
+        getSettings(),
+        "dictation",
+        allowsPersonalDictationCleanup
+      )
     );
-  }
-
-  assertAgentAllowedByPolicy() {
-    if (isAgentAllowed(usePolicyStore.getState())) return;
-    const error = new Error("AI agent use is restricted by your organization.");
-    error.code = "POLICY_RESTRICTED";
-    error.messageKey = "common.policyAgentRestricted";
-    throw error;
   }
 
   setSttConfig(config) {
@@ -1644,17 +1354,6 @@ class AudioManager {
 
   cancelPreparedMicCapture() {
     this.preparedMicCapture.cancel();
-  }
-
-  // Tells the main process whether this renderer is holding the mic open outside
-  // a recording — an idle hold or a prepared capture. Recordings are gated by
-  // setUserRecording instead. Without this the device-global macOS/Linux mic
-  // signal reports our own capture as a meeting.
-  _syncMicOpenGate() {
-    const open = this.micStreamHold.active || this.preparedMicCapture.active;
-    if (open === this._micOpenReported) return;
-    this._micOpenReported = open;
-    window.electronAPI?.micWarmHoldChanged?.(open);
   }
 
   _disposePrepared(prepared) {
@@ -2009,10 +1708,7 @@ class AudioManager {
             provider: localTranscriptionProvider,
             model,
             language,
-            display: shouldDisplayDictationPreview(
-              showTranscriptionPreview,
-              this.voiceAgentRequested
-            ),
+            display: shouldDisplayDictationPreview(showTranscriptionPreview),
           });
           this._streamingCommitActive = streamingCommit;
         } catch (e) {
@@ -2982,9 +2678,6 @@ class AudioManager {
       }
     } catch (error) {
       if (isTranscriptionPolicyRefusal(error)) throw error;
-      if (error.selectionEditFatal) {
-        throw error;
-      }
       if (error.message === "No audio detected") {
         throw error;
       }
@@ -3013,8 +2706,7 @@ class AudioManager {
           if (
             fallbackError.name === "AbortError" ||
             fallbackError.code === "NO_SPEECH_DETECTED" ||
-            isTranscriptionPolicyRefusal(fallbackError) ||
-            fallbackError.selectionEditFatal
+            isTranscriptionPolicyRefusal(fallbackError)
           ) {
             throw fallbackError;
           }
@@ -3105,9 +2797,6 @@ class AudioManager {
       }
     } catch (error) {
       if (isTranscriptionPolicyRefusal(error)) throw error;
-      if (error.selectionEditFatal) {
-        throw error;
-      }
       if (error.message === "No audio detected") {
         throw error;
       }
@@ -3136,8 +2825,7 @@ class AudioManager {
           if (
             fallbackError.name === "AbortError" ||
             fallbackError.code === "NO_SPEECH_DETECTED" ||
-            isTranscriptionPolicyRefusal(fallbackError) ||
-            fallbackError.selectionEditFatal
+            isTranscriptionPolicyRefusal(fallbackError)
           ) {
             throw fallbackError;
           }
@@ -3388,7 +3076,6 @@ class AudioManager {
     { wasCancelled = neverCancelled, onScriptHandled } = {}
   ) {
     throwIfRecordingCancelled(wasCancelled);
-    if (config?.requiresAgent) this.assertAgentAllowedByPolicy();
     logger.logReasoning("CALLING_REASONING_SERVICE", {
       model,
       agentName,
@@ -3430,245 +3117,8 @@ class AudioManager {
         stack: error.stack,
       });
 
-      // A screenshot the model or transport rejects must not cost the user
-      // their command — rerun it text-only, swapping in the pre-built prompt
-      // that never had the screen-context suffix. Rebuilding from scratch
-      // would drop the selection-edit instructions and completion marker.
-      // rawScreenContext/selectionEditReachable are routing-only keys (see
-      // processAgentCommand) — keep the retry config clean of them too.
-      if (config?.screenContext) {
-        throwIfRecordingCancelled(wasCancelled);
-        const {
-          screenContext,
-          rawScreenContext,
-          selectionEditReachable,
-          textOnlySystemPrompt,
-          ...textOnlyConfig
-        } = config;
-        const result = await ReasoningService.processText(text, model, agentName, {
-          ...textOnlyConfig,
-          busyWaitMs: DICTATION_MODEL_BUSY_WAIT_MS,
-          systemPrompt: textOnlySystemPrompt ?? dictationAgentPrompt(getSettings(), agentName),
-        });
-        this._notifyScreenContextSkipped();
-        return result;
-      }
-
       throw error;
     }
-  }
-
-  // Assistant-first banking: the command is answered in the agent window with
-  // the chat's tools and memory once transcription completes; nothing types
-  // at the cursor. The transcript flows back as the result text so history
-  // and previews stay truthful.
-  _bankAssistantDirective(transcript, config, selectedContext) {
-    if (!this.isProcessing) return;
-    this.pendingAssistantConversation = {
-      transcript,
-      // resolveReasoningRoute mirrors an attached screenContext into
-      // rawScreenContext (same object), so the raw carry is the single source
-      // to read — it also survives when this attach gate dropped the image
-      // (the assistant re-decides for its own request).
-      screenContext: config?.rawScreenContext ?? null,
-      ...(selectedContext ? { selectedContext } : {}),
-    };
-  }
-
-  // Consume the directives banked during reasoning so that exactly one
-  // transcription result — batch or streaming — carries them.
-  _takePendingResultExtras() {
-    const extras = {
-      ...(this.pendingAssistantConversation
-        ? { assistantConversation: this.pendingAssistantConversation }
-        : {}),
-      ...(this.pendingSelectionEdit ? { selectionEdit: this.pendingSelectionEdit } : {}),
-      ...(this.pendingCleanupFailure ? { cleanupFailure: this.pendingCleanupFailure } : {}),
-    };
-    this.pendingAssistantConversation = null;
-    this.pendingSelectionEdit = null;
-    this.pendingCleanupFailure = null;
-    return extras;
-  }
-
-  // Assistant-first commands make no LLM call here — the agent window resolves
-  // the Voice Assistant scope itself — so the org policy guard must run at bank time.
-  _bankPanelAgentCommand(text, _agentName, config, { selectedText } = {}) {
-    this.assertAgentAllowedByPolicy();
-    // Text selected in another app goes with the command as its selected
-    // context, the way the agent window carries one.
-    this._bankAssistantDirective(
-      text,
-      config,
-      selectedText === undefined
-        ? undefined
-        : { text: selectedText, sourceMessageId: "", source: "external" }
-    );
-    return text;
-  }
-
-  async processAgentCommand(text, model, agentName, config, wasCancelled = neverCancelled) {
-    if (wasCancelled()) return text;
-
-    let capture;
-    try {
-      capture = await this.consumeSelectionCapture();
-    } catch (cause) {
-      const error = new Error(
-        `Selection edit could not safely read the selection: ${cause.message}`
-      );
-      error.code = "SELECTION_EDIT_CAPTURE_FAILED";
-      error.messageKey = "hooks.audioRecording.selectionEditing.unavailable";
-      error.selectionEditFatal = true;
-      error.cause = cause;
-      throw error;
-    }
-    if (wasCancelled()) return text;
-
-    const captureDisposition = getSelectionCaptureDisposition(capture);
-
-    if (!config?.selectionEditReachable) {
-      // No in-place editor: the assistant never types, so only a readable
-      // selection rides along; every other capture sends the plain command.
-      return this._bankPanelAgentCommand(text, agentName, config, {
-        selectedText:
-          captureDisposition === "selection" && typeof capture?.text === "string"
-            ? capture.text
-            : undefined,
-      });
-    }
-
-    if (capture?.status === "too_large") {
-      // A large selection definitely exists, so running the command as plain
-      // agent dictation would paste over it — the one capture failure that
-      // must not fall through.
-      const error = new Error(
-        `Selected text exceeds the ${capture.maxCharacters || 6000} character limit`
-      );
-      error.code = "SELECTION_EDIT_TOO_LARGE";
-      error.messageKey = "hooks.audioRecording.selectionEditing.tooLarge";
-      error.selectionEditFatal = true;
-      throw error;
-    }
-
-    if (captureDisposition === "standalone") {
-      return this._bankPanelAgentCommand(text, agentName, config);
-    }
-
-    if (capture?.status !== "selected") {
-      // A captured target changing, a synthetic-copy failure, or an unexpected
-      // accessibility result is ambiguous: a normal agent paste could overwrite
-      // unrelated selected text. Abort instead of falling through.
-      const error = new Error("Selection edit could not safely verify the selected text");
-      error.code = "SELECTION_EDIT_CAPTURE_FAILED";
-      error.messageKey =
-        captureDisposition === "changed"
-          ? "hooks.audioRecording.selectionEditing.changed"
-          : "hooks.audioRecording.selectionEditing.unavailable";
-      error.selectionEditFatal = true;
-      throw error;
-    }
-
-    const toneStyle = await this.consumeToneStyle();
-
-    // These are routing directives for this method, not reasoning options —
-    // strip them before the config reaches ReasoningService.
-    const { selectionEditReachable, rawScreenContext, ...reasoningOptions } = config ?? {};
-    const selectionConfig = {
-      ...reasoningOptions,
-      maxTokens: Math.max(config?.maxTokens || 0, 8192),
-      contextSize: Math.max(config?.contextSize || 0, 16384),
-      temperature: config?.temperature ?? 0.2,
-      requireCompleteOutput: true,
-    };
-    const isLocalSelection = config?.provider === "local";
-    const isCloudScreenSelection =
-      config?.provider === "openwhispr" && Boolean(selectionConfig.screenContext);
-    const usesJsonResponse = isLocalSelection || isCloudScreenSelection;
-    const toneSentence = toneStyle ? selectionEditToneSentence(toneStyle) : "";
-    const withToneSentence = (prompt) =>
-      toneSentence ? `${String(prompt ?? "").trim()}\n\n${toneSentence}` : prompt;
-    let userPrompt;
-    let completionMarker;
-    if (usesJsonResponse) {
-      const settings = getSettings();
-      selectionConfig.systemPrompt = buildLocalSelectionEditSystemPrompt({
-        customPrompt: isLocalSelection
-          ? (settings.customPrompts.dictationAgent || "").replace(
-              /\{\{agentName\}\}/g,
-              agentName?.trim() || "Assistant"
-            )
-          : withToneSentence(config.systemPrompt),
-        dictionary: isLocalSelection
-          ? getLlmDictionaryWords(settings, { includeTriggers: true })
-          : [],
-        toneSentence: isLocalSelection ? toneSentence : "",
-      });
-      if (isLocalSelection) {
-        selectionConfig.responseFormat = SELECTION_EDIT_RESPONSE_FORMAT;
-        selectionConfig.disableThinking = true;
-      }
-      if (isCloudScreenSelection) {
-        // Retain the JSON contract when a rejected screenshot is retried;
-        // /reason can also return partial output for a non-length finish.
-        selectionConfig.textOnlySystemPrompt = buildLocalSelectionEditSystemPrompt({
-          customPrompt: withToneSentence(
-            config.textOnlySystemPrompt ?? dictationAgentPrompt(settings, agentName)
-          ),
-        });
-      }
-      userPrompt = buildLocalSelectionEditUserPrompt(text, capture.text);
-    } else {
-      completionMarker = createSelectionCompletionMarker();
-      selectionConfig.systemPrompt = buildSelectionEditSystemPrompt(
-        withToneSentence(config?.systemPrompt),
-        completionMarker
-      );
-      if (selectionConfig.textOnlySystemPrompt) {
-        // The text-only retry prompt must carry the same selection-edit
-        // instructions and marker, or a rejected screenshot loses the command.
-        selectionConfig.textOnlySystemPrompt = buildSelectionEditSystemPrompt(
-          withToneSentence(selectionConfig.textOnlySystemPrompt),
-          completionMarker
-        );
-      }
-      userPrompt = buildSelectionEditUserPrompt(text, capture.text);
-    }
-
-    try {
-      const result = await this.processWithReasoningModel(
-        userPrompt,
-        model,
-        agentName,
-        selectionConfig,
-        { wasCancelled }
-      );
-      if (wasCancelled()) return text;
-      if (!isSelectionQuestionResponse(result, completionMarker)) {
-        const replacement = usesJsonResponse
-          ? extractLocalSelectionEditReplacement(result)
-          : extractSelectionEditReplacement(result, completionMarker);
-        this.pendingSelectionEdit = { sessionId: capture.sessionId };
-        return replacement;
-      }
-    } catch (cause) {
-      const error = Object.assign(new Error(`Selection edit failed: ${cause.message}`), cause);
-      const failure =
-        SELECTION_EDIT_FAILURE_COPY[cause.messageKey] || SELECTION_EDIT_FAILURE_COPY[cause.code];
-      error.code = cause.code || "SELECTION_EDIT_REASONING_FAILED";
-      error.messageKey = failure
-        ? `hooks.audioRecording.selectionEditing.${failure}`
-        : cause.messageKey || "hooks.audioRecording.selectionEditing.reasoningFailed";
-      error.selectionEditFatal = true;
-      error.cause = cause;
-      throw error;
-    }
-
-    // The editor judged the command a question about the selection: answer it
-    // in the agent window with the selection as context, leaving it untouched.
-    return this._bankPanelAgentCommand(text, agentName, config, {
-      selectedText: capture.text,
-    });
   }
 
   async isReasoningAvailable() {
@@ -3677,8 +3127,7 @@ class AudioManager {
     }
 
     const s = getSettings();
-    const useReasoning =
-      !!s.useCleanupModel || dictationAgentReachable(s) || translationChainReachable(s);
+    const useReasoning = !!s.useCleanupModel;
     const now = Date.now();
     // A managed setup that loads, fails or changes provider on any dictation scope decides anew.
     const managedKey = DICTATION_INFERENCE_SCOPES.map((scope) => {
@@ -3749,125 +3198,20 @@ class AudioManager {
     }
   }
 
-  // Cleanup-then-translate chain shared by batch, cloud, and streaming paths: Step 1
-  // (optional cleanup) soft-fails to input; Step 2 translates unless source === target.
-  async runTranslationChain({
-    text,
-    settings,
-    agentName,
-    route,
-    cleanup,
-    wasCancelled = neverCancelled,
-  }) {
-    let scriptHandled = false;
-    const markScriptHandled = () => {
-      scriptHandled = true;
+  // Consume the directives banked during reasoning so that exactly one
+  // transcription result — batch or streaming — carries them.
+  _takePendingResultExtras() {
+    const extras = {
+      ...(this.pendingCleanupFailure ? { cleanupFailure: this.pendingCleanupFailure } : {}),
     };
-    const runCleanup = async (currentText) => {
-      if (cleanup.mode === "cloudReason") {
-        const context = this.getEffectiveCleanupLanguageContext(
-          settings,
-          route.cleanupConfig?.language
-        );
-        const customPrompt = this.getCustomPrompt();
-        const reasonResult = await withSessionRefresh(async () => {
-          throwIfRecordingCancelled(wasCancelled);
-          const res = await window.electronAPI.cloudReason(currentText, {
-            agentName,
-            promptMode: "cleanup",
-            purpose: "cleanup",
-            ...getCloudLlmDictionaryFields(settings),
-            customPrompt,
-            ...context,
-            locale: settings.uiLanguage || "en",
-            ...(cleanup.meta || {}),
-          });
-          if (!res.success) {
-            const err = new Error(res.error || "Cloud reasoning failed");
-            err.code = res.code;
-            throw err;
-          }
-          return res;
-        });
-        if (!customPrompt && hasTextContent(reasonResult.text)) {
-          assertValidCleanupOutput(currentText, reasonResult.text);
-        }
-        if (context.cleanupScript && reasonResult.cleanupApplied === true) markScriptHandled();
-        return reasonResult.success && reasonResult.text ? reasonResult.text : null;
-      }
-      const cleanupModel = cleanup.model;
-      if (cleanupModel) {
-        return this.processWithReasoningModel(
-          currentText,
-          cleanupModel,
-          agentName,
-          route.cleanupConfig,
-          { wasCancelled, onScriptHandled: markScriptHandled }
-        );
-      }
-      return null;
-    };
-
-    const runTranslate = async (currentText) =>
-      this.processWithReasoningModel(currentText, route.model, agentName, route.config, {
-        wasCancelled,
-      });
-
-    try {
-      const chainResult = await executeTranslationChain({
-        text,
-        cleanupReachable: route.cleanupReachable,
-        cleanupIsCloud: cleanup.mode === "cloudReason",
-        runCleanup,
-        runTranslate,
-        shouldTranslate: shouldRunTranslateStep(
-          route.cleanupConfig?.language ?? settings.translationSourceLanguage,
-          settings.translationTargetLanguage
-        ),
-        translateIsCloud: route.config?.provider === "openwhispr",
-        onCleanupError: (cleanupError) => {
-          throwIfRecordingCancelled(wasCancelled);
-          const { level = "error", channel, extra } = cleanup.log || {};
-          logger[level](
-            "Cleanup step failed in translation chain, translating raw transcript",
-            { ...(extra || {}), error: cleanupError.message },
-            channel
-          );
-          // The chain translates the raw transcript, so the dropped cleanup has to
-          // surface the same toast the cleanup route raises (#2091).
-          this.pendingCleanupFailure = cleanupFailureFromError(cleanupError);
-        },
-        onEmptyTranslate: () => {
-          const { channel } = cleanup.log || {};
-          logger.warn("Translation step returned empty text, keeping previous text", {}, channel);
-          this.notifyTranslationFallback("failed");
-        },
-        // No fallback toast here: an echoed translation usually means the dictation was
-        // already in the target language, which the current app treats as silent success.
-        onUnchangedTranslate: () => {
-          const { channel } = cleanup.log || {};
-          logger.warn("Translation step returned unchanged text, keeping source text", {}, channel);
-        },
-      });
-      throwIfRecordingCancelled(wasCancelled);
-      this.translationApplied = chainResult.translated;
-      return { ...chainResult, scriptHandled: scriptHandled && chainResult.cleanupRetained };
-    } catch (translateError) {
-      throwIfRecordingCancelled(wasCancelled);
-      // Translate step threw: raw text is still pasted by the caller. Surface the failure.
-      this.notifyTranslationFallback("failed", translateError);
-      throw translateError;
-    }
+    this.pendingCleanupFailure = null;
+    return extras;
   }
 
   // Runs wherever a dictation's route is decided, with the reachability that
   // decision used. The notice reaches the user through the result extras.
   _noteCleanupRoute(settings, { kind, cleanupReachable }) {
-    if (
-      settings.useCleanupModel &&
-      !cleanupReachable &&
-      (kind === "skip" || kind === "translation")
-    ) {
+    if (settings.useCleanupModel && !cleanupReachable && kind === "skip") {
       const managed = getManagedScopeResolution("dictationCleanup", settings.enterpriseSetupMode);
       if (managed.kind === "error") {
         this.pendingCleanupFailure ??= { ...cleanupFailureFromError(managed), surface: "llm" };
@@ -3875,11 +3219,7 @@ class AudioManager {
       }
     }
     const { forget, notice } = cleanupUnconfiguredNotice(this._shownCleanupSetupKey, {
-      // A translation runs its cleanup step first, so a blocked one is skipped too.
-      skipped:
-        kind === "skip" ||
-        (kind === "translation" &&
-          !!settings.policyBlockedLocalScopes?.includes("dictationCleanup")),
+      skipped: kind === "skip",
       cleanupReachable,
       settings,
     });
@@ -3908,23 +3248,18 @@ class AudioManager {
   }
 
   async processTranscription(text, source, wasCancelled = neverCancelled, options = {}) {
-    try {
-      let scriptHandled = false;
-      const result = await this.processTranscriptionCore(text, source, wasCancelled, {
-        ...options,
-        onScriptHandled: () => {
-          scriptHandled = true;
-        },
-      });
-      if (wasCancelled()) return result;
-      return this.finalizeChineseScript(result, getSettings(), {
-        afterCleanup: scriptHandled,
-        transcriptLanguage: options.transcriptLanguage,
-      });
-    } catch (error) {
-      attachTranscript(error, text);
-      throw error;
-    }
+    let scriptHandled = false;
+    const result = await this.processTranscriptionCore(text, source, wasCancelled, {
+      ...options,
+      onScriptHandled: () => {
+        scriptHandled = true;
+      },
+    });
+    if (wasCancelled()) return result;
+    return this.finalizeChineseScript(result, getSettings(), {
+      afterCleanup: scriptHandled,
+      transcriptLanguage: options.transcriptLanguage,
+    });
   }
 
   async processTranscriptionCore(
@@ -3960,13 +3295,10 @@ class AudioManager {
       typeof window !== "undefined" && window.localStorage ? getAgentName() : "OpenWhispr";
 
     // A provider that cleaned the transcript itself (AssemblyAI Dictation) can
-    // stand in for the cleanup step. Voice-assistant commands and translation
-    // still take the verbatim transcript below.
+    // stand in for the cleanup step.
     const providerCleanedText = typeof cleanedText === "string" ? cleanedText.trim() : "";
     if (
       providerCleanedText &&
-      !this.voiceAgentRequested &&
-      !this.translationRequested &&
       providerCleanupStandsIn(settings, {
         cleanupReachable,
         providerLlmAllowed: canUseAssemblyAiRewrite(),
@@ -3984,21 +3316,15 @@ class AudioManager {
       logger.logReasoning("PROVIDER_CLEANUP_USED", { source });
       return providerCleanedText;
     }
-    if (
-      !cleanupReachable &&
-      !(this.translationRequested && translationChainReachable(settings)) &&
-      // A voice-assistant command always routes: standalone commands go to the
-      // assistant, which reports a missing model in-conversation.
-      !this.voiceAgentRequested
-    ) {
+    if (!cleanupReachable) {
       logger.logReasoning("REASONING_SKIPPED", {
-        reason: "No cleanup or dictation-agent model available",
+        reason: "No cleanup model available",
       });
       this._noteCleanupRoute(settings, { kind: "skip", cleanupReachable });
       return normalizedText;
     }
 
-    const useReasoning = this.voiceAgentRequested || (await this.isReasoningAvailable());
+    const useReasoning = await this.isReasoningAvailable();
     if (wasCancelled()) return normalizedText;
 
     logger.logReasoning("REASONING_CHECK", {
@@ -4007,7 +3333,7 @@ class AudioManager {
       cleanupProvider,
       agentName,
     });
-    // Nothing can run cleanup although the assistant could, so no route is decided.
+    // Nothing can run cleanup, so no route is decided.
     if (!useReasoning) {
       this._noteCleanupRoute(settings, { kind: "skip", cleanupReachable });
       if (cleanupReachable) this._noteMissingCleanupKey(settings);
@@ -4016,54 +3342,18 @@ class AudioManager {
     if (useReasoning) {
       let route;
       try {
-        const screenContext = this.voiceAgentRequested ? await this.consumeScreenContext() : null;
-        if (wasCancelled()) return normalizedText;
         route = resolveReasoningRoute(
           normalizedText,
           settings,
           agentName,
-          this.voiceAgentRequested,
-          this.translationRequested,
-          screenContext,
           undefined,
           transcriptLanguage
         );
-        if (this.translationRequested && route.kind !== "translation") {
-          this.notifyTranslationFallback("unreachable");
-        }
         this._noteCleanupRoute(settings, route);
         if (route.kind === "skip") return normalizedText;
 
-        if (route.kind === "translation") {
-          const { text: translatedText, scriptHandled } = await this.runTranslationChain({
-            text: normalizedText,
-            settings,
-            agentName,
-            route,
-            wasCancelled,
-            cleanup: {
-              mode: isCloud ? "cloudReason" : "model",
-              model: cleanupModel,
-              log: { level: "warn", channel: "notes", extra: { source } },
-            },
-          });
-
-          logger.logReasoning("REASONING_SUCCESS", {
-            resultLength: translatedText.length,
-            resultPreview:
-              translatedText.substring(0, 100) + (translatedText.length > 100 ? "..." : ""),
-            processingTime: new Date().toISOString(),
-          });
-
-          if (scriptHandled) onScriptHandled?.();
-          return translatedText;
-        }
-
-        const targetModel = route.kind === "agent" ? route.model : cleanupModel;
-        const reasoningConfig =
-          route.kind === "cleanup"
-            ? { ...route.config, toneStyle: await this.consumeToneStyle() }
-            : route.config;
+        const targetModel = cleanupModel;
+        const reasoningConfig = { ...route.config, toneStyle: await this.consumeToneStyle() };
 
         logger.logReasoning("SENDING_TO_REASONING", {
           preparedTextLength: normalizedText.length,
@@ -4073,25 +3363,13 @@ class AudioManager {
           disableThinking: reasoningConfig?.disableThinking,
         });
 
-        const result =
-          route.kind === "agent"
-            ? await this.processAgentCommand(
-                normalizedText,
-                targetModel,
-                agentName,
-                {
-                  ...reasoningConfig,
-                  requiresAgent: true,
-                },
-                wasCancelled
-              )
-            : await this.processWithReasoningModel(
-                normalizedText,
-                targetModel,
-                agentName,
-                reasoningConfig,
-                { wasCancelled, onScriptHandled }
-              );
+        const result = await this.processWithReasoningModel(
+          normalizedText,
+          targetModel,
+          agentName,
+          reasoningConfig,
+          { wasCancelled, onScriptHandled }
+        );
 
         logger.logReasoning("REASONING_SUCCESS", {
           resultLength: result.length,
@@ -4102,7 +3380,6 @@ class AudioManager {
         // A blank reply must not wipe the dictation — keep the transcript (#1616).
         return hasTextContent(result) ? result : normalizedText;
       } catch (error) {
-        if (error.selectionEditFatal) throw error;
         if (wasCancelled()) return normalizedText;
         logger.logReasoning("REASONING_FAILED", {
           error: error.message,
@@ -4111,7 +3388,6 @@ class AudioManager {
         });
         logger.warn("Reasoning failed", { source, error: error.message }, "notes");
         if (route?.kind === "cleanup") this.pendingCleanupFailure = cleanupFailureFromError(error);
-        if (route?.kind === "agent") this._notifyAgentReasoningFailed();
       }
     }
 
@@ -4316,9 +3592,8 @@ class AudioManager {
       opts.analyticsOccurredAt = analyticsOccurredAt.toISOString();
       opts.localDate = localDateKey(analyticsOccurredAt);
     }
-    // Only cloud cleanup writes a combined STT log; translation alone does not.
-    // A voice assistant recording never runs cleanup, so this upload is its log.
-    if (settings.useCleanupModel && isCloudCleanup && !this.voiceAgentRequested) {
+    // Only cloud cleanup writes a combined STT log.
+    if (settings.useCleanupModel && isCloudCleanup) {
       opts.sendLogs = "false";
     }
 
@@ -4363,20 +3638,8 @@ class AudioManager {
     if (processedText) {
       const reasoningStart = performance.now();
       const agentName = getAgentName();
-      const screenContext = this.voiceAgentRequested ? await this.consumeScreenContext() : null;
       throwIfRecordingCancelled(wasCancelled, rawText);
-      const route = resolveReasoningRoute(
-        processedText,
-        settings,
-        agentName,
-        this.voiceAgentRequested,
-        this.translationRequested,
-        screenContext,
-        result.sttLanguage
-      );
-      if (this.translationRequested && route.kind !== "translation") {
-        this.notifyTranslationFallback("unreachable");
-      }
+      const route = resolveReasoningRoute(processedText, settings, agentName, result.sttLanguage);
       this._noteCleanupRoute(settings, route);
       // A cancelled upload can still resolve after the next dictation started;
       // reading the tone then would take that dictation's app.
@@ -4384,19 +3647,7 @@ class AudioManager {
         route.kind === "cleanup" && !wasCancelled() ? await this.consumeToneStyle() : null;
 
       try {
-        if (route.kind === "agent") {
-          const reasoned = await this.processAgentCommand(
-            processedText,
-            route.model,
-            agentName,
-            {
-              ...route.config,
-              requiresAgent: true,
-            },
-            wasCancelled
-          );
-          if (hasTextContent(reasoned)) processedText = reasoned;
-        } else if (route.kind === "cleanup" && isCloudCleanup) {
+        if (route.kind === "cleanup" && isCloudCleanup) {
           const customPrompt = this.getCustomPrompt();
           const context = this.getEffectiveCleanupLanguageContext(settings);
           const reasonResult = await withSessionRefresh(async () => {
@@ -4454,48 +3705,8 @@ class AudioManager {
             );
             if (hasTextContent(reasoned)) processedText = reasoned;
           }
-        } else if (route.kind === "translation") {
-          const chainResult = await this.runTranslationChain({
-            text: processedText,
-            settings,
-            agentName,
-            route,
-            wasCancelled,
-            cleanup: isCloudCleanup
-              ? {
-                  mode: "cloudReason",
-                  meta: {
-                    streamingFallbackReason,
-                    orukeetLanguageRouting: metadata.orukeetLanguageRouting,
-                    orukeetCleanup: metadata.orukeetCleanup,
-                    ...detectedLanguageFields,
-                    sttProvider: result.sttProvider,
-                    sttModel: result.sttModel,
-                    sttProcessingMs: result.sttProcessingMs,
-                    sttWordCount: result.sttWordCount,
-                    sttLanguage: result.sttLanguage,
-                    audioDurationMs: result.audioDurationMs,
-                    audioSizeBytes,
-                    audioFormat,
-                  },
-                  log: { level: "error", channel: "transcription" },
-                }
-              : {
-                  mode: "model",
-                  model: getEffectiveCleanupModel(),
-                  log: { level: "error", channel: "transcription" },
-                },
-          });
-          processedText = resolveTranslatedText(processedText, chainResult);
-          scriptHandled = chainResult.scriptHandled;
         }
       } catch (reasonError) {
-        if (reasonError.selectionEditFatal) {
-          // Cloud already recorded this transcription under its client id; the
-          // failed entry reuses it so a later retry syncs onto the same row.
-          attachTranscript(reasonError, rawText, result.clientTranscriptionId);
-          throw reasonError;
-        }
         if (!wasCancelled()) {
           logger.error(
             "Cloud reasoning failed, using raw transcription",
@@ -4505,7 +3716,6 @@ class AudioManager {
           if (route.kind === "cleanup") {
             this.pendingCleanupFailure = cleanupFailureFromError(reasonError);
           }
-          if (route.kind === "agent") this._notifyAgentReasoningFailed();
         }
       }
       timings.reasoningProcessingDurationMs = Math.round(performance.now() - reasoningStart);
@@ -5119,9 +4329,6 @@ class AudioManager {
         isTranscriptionPolicyRefusal(error)
       )
         throw error;
-      if (error.selectionEditFatal) {
-        throw error;
-      }
       if (error.message === "No audio detected" || error.code === "NO_SPEECH_DETECTED") {
         throw error;
       }
@@ -5215,9 +4422,6 @@ class AudioManager {
           if (fallbackError.name === "AbortError") throw fallbackError;
           if (isTranscriptionPolicyRefusal(fallbackError)) throw fallbackError;
           if (fallbackError.code === DICTIONARY_ECHO_CODE) throw fallbackError;
-          if (fallbackError.selectionEditFatal) {
-            throw fallbackError;
-          }
           const wrapped = new Error(
             `OpenAI API failed: ${error.message}. Local fallback also failed: ${fallbackError.message}`
           );
@@ -5339,7 +4543,7 @@ class AudioManager {
   }
 
   async _beginActivationCapture() {
-    if (this._activationCapture || this.voiceAgentRequested) return true;
+    if (this._activationCapture) return true;
     const generation = this._activationCaptureGeneration ?? 0;
     try {
       const id = await window.electronAPI?.beginActivationCapture?.();
@@ -5367,10 +4571,7 @@ class AudioManager {
 
   async _completeActivationCapture(id, result) {
     if (!id) return;
-    const words =
-      result?.success && !result.assistantConversation && !result.selectionEdit
-        ? countSpokenWords(result.rawText)
-        : 0;
+    const words = result?.success ? countSpokenWords(result.rawText) : 0;
     try {
       await window.electronAPI?.finishActivationCapture?.(id, words);
     } catch {
@@ -5379,15 +4580,11 @@ class AudioManager {
   }
 
   // The dashboard's first-200-words fact, by the activation capture's rule:
-  // the original words before cleanup, never an assistant command or a
-  // selection edit. Neither awaited nor allowed to throw, so it can't hold up
-  // or break the paste.
+  // the original words before cleanup. Neither awaited nor allowed to throw, so
+  // it can't hold up or break the paste.
   _recordDictationCompleted(result) {
     try {
-      const words =
-        result?.success && !result.assistantConversation && !result.selectionEdit
-          ? countSpokenWords(result.rawText)
-          : 0;
+      const words = result?.success ? countSpokenWords(result.rawText) : 0;
       if (words === 0 || !result.clientTranscriptionId) return;
       void window.electronAPI
         ?.recordDictationCompleted?.({
@@ -5440,7 +4637,6 @@ class AudioManager {
     try {
       const result = await window.electronAPI.saveTranscription(text, rawText, {
         clientTranscriptionId: eventId,
-        routeKind: this.translationRequested ? "translation" : null,
         analyticsOccurredAt: occurredAt.toISOString(),
       });
       if (result?.id) syncService.debouncedPush("transcription", result.id);
@@ -5499,7 +4695,6 @@ class AudioManager {
           status: "failed",
           errorMessage,
           errorCode,
-          routeKind: this.translationRequested ? "translation" : null,
           ...(clientTranscriptionId ? { clientTranscriptionId } : {}),
           ...(metadata?.analyticsOccurredAt
             ? { analyticsOccurredAt: metadata.analyticsOccurredAt }
@@ -5567,7 +4762,6 @@ class AudioManager {
     try {
       const result = await window.electronAPI.saveTranscription("", null, {
         status: "discarded",
-        routeKind: this.translationRequested ? "translation" : null,
         ...(analyticsOccurredAt ? { analyticsOccurredAt } : {}),
       });
       if (!result?.id) return;
@@ -5777,14 +4971,7 @@ class AudioManager {
     return this.sttConfig.dictation?.mode === "streaming";
   }
 
-  getPipelineCleanupOptions(
-    settings,
-    {
-      voiceAgentRequested = this.voiceAgentRequested,
-      translationRequested = this.translationRequested,
-      appCategory = null,
-    } = {}
-  ) {
+  getPipelineCleanupOptions(settings, { appCategory = null } = {}) {
     const hasPipeline =
       this.sttConfig?.orukeetPipeline === "gemma12" ||
       this.sttConfig?.geminiPipeline === "gemma12" ||
@@ -5795,9 +4982,7 @@ class AudioManager {
       settings.cloudTranscriptionMode !== "openwhispr" ||
       !settings.useCleanupModel ||
       !isCloudCleanupMode() ||
-      !isLlmSelectionAllowed(usePolicyStore.getState(), { mode: "openwhispr" }) ||
-      voiceAgentRequested ||
-      translationRequested
+      !isLlmSelectionAllowed(usePolicyStore.getState(), { mode: "openwhispr" })
     )
       return undefined;
     return {
@@ -5835,7 +5020,6 @@ class AudioManager {
               settings,
               language: settings.preferredLanguage,
               keyterms: this.getKeyterms(),
-              voiceAgentRequested: this.voiceAgentRequested,
               // Warmup runs while idle, so the socket is for an ordinary
               // dictation into the app the last start learned in time (Tone &
               // Style). With no app known, a start whose cleanup takes a tone
@@ -5844,8 +5028,6 @@ class AudioManager {
                 this.cleanupTakesTone(settings) && !this.lastToneAppCategory
                   ? undefined
                   : this.getPipelineCleanupOptions(settings, {
-                      voiceAgentRequested: false,
-                      translationRequested: false,
                       appCategory: this.lastToneAppCategory,
                     }),
             })
@@ -6456,7 +5638,6 @@ class AudioManager {
             this._activeStreamingConfig?.sarvamInputLanguage ??
             this.getEffectiveSttLanguage(streamingSettings),
           keyterms: this.getKeyterms(),
-          voiceAgentRequested: this.voiceAgentRequested,
           pipelineOptions: this._activePipelineOptions,
         });
         // Decided from the credentials this session opens with, so a mode
@@ -6835,12 +6016,8 @@ class AudioManager {
     window.electronAPI?.cancelCloudTranscription?.();
     this._activeTranscriptionAbortController?.abort();
     this._activeTranscriptionAbortController = null;
-    this.pendingSelectionEdit = null;
-    this.pendingAssistantConversation = null;
     this.pendingCleanupFailure = null;
-    this.screenContextPromise = null;
     this.toneStylePromise = null;
-    this.selectionCapturePromise = null;
   }
 
   async cancelStreamingRecording() {
@@ -7372,48 +6549,23 @@ class AudioManager {
     let usedCloudReasoning = false;
     let combinedCleanup = false;
     let scriptHandled = false;
-    // The Cloud batch path already ran its own cleanup, agent or translation.
+    // The Cloud batch path already ran its own cleanup.
     if (finalText && !usedBatchFallback) {
       const reasoningStart = performance.now();
       const agentName = getAgentName();
-      const screenContext = this.voiceAgentRequested ? await this.consumeScreenContext() : null;
-      if (wasCancelled()) return keepFencedTranscript();
       const route = resolveReasoningRoute(
         finalText,
         stSettings,
         agentName,
-        this.voiceAgentRequested,
-        this.translationRequested,
-        screenContext,
         streamingSttLanguage,
         transcriptLanguage
       );
-      if (this.translationRequested && route.kind !== "translation") {
-        this.notifyTranslationFallback("unreachable");
-      }
       this._noteCleanupRoute(stSettings, route);
       const isCloudCleanup = isCloudCleanupMode();
       const toneStyle = route.kind === "cleanup" ? await this.consumeToneStyle() : null;
 
       try {
-        if (route.kind === "agent") {
-          const reasoned = await this.processAgentCommand(
-            finalText,
-            route.model,
-            agentName,
-            {
-              ...route.config,
-              requiresAgent: true,
-            },
-            wasCancelled
-          );
-          if (hasTextContent(reasoned)) finalText = reasoned;
-          logger.info(
-            "Streaming dictation-agent complete",
-            { reasoningDurationMs: Math.round(performance.now() - reasoningStart) },
-            "streaming"
-          );
-        } else if (route.kind === "cleanup" && isCloudCleanup) {
+        if (route.kind === "cleanup" && isCloudCleanup) {
           const customPrompt = this.getCustomPrompt();
           const context = this.getEffectiveCleanupLanguageContext(stSettings, transcriptLanguage);
           // ASR finished but the combined cleanup didn't: paste the raw text, as
@@ -7504,58 +6656,9 @@ class AudioManager {
               "streaming"
             );
           }
-        } else if (route.kind === "translation") {
-          const chainResult = await this.runTranslationChain({
-            text: finalText,
-            settings: stSettings,
-            agentName,
-            route,
-            wasCancelled,
-            cleanup: isCloudCleanup
-              ? {
-                  mode: "cloudReason",
-                  meta: {
-                    sttProvider: providerName,
-                    sttModel: streamingSttModel,
-                    sttProcessingMs: streamingSttProcessingMs,
-                    sttWordCount: streamingSttWordCount,
-                    sttLanguage: streamingSttLanguage,
-                    ...detectedLanguageFields,
-                    ...uncombinedTelemetry,
-                    audioDurationMs: durationSeconds
-                      ? Math.round(durationSeconds * 1000)
-                      : undefined,
-                    audioSizeBytes: streamingAudioBytesSent || undefined,
-                    audioFormat: "linear16",
-                  },
-                  log: { level: "error", channel: "streaming" },
-                }
-              : {
-                  mode: "model",
-                  model: getEffectiveCleanupModel(),
-                  log: { level: "error", channel: "streaming" },
-                },
-          });
-          finalText = resolveTranslatedText(finalText, chainResult);
-          scriptHandled = chainResult.scriptHandled;
-          usedCloudReasoning = chainResult.usedCloudReasoning || usedCloudReasoning;
         }
       } catch (reasonError) {
         if (wasCancelled()) return keepFencedTranscript();
-        if (reasonError.selectionEditFatal) {
-          this.pendingSelectionEdit = null;
-          attachTranscript(reasonError, rawStreamingText);
-          delivery.resultHandled = this.saveFailedTranscription(
-            reasonError.message,
-            reasonError.code || null,
-            { durationSeconds, analyticsOccurredAt: analyticsOccurredAt.toISOString() },
-            { transcript: reasonError.transcript }
-          );
-          this.onError?.(transcriptionFailureOutcome(reasonError).report);
-          this.isProcessing = false;
-          this.onStateChange?.({ isRecording: false, isProcessing: false, isStreaming: false });
-          return false;
-        }
         logger.error(
           "Streaming reasoning failed, using raw text",
           { error: reasonError.message },
@@ -7564,7 +6667,6 @@ class AudioManager {
         if (route.kind === "cleanup") {
           this.pendingCleanupFailure = cleanupFailureFromError(reasonError);
         }
-        if (route.kind === "agent") this._notifyAgentReasoningFailed();
       }
       if (wasCancelled()) return keepFencedTranscript();
     }
@@ -7719,8 +6821,6 @@ class AudioManager {
       const completion = {
         success: true,
         rawText: batchFallbackResult?.rawText ?? rawStreamingText,
-        assistantConversation: this.pendingAssistantConversation,
-        selectionEdit: this.pendingSelectionEdit,
       };
       await this._completeActivationCapture(delivery.activationCapture, completion);
       if (wasCancelled()) return keepFencedTranscript();
@@ -7808,7 +6908,7 @@ class AudioManager {
         "Streaming total processing",
         {
           totalProcessingMs: Math.round(tBeforePaste - t0),
-          hasReasoning: stSettings.useCleanupModel || stSettings.useDictationAgent,
+          hasReasoning: stSettings.useCleanupModel,
         },
         "streaming"
       );
@@ -7838,11 +6938,7 @@ class AudioManager {
 
   shouldShowPreviewCleanupState() {
     const settings = getSettings();
-    return (
-      !!settings.useCleanupModel ||
-      !!settings.useDictationAgent ||
-      (this.translationRequested && !!settings.useDictationTranslation)
-    );
+    return !!settings.useCleanupModel;
   }
 
   async cleanupPreview(options = {}) {

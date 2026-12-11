@@ -46,27 +46,6 @@ async function loadAudioManager(t) {
         export const isCloudTranslationMode = () => false;
         export const selectResolvedLLMConfig = () => ({ model: "cleanup-model" });
       `,
-      "/dictationAgentInference": `
-        export const resolveDictationAgentInference = () => ({
-          reachable: false,
-          model: "",
-          displayProvider: "none",
-          config: {},
-        });
-        export const resolveDictationAgentVisionInference = () => ({
-          active: false,
-          model: "",
-          config: {},
-        });
-      `,
-      "/dictationTranslationInference": `
-        export const resolveDictationTranslationInference = () => ({
-          reachable: false,
-          model: "",
-          displayProvider: "none",
-          config: {},
-        });
-      `,
       "/config/prompts": `
         export const resolvePrompt = () => "agent prompt";
         export const appendScreenContextSuffix = (prompt) => prompt;

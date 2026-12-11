@@ -11,7 +11,6 @@ const assert = require("node:assert/strict");
 
 const loadRouting = () => import("../../src/helpers/dictationStreamingRouting.js");
 const loadTokens = () => import("../../src/helpers/realtimeTokenProviders.js");
-const loadMeeting = () => import("../../src/helpers/meetingStreamingProviders.js");
 
 // Keys of audioManager's STREAMING_PROVIDERS channel-binding table. audioManager
 // imports window APIs so it can't load under node:test; this list is the
@@ -344,18 +343,6 @@ test("options: tinfoil-realtime keeps its always-on preview (#1120)", async () =
   });
 });
 
-test("tinfoil realtime does not request the main-side preview for a voice-assistant recording", async () => {
-  const { buildStreamingSessionOptions } = await loadRouting();
-  const options = buildStreamingSessionOptions({
-    providerName: "tinfoil-realtime",
-    settings: { cloudTranscriptionModel: "m", cloudTranscriptionMode: "byok" },
-    language: "en",
-    keyterms: [],
-    voiceAgentRequested: true,
-  });
-  assert.equal(options.preview, undefined);
-});
-
 test("options: corti carries environment and tenant; auto language is omitted", async () => {
   const { buildStreamingSessionOptions } = await loadRouting();
   const options = buildStreamingSessionOptions({
@@ -397,21 +384,6 @@ test("closure: shared-channel dictation providers have token entries under their
       typeof REALTIME_TOKEN_PROVIDERS[provider],
       "function",
       `${provider} reaches fetchRealtimeToken but has no token entry`
-    );
-  }
-});
-
-test("closure: every personal meeting provider has a token entry", async () => {
-  const { REALTIME_TOKEN_PROVIDERS } = await loadTokens();
-  const { ALLOWED_MEETING_PROVIDERS } = await loadMeeting();
-  for (const provider of ALLOWED_MEETING_PROVIDERS) {
-    // Local, self-hosted HTTP batch, and enterprise profiles open no token-minted socket.
-    if (provider === "local" || provider === "self-hosted" || provider === "enterprise-realtime")
-      continue;
-    assert.equal(
-      typeof REALTIME_TOKEN_PROVIDERS[provider],
-      "function",
-      `${provider} is meeting-allowed but has no token entry`
     );
   }
 });

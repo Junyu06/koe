@@ -10,7 +10,6 @@ const { spawnSync } = require("node:child_process");
 // nothing — each entry needs a child process with no loader hooks (#1908).
 const MAIN_PROCESS_ESM_ENTRIES = [
   "src/helpers/transcriptionRoute.ts",
-  "src/helpers/markdownToPlainText.ts",
 ];
 
 const repoRoot = path.resolve(__dirname, "../..");

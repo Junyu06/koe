@@ -72,9 +72,8 @@ async function createRouterHarness(t, initialStorage = {}) {
       `,
       "/lib/auth": `export async function signOut() {}`,
       "/components/ui/button": `export function Button({ children }) { return children; }`,
-      "/utils/windowContext.ts": `export const isControlPanelWindow = () => true; export const isAgentWindow = () => false;`,
+      "/utils/windowContext.ts": `export const isControlPanelWindow = () => true;`,
       "/components/ControlPanel.tsx": `export default function ControlPanel() { return "control-panel"; }`,
-      "/components/agent/AgentWindow.tsx": `export default function AgentWindow() { return null; }`,
       "/services/SyncService.js": `export const syncService = { startAutoSync() {} };`,
       // Keep the flow's real persistence hook: OAuth reloads depend on its markers.
       "/components/OnboardingFlow.tsx": `
@@ -119,21 +118,6 @@ async function createRouterHarness(t, initialStorage = {}) {
     noteFilesRequests,
   };
 }
-
-test("the control panel requests note-file recovery once device policy is ready", async (t) => {
-  const { noteFilesRequests, policy, render } = await createRouterHarness(t, {
-    noteFilesEnabled: "true",
-    noteFilesPath: "/tmp/note-exports",
-  });
-  policy.deviceReady = false;
-  await render();
-  assert.deepEqual(noteFilesRequests, []);
-
-  policy.deviceReady = true;
-  await render();
-  await render();
-  assert.deepEqual(noteFilesRequests, [[true, "/tmp/note-exports", { startup: true }]]);
-});
 
 test("required first sign-in preserves onboarding across the OAuth reload", async (t) => {
   const { container, storage, flow, render, reloadAfterSignIn } = await createRouterHarness(t);

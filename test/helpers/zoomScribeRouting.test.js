@@ -36,17 +36,6 @@ test("Zoom Scribe is not a managed streaming provider", async () => {
   assert.notEqual(providerName, "zoom-realtime");
 });
 
-test("Zoom Scribe is offered for and accepted by Note Recording", async () => {
-  const meeting = await import("../../src/helpers/meetingStreamingProviders.js");
-  const routingMeeting = await import("../../src/helpers/meetingTranscriptionRouting.js");
-  const { ZoomScribeStreaming } = require("../../src/helpers/zoomScribeStreaming.js");
-  const { filterMeetingStreamingProviders, MEETING_STREAMING_PROVIDER_IDS } = routingMeeting;
-  assert.equal(MEETING_STREAMING_PROVIDER_IDS.includes("zoom"), true);
-  assert.equal(meeting.ALLOWED_MEETING_PROVIDERS.has("zoom-realtime"), true);
-  assert.equal(meeting.STREAMING_CLIENT_BY_PROVIDER["zoom-realtime"], ZoomScribeStreaming);
-  assert.equal(filterMeetingStreamingProviders([{ id: "zoom", models: [] }]).length, 1);
-});
-
 test("the Note Recording picker lists Zoom Scribe's streaming models", async () => {
   const { getMeetingStreamingTranscriptionProviders } =
     await import("../../src/models/ModelRegistry.ts");

@@ -10,9 +10,9 @@ const aliases = {
   intelligence: ["llms", "dictationCleanup"],
   aiModels: ["llms", "dictationCleanup"],
   prompts: ["llms", "dictationCleanup"],
-  dictationAgent: ["llms", "dictationAgent"],
-  agentMode: ["llms", "chatIntelligence"],
-  agentConfig: ["llms", "chatIntelligence"],
+  dictationAgent: ["llms", "dictationCleanup"],
+  agentMode: ["llms", "dictationCleanup"],
+  agentConfig: ["llms", "dictationCleanup"],
   softwareUpdates: ["system", null],
   developer: ["system", null],
   privacy: ["privacyData", null],
@@ -59,13 +59,9 @@ test("aliases, help section, repeated requests, plain opens and close reset have
 test("onNamedNavigation fires for named opens and not for plain opens", (t) => {
   installBrowserGlobals(t);
   let namedNavigations = 0;
-  const navigation = createSettingsNavigationStore(
-    undefined,
-    () => true,
-    () => {
-      namedNavigations++;
-    }
-  );
+  const navigation = createSettingsNavigationStore(undefined, () => {
+    namedNavigations++;
+  });
   navigation.getState().openSettings();
   assert.equal(namedNavigations, 0);
   navigation.getState().openSettings("privacyData");
@@ -129,27 +125,6 @@ test("construction is write-free, preferences hydrate on first visit and clicks 
     null,
     "closed-owner tab action cannot restore live state"
   );
-});
-
-test("hidden agent policy fallback is sticky, including when persistence fails", (t) => {
-  const { storage } = installBrowserGlobals(t);
-  let allowed = true;
-  const navigation = createSettingsNavigationStore("dictationAgent", () => allowed);
-  navigation.getState().openSettings("general");
-  storage.setItem = () => {
-    throw new Error("storage unavailable");
-  };
-  allowed = false;
-  navigation.getState().reconcilePolicy();
-  assert.equal(navigation.getState().section, "general", "policy cannot steal the visible page");
-  assert.equal(navigation.getState().llmTab, "dictationCleanup");
-  allowed = true;
-  navigation.getState().reconcilePolicy();
-  navigation.getState().openSettings("llms");
-  assert.equal(navigation.getState().llmTab, "dictationCleanup");
-  allowed = false;
-  navigation.getState().openSettings("agentMode");
-  assert.equal(navigation.getState().llmTab, "dictationCleanup");
 });
 
 test("scoped hosts cannot leak selected tabs, close state or actions into another host", (t) => {

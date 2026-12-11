@@ -52,7 +52,7 @@ test("ReasoningService entry points enforce the org policy", async (t) => {
     });
   };
 
-  await t.test("blocked local models never reach inference or streaming dispatch", async () => {
+  await t.test("blocked local models never reach inference dispatch", async () => {
     setPolicy({ llmModes: ["local", "openwhispr"] });
     usePolicyStore.setState({
       policy: {
@@ -69,14 +69,6 @@ test("ReasoningService entry points enforce the org policy", async (t) => {
     await assert.rejects(reasoningService.processText("hi", model, null, { provider: "qwen" }), {
       code: "POLICY_MODEL_BLOCKED",
     });
-    await assert.rejects(
-      reasoningService
-        .processTextStreaming([{ role: "user", content: "hi" }], model, "qwen", {
-          systemPrompt: "s",
-        })
-        .next(),
-      { code: "POLICY_MODEL_BLOCKED" }
-    );
     assert.equal(dispatch.mock.callCount(), 0);
   });
 
@@ -159,39 +151,6 @@ test("ReasoningService entry points enforce the org policy", async (t) => {
       });
     }
   );
-
-  await t.test(
-    "streaming chat rejects before any dispatch when the agent is disabled",
-    async () => {
-      setPolicy({ agentEnabled: false, llmModes: ["providers"], llmByokProviders: ["openai"] });
-      const stream = reasoningService.processTextStreaming(
-        [{ role: "user", content: "hi" }],
-        "gpt-4.1",
-        "openai",
-        { systemPrompt: "s" }
-      );
-      await assert.rejects(stream.next(), { message: AGENT_RESTRICTED });
-    }
-  );
-
-  await t.test("agent streaming rejects a policy-blocked provider mode", async () => {
-    setPolicy({ llmModes: ["self-hosted"], llmByokProviders: [] });
-    const stream = reasoningService.processTextStreamingAI(
-      [{ role: "user", content: "hi" }],
-      "gpt-4.1",
-      "openai",
-      { systemPrompt: "s" }
-    );
-    await assert.rejects(stream.next(), { message: REASONING_RESTRICTED });
-  });
-
-  await t.test("cloud agent streaming enforces the openwhispr mode", async () => {
-    setPolicy({ llmModes: ["providers"], llmByokProviders: ["openai"] });
-    const stream = reasoningService.processTextStreamingCloud([{ role: "user", content: "hi" }], {
-      systemPrompt: "s",
-    });
-    await assert.rejects(stream.next(), { message: REASONING_RESTRICTED });
-  });
 
   await t.test("managed Custom endpoints fail closed before inference dispatch", async () => {
     setPolicy({ llmModes: ["providers"], llmByokProviders: ["custom"] });
@@ -403,23 +362,6 @@ test("ReasoningService entry points enforce the org policy", async (t) => {
             reasoningService.processText("hi", "custom-model", null, { lanUrl }),
             { message: HTTPS_REQUIRED }
           );
-
-          const textStream = reasoningService.processTextStreaming(
-            [{ role: "user", content: "hi" }],
-            "custom-model",
-            "custom",
-            { systemPrompt: "s", lanUrl }
-          );
-          await assert.rejects(textStream.next(), { message: HTTPS_REQUIRED });
-
-          const toolStream = reasoningService.processTextStreamingAI(
-            [{ role: "user", content: "hi" }],
-            "custom-model",
-            "custom",
-            { systemPrompt: "s", lanUrl },
-            {}
-          );
-          await assert.rejects(toolStream.next(), { message: HTTPS_REQUIRED });
         }
 
         assert.equal(fetchCalls, 0);

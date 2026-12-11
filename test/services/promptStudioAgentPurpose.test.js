@@ -38,8 +38,8 @@ test("Prompt Studio tests are request-local, normalize default prompt to empty o
     }
   );
 
-  for (const kind of ["cleanup", "dictationAgent", "translate"]) {
-    for (const action of kind === "cleanup" ? ["different", "failure"] : ["different"]) {
+  for (const kind of ["cleanup"]) {
+    for (const action of ["different", "failure"]) {
       await t.test(`${kind}: ${action}`, async (subtest) => {
         subtest.after(async () => {
           await React.act(async () => observed.pending?.resolve("settled"));
@@ -64,27 +64,14 @@ test("Prompt Studio tests are request-local, normalize default prompt to empty o
           "a simultaneous ordinary request still resolves the saved prompt"
         );
         const config = observed.calls.at(-1)[3];
-        if (kind === "cleanup") {
-          assert.equal(config.cleanupPrompt, draft);
-          assert.equal(
-            config.systemPrompt,
-            undefined,
-            "cleanup must not become an agent-style request"
-          );
-          assert.equal(config.inferenceScope, "dictationCleanup");
-          assert.equal(config.disableThinking, true);
-        } else {
-          assert.match(config.systemPrompt, /Test Whisper/);
-          assert.match(config.systemPrompt, /OpenWhispr/);
-          if (kind === "dictationAgent") {
-            assert.equal(config.requiresAgent, true, "agent policy enforcement stays enabled");
-            assert.equal(config.inferenceScope, "dictationAgent");
-            assert.match(config.systemPrompt, /French|français/i);
-          } else {
-            assert.match(config.systemPrompt, /Spanish/);
-            assert.equal(config.inferenceScope, "dictationTranslation");
-          }
-        }
+        assert.equal(config.cleanupPrompt, draft);
+        assert.equal(
+          config.systemPrompt,
+          undefined,
+          "cleanup must not become an agent-style request"
+        );
+        assert.equal(config.inferenceScope, "dictationCleanup");
+        assert.equal(config.disableThinking, true);
         await click("promptStudio.tabs.customize");
         const saved = action === "different" ? "Different saved text" : draft;
         await React.act(async () => observed.edit.onChange({ target: { value: saved } }));
@@ -105,7 +92,7 @@ test("Prompt Studio tests are request-local, normalize default prompt to empty o
     }
   }
 
-  for (const kind of ["cleanup", "dictationAgent", "translate"]) {
+  for (const kind of ["cleanup"]) {
     await t.test(
       `${kind}: narrow subscriptions keep hidden drafts and read fresh test settings`,
       async (subtest) => {
@@ -113,12 +100,7 @@ test("Prompt Studio tests are request-local, normalize default prompt to empty o
           container.hidden = false;
           await React.act(async () => observed.pending?.resolve("settled"));
         });
-        const modelKey =
-          kind === "translate"
-            ? "translationModel"
-            : kind === "dictationAgent"
-              ? "dictationAgentModel"
-              : "cleanupModel";
+        const modelKey = "cleanupModel";
         let commits = 0;
         await React.act(async () => {
           observed.policy.setState({ patch: {} });
@@ -147,14 +129,11 @@ test("Prompt Studio tests are request-local, normalize default prompt to empty o
         await React.act(async () => observed.edit.onChange({ target: { value: draft } }));
         container.hidden = true;
         const before = commits;
-        const otherScope =
-          kind === "cleanup"
-            ? {
-                dictationAgentModel: "other-agent",
-                dictationAgentProvider: "anthropic",
-                translationModel: "other-translation",
-              }
-            : { cleanupModel: "other-cleanup", cleanupMode: "providers" };
+        const otherScope = {
+          dictationAgentModel: "other-agent",
+          dictationAgentProvider: "anthropic",
+          translationModel: "other-translation",
+        };
         await React.act(async () =>
           observed.store.setState({
             ...otherScope,
@@ -196,25 +175,12 @@ test("Prompt Studio tests are request-local, normalize default prompt to empty o
         await click("promptStudio.test.run");
         const [, model, , config] = observed.calls.at(-1);
         assert.equal(model, "policy-model");
-        if (kind === "cleanup") {
-          assert.equal(
-            config.disableThinking,
-            false,
-            "Test uses the latest non-subscribed sampling setting"
-          );
-          assert.equal(config.cleanupPrompt, draft);
-        } else {
-          assert.match(config.systemPrompt, /FreshDictionary/);
-          assert.equal(
-            config.customApiKey,
-            kind === "dictationAgent" ? "fresh-agent-key" : "fresh-translation-key"
-          );
-          assert.equal(
-            config.lanUrl,
-            kind === "dictationAgent" ? "http://localhost:8080/v1" : "http://localhost:9090/v1"
-          );
-          if (kind === "dictationAgent") assert.match(config.systemPrompt, /German|Deutsch/i);
-        }
+        assert.equal(
+          config.disableThinking,
+          false,
+          "Test uses the latest non-subscribed sampling setting"
+        );
+        assert.equal(config.cleanupPrompt, draft);
         await React.act(async () => observed.pending.resolve("result"));
       }
     );

@@ -1,4 +1,4 @@
-import { DOCS_ORIGIN } from "../helpers/productHelpFallback.js";
+const DOCS_ORIGIN = "https://docs.openwhispr.com";
 import type { InferenceMode } from "../types/electron";
 
 export const SUPPORT_EMAIL = "support@openwhispr.com";

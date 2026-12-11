@@ -3,8 +3,6 @@
 @import "./styles/dictation-panel.css";
 /* Color tokens generated from the Figma Colors collection (design/tokens/colors.json). */
 @import "./styles/theme-tokens.css";
-/* The assistant's own window (pill, composer, modal). */
-@import "./styles/agent-window.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 /* Inside the assistant's own window, whose chat cards are a step larger than

@@ -212,7 +212,7 @@ export default class FakeAudioManager {
   }
   getState() { return { isRecording: false, isProcessing: false, isStreaming: false }; }
   setCallbacks(callbacks) { this.callbacks = callbacks; }
-  setVoiceAgentRequested() {}
+  resetRecordingCaptures() {}
   setTranslationRequested() {}
   shouldUseStreaming() { return globalThis.__limitGateStreaming === true; }
   getStreamingProviderName() { return "orukeet"; }

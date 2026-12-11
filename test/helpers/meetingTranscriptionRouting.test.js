@@ -1,21 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 
 const load = () => import("../../src/helpers/meetingTranscriptionRouting.js");
 const modelRegistryData = require("../../src/models/modelRegistryData.json");
 const { transcriptionModelsForContext } = require("../../src/models/appTranscriptionProviders.js");
-
-// Sentinels this module throws, paired with the MEETING_ERROR_KEYS translation
-// key that MeetingRecordingMount looks up. A healed legacy profile can reach
-// any of them, so an untranslated one would show a bare sentinel in the toast.
-const SENTINEL_KEYS = {
-  missingSelfHostedUrl: "notes.actions.errors.noEndpoint",
-  invalidSelfHostedUrl: "hooks.audioRecording.errorDescriptions.customEndpointInvalid",
-  unsupportedProvider: "notes.meeting.unsupportedProvider",
-  noProviderSelected: "notes.meeting.noProviderSelected",
-};
 
 const byokProviders = [
   {
@@ -269,31 +257,6 @@ test("unknown and custom providers fail closed", async () => {
   }
 });
 
-test("every thrown sentinel is translated and rendered by the mount", () => {
-  const translation = JSON.parse(
-    fs.readFileSync(path.join(__dirname, "../../src/locales/en/translation.json"), "utf8")
-  );
-  const mount = fs.readFileSync(
-    path.join(__dirname, "../../src/components/MeetingRecordingMount.tsx"),
-    "utf8"
-  );
-
-  const readKey = (obj, dotted) => dotted.split(".").reduce((cur, part) => cur?.[part], obj);
-
-  for (const [sentinel, key] of Object.entries(SENTINEL_KEYS)) {
-    assert.equal(
-      typeof readKey(translation, key),
-      "string",
-      `${key} missing from en/translation.json`
-    );
-    assert.ok(mount.includes(`${sentinel}: "${key}"`), `MEETING_ERROR_KEYS is missing ${sentinel}`);
-  }
-
-  // The provider sentinel carries its argument after a colon, so its copy has to
-  // have somewhere to put it.
-  assert.match(translation.notes.meeting.unsupportedProvider, /\{\{provider\}\}/);
-});
-
 // gpt-live-transcribe has no server VAD and only completes a turn when the client
 // commits, which dictation does on stop and a long-running meeting stream never
 // does. Until that guard exists, the desktop must not be able to route a meeting
@@ -357,92 +320,6 @@ test("BYOK ElevenLabs streams Scribe Realtime with the dictionary as keyterms", 
       keyterms: ["OpenWhispr"],
     }
   );
-});
-
-test("managed and BYOK Gemini route to gemini-realtime and merge dictionary + attendee keyterms", async () => {
-  const {
-    resolveMeetingTranscriptionOptions,
-    mergeMeetingKeyterms,
-    MEETING_STREAMING_PROVIDER_IDS,
-  } = await load();
-  const { extractAttendeeKeytermNames } = await import("../../src/utils/noteAttendees.ts");
-
-  assert.ok(MEETING_STREAMING_PROVIDER_IDS.includes("gemini"));
-
-  // Managed provider returned as `{ id: "gemini", model: "gemini-3.5-transcribe-live" }`
-  // (without a `models` array) still resolves cleanly.
-  assert.deepEqual(
-    resolveMeetingTranscriptionOptions({
-      ...baseOptions,
-      transcriptionMode: "openwhispr",
-      managedProviders: [{ id: "gemini", model: "gemini-3.5-transcribe-live" }],
-      keyterms: ["OpenWhispr", "Gizmo"],
-      attendeeNames: ["Priya Nair", "openwhispr", "Tomasz Kowalski"],
-    }),
-    {
-      provider: "gemini-realtime",
-      model: "gemini-3.5-transcribe-live",
-      mode: "openwhispr",
-      language: "en",
-      keyterms: ["OpenWhispr", "Gizmo", "Priya Nair", "Tomasz Kowalski"],
-    }
-  );
-
-  // BYOK Gemini routes to gemini-realtime with keyterms + attendee names.
-  assert.deepEqual(
-    resolveMeetingTranscriptionOptions({
-      ...baseOptions,
-      transcriptionMode: "providers",
-      selectedProvider: "gemini",
-      selectedModel: "gemini-3.5-transcribe-live",
-      byokProviders: [
-        ...byokProviders,
-        { id: "gemini", models: [{ id: "gemini-3.5-transcribe-live", default: true }] },
-      ],
-      keyterms: ["OpenWhispr"],
-      attendeeNames: ["Mei Lin"],
-    }),
-    {
-      provider: "gemini-realtime",
-      model: "gemini-3.5-transcribe-live",
-      mode: "byok",
-      language: "en",
-      keyterms: ["OpenWhispr", "Mei Lin"],
-    }
-  );
-
-  assert.deepEqual(mergeMeetingKeyterms(["A", " ", "B"], ["b", "C", ""]), ["A", "B", "C"]);
-
-  const participants = JSON.stringify([
-    {
-      email: "alice@example.com",
-      displayName: "Alice Chen",
-      responseStatus: "accepted",
-      self: true,
-    },
-    { email: "bob@example.com", displayName: "Bob Smith", responseStatus: "accepted", self: false },
-    { email: "declined@example.com", displayName: "Nope", responseStatus: "declined", self: false },
-    {
-      email: "room@example.com",
-      displayName: "Conf Room A",
-      responseStatus: "accepted",
-      self: false,
-      resource: true,
-    },
-    {
-      email: "raw@example.com",
-      displayName: "raw@example.com",
-      responseStatus: "accepted",
-      self: false,
-    },
-    {
-      email: "dup@example.com",
-      displayName: "alice chen",
-      responseStatus: "accepted",
-      self: false,
-    },
-  ]);
-  assert.deepEqual(extractAttendeeKeytermNames(participants), ["Alice Chen", "Bob Smith"]);
 });
 
 test("BYOK OpenAI forwards merged dictionary and attendee keyterms", async () => {

@@ -125,7 +125,6 @@ function anything() {
 
 let fakeThis;
 let audioCredentials;
-let stops = 0;
 test.before(() => {
   delete require.cache[handlersModulePath];
   const IPCHandlers = require(handlersModulePath);
@@ -140,7 +139,6 @@ test.before(() => {
     accountId: "account-a",
     authGeneration: 1,
   });
-  target._stopMeetingForPolicy = () => stops++;
   target._audioFeaturePolicy = {
     update: () => {},
     run: (_event, _purpose, fn) => fn(new AbortController().signal),
@@ -164,142 +162,8 @@ const snapshotFor =
     authGeneration: expectedAuthGeneration,
     config: { generation: 1, providers },
   });
-const enforcedAudio = [
-  {
-    provider: "azure",
-    mode: "managed_required",
-    allowManualSetup: false,
-    config: {
-      transcription: { defaultDeployment: "speech" },
-      realtime: { defaultDeployment: "speech-rt" },
-    },
-  },
-];
-// Required batch audio never claimed meetings, so it leaves a personal one alone.
-const enforcedBatchOnly = [
-  { ...enforcedAudio[0], config: { transcription: { defaultDeployment: "speech" } } },
-];
 const selectWorkspace = (workspaceId) =>
   handlers.get("get-managed-enterprise-config")(event, "account-a", workspaceId, 1);
-
-test("a workspace switch stops only an enterprise meeting unless the new scope enforces audio", async () => {
-  configSnapshot = snapshotFor();
-  stops = 0;
-  fakeThis._activeEnterpriseAudioMeeting = false;
-  await selectWorkspace("workspace-a");
-  await selectWorkspace("workspace-b");
-  assert.equal(stops, 0, "a personal meeting survives workspace switches");
-
-  fakeThis._activeEnterpriseAudioMeeting = true;
-  await selectWorkspace("workspace-c");
-  assert.equal(stops, 1, "an enterprise meeting from the old scope stops");
-
-  fakeThis._activeEnterpriseAudioMeeting = false;
-  configSnapshot = snapshotFor(enforcedBatchOnly);
-  await selectWorkspace("workspace-e");
-  assert.equal(stops, 1, "a required batch-only envelope leaves a personal meeting running");
-
-  configSnapshot = snapshotFor(enforcedAudio);
-  await selectWorkspace("workspace-d");
-  assert.equal(stops, 2, "a cached enforced envelope still stops a personal meeting");
-  await selectWorkspace("workspace-d");
-  assert.equal(stops, 2, "re-reading the same scope does not stop again");
-});
-
-test("removing or updating Anthropic does not stop an active Azure meeting when audio settings are unchanged", async () => {
-  const anthropicRecord = {
-    provider: "anthropic",
-    version: 1,
-    mode: "managed_required",
-    allowManualSetup: false,
-    config: {
-      allowedModels: ["claude-sonnet-4-6"],
-      scopeDefaults: { dictationCleanup: "claude-sonnet-4-6" },
-    },
-  };
-  const azureRecord = {
-    ...enforcedAudio[0],
-    version: 1,
-    config: {
-      ...enforcedAudio[0].config,
-      network: { caBundleId: "ca-1" },
-    },
-  };
-  const bundles = [
-    { id: "ca-1", pem: "-----BEGIN CERTIFICATE-----\nAAA\n-----END CERTIFICATE-----" },
-  ];
-  const scope = { accountId: "account-a", workspaceId: "workspace-meeting", authGeneration: 1 };
-
-  configSnapshot = () => ({
-    success: true,
-    status: "current",
-    ...scope,
-    config: {
-      generation: 1,
-      providers: [azureRecord, anthropicRecord],
-      certificateBundles: bundles,
-    },
-  });
-  stops = 0;
-  fakeThis._activeEnterpriseAudioMeeting = false;
-  await selectWorkspace("workspace-meeting");
-  stops = 0;
-  fakeThis._activeEnterpriseAudioMeeting = true;
-
-  // Removing Anthropic increments workspace generation while leaving Azure, certs, and policy intact.
-  identityOptions.broadcast({
-    ...scope,
-    config: { generation: 2, providers: [azureRecord], certificateBundles: bundles },
-    code: null,
-  });
-  assert.equal(stops, 0, "removing Anthropic must not stop an unrelated Azure meeting");
-
-  // Rotating a CA certificate bundle DOES stop the Azure meeting.
-  identityOptions.broadcast({
-    ...scope,
-    config: {
-      generation: 3,
-      providers: [azureRecord],
-      certificateBundles: [
-        { id: "ca-1", pem: "-----BEGIN CERTIFICATE-----\nBBB\n-----END CERTIFICATE-----" },
-      ],
-    },
-    code: null,
-  });
-  assert.equal(stops, 1, "changing certificates must retire enterprise audio and stop the meeting");
-
-  // Changing Azure network settings DOES stop the meeting.
-  fakeThis._activeEnterpriseAudioMeeting = true;
-  identityOptions.broadcast({
-    ...scope,
-    config: {
-      generation: 4,
-      providers: [
-        {
-          ...azureRecord,
-          version: 2,
-          config: { ...azureRecord.config, network: { caBundleId: "ca-2" } },
-        },
-      ],
-      certificateBundles: [
-        { id: "ca-1", pem: "-----BEGIN CERTIFICATE-----\nBBB\n-----END CERTIFICATE-----" },
-      ],
-    },
-    code: null,
-  });
-  assert.equal(stops, 2, "changing audio network settings must stop the meeting");
-});
-
-test("a signed-in local meeting without a managed context needs no workspace lookup", async () => {
-  fakeThis._enterpriseAudioBinding = null;
-  fetches.length = 0;
-  const result = await handlers.get("meeting-transcription-prepare")(event, {
-    provider: "local",
-    enterpriseIdentity: { accountId: "account-a", workspaceId: "workspace-a", authGeneration: 1 },
-  });
-  assert.deepEqual(result, { success: true });
-  assert.deepEqual(fetches, []);
-});
 
 test("token exchanges read proxy credentials for the requesting identity, not the audio binding", async () => {
   fakeThis._enterpriseAudioBinding = null;
@@ -706,13 +570,8 @@ test(
       { stdio: "ignore" }
     );
     const cert = fs.readFileSync(certificate, "utf8");
-    for (const name of [
-      "_stopRemoteProductWork",
-      "_retireDisallowedProductWork",
-      "_startRemoteProductWork",
-    ])
+    for (const name of ["_stopRemoteProductWork", "_retireDisallowedProductWork"])
       fakeThis[name] = Ctor.prototype[name].bind(fakeThis);
-    fakeThis._remoteCalendarsReady = false;
     fakeThis.enterpriseAudioCredentials = audioCredentials;
     audioCredentials.read = async () => "synthetic-test-key";
     const transportRequest = fakeThis.enterpriseAudioTransport.request;

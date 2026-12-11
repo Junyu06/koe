@@ -11,7 +11,6 @@ const {
 const pending = (queue) => new Promise((resolve, reject) => queue.push({ resolve, reject }));
 const DENIED_SCREEN = { granted: false, supported: true };
 const GRANTED_SCREEN = { granted: true, supported: true };
-const DENIED_AUDIO = { mode: "native", granted: false, status: "denied" };
 const i18nMock = `const t = key => key; export const useTranslation = () => ({ t });`;
 
 // Mounts `hook` under StrictMode reusing the test's root; returns the live state accessor.
@@ -40,8 +39,6 @@ test("permission reads cannot overwrite a newer grant or persist after cleanup",
   const accessibility = [];
   const screenChecks = [];
   const screenGrants = [];
-  const audioChecks = [];
-  const audioGrants = [];
   const counters = { opened: 0, tracksStopped: 0 };
   const { storage } = installBrowserGlobals(t, {
     window: {
@@ -52,8 +49,6 @@ test("permission reads cannot overwrite a newer grant or persist after cleanup",
         openAccessibilitySettings: async () => (counters.opened++, { success: true }),
         checkScreenRecordingAccess: () => pending(screenChecks),
         requestScreenRecordingAccess: () => pending(screenGrants),
-        checkSystemAudioAccess: () => pending(audioChecks),
-        requestSystemAudioAccess: () => pending(audioGrants),
       },
     },
   });
@@ -85,9 +80,6 @@ test("permission reads cannot overwrite a newer grant or persist after cleanup",
   const { usePermissions } = await vite.ssrLoadModule("/hooks/usePermissions.ts");
   const { useScreenRecordingPermission } = await vite.ssrLoadModule(
     "/hooks/useScreenRecordingPermission.ts"
-  );
-  const { useSystemAudioPermission } = await vite.ssrLoadModule(
-    "/hooks/useSystemAudioPermission.ts"
   );
   const mount = mountReader(container, rootRef);
   // Freeze choreography: a request issued before cleanup resolves against the
@@ -161,43 +153,6 @@ test("permission reads cannot overwrite a newer grant or persist after cleanup",
   assert.equal(screen().granted, true);
   screenRequest = await freezeOwner(screen, screenGrants, GRANTED_SCREEN);
   assert.equal(await screenRequest, false);
-
-  // systemAudio: routine checks lose to the request; a failed re-check keeps the grant.
-  const audio = await mount(useSystemAudioPermission);
-  assert.equal(audioChecks.length, 2);
-  await React.act(async () => audioChecks[1].resolve(DENIED_AUDIO));
-  let oldCheck;
-  await React.act(async () => {
-    oldCheck = audio().check();
-  });
-  let audioRequest;
-  await React.act(async () => {
-    audioRequest = audio().request();
-  });
-  await React.act(async () =>
-    audioGrants[0].resolve({ ...DENIED_AUDIO, granted: true, status: "granted" })
-  );
-  assert.equal(await audioRequest, true);
-  await React.act(async () => {
-    audioChecks[2].resolve(DENIED_AUDIO);
-    audioChecks[0].resolve(DENIED_AUDIO);
-  });
-  await oldCheck;
-  assert.equal(audio().granted, true);
-  let failed;
-  await React.act(async () => {
-    failed = audio().check();
-  });
-  await React.act(async () => audioChecks[3].reject(new Error("unavailable")));
-  await failed;
-  assert.equal(audio().granted, true);
-  assert.equal(audio().isChecking, false);
-  const lateGrant = await freezeOwner(audio, audioGrants, { ...DENIED_AUDIO, granted: true });
-  assert.equal(
-    await lateGrant,
-    false,
-    "a cleaned-up onboarding owner cannot advance on a late grant"
-  );
 });
 
 test("a poll tick during Grant still opens Accessibility settings", async (t) => {

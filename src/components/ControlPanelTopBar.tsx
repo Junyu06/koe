@@ -1,7 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, PanelLeftClose, Search } from "./icons";
-import { Button } from "./ui/button";
+import { PanelLeftClose, Search } from "./icons";
 import WindowControls from "./WindowControls";
 import { cn } from "./lib/utils";
 import { getCachedPlatform } from "../utils/platform";
@@ -21,10 +20,7 @@ interface ControlPanelTopBarProps {
   onToggleMouseEnter?: () => void;
   onToggleMouseLeave?: () => void;
   onOpenSearch: () => void;
-  /** Meeting mode or a narrow window with an open note: sidebar hidden, back button shown. */
-  isSidePanelLayout: boolean;
-  onExitSidePanel: () => void;
-  /** Global actions, right of the search bar; hidden with it in the side-panel layout. */
+  /** Global actions, right of the search bar. */
   actions?: React.ReactNode;
 }
 
@@ -35,14 +31,12 @@ export default function ControlPanelTopBar({
   onToggleMouseEnter,
   onToggleMouseLeave,
   onOpenSearch,
-  isSidePanelLayout,
-  onExitSidePanel,
   actions,
 }: ControlPanelTopBarProps) {
   const { t } = useTranslation();
   // With the sidebar out of the way the container's start edge sits under the
   // macOS traffic lights, so the leading controls shift past them.
-  const clearTrafficLights = platform === "darwin" && (sidebarCollapsed || isSidePanelLayout);
+  const clearTrafficLights = platform === "darwin" && sidebarCollapsed;
 
   return (
     <header
@@ -57,65 +51,47 @@ export default function ControlPanelTopBar({
       style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        {isSidePanelLayout ? (
-          <Button
-            variant="outline-flat"
-            size="sm"
-            onClick={onExitSidePanel}
-            className="h-7 gap-1 px-2.5 ps-1.5"
-            data-no-window-drag=""
-            style={noDragStyle}
-          >
-            <ChevronLeft size={14} strokeWidth={1.8} className="rtl:rotate-180" />
-            {t("controlPanel.backToNotes")}
-          </Button>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={onToggleSidebar}
-              onMouseEnter={onToggleMouseEnter}
-              onMouseLeave={onToggleMouseLeave}
-              aria-label={sidebarCollapsed ? t("sidebar.expand") : t("sidebar.collapse")}
-              data-no-window-drag=""
-              style={noDragStyle}
-              // z-40 keeps the toggle above the peeking sidebar (z-30) so the panel slides in
-              // underneath it and the button stays clickable while collapsed.
-              className="group relative z-40 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg outline-none transition-colors duration-150 hover:bg-text-primary/5 focus-visible:ring-1 focus-visible:ring-brand-solid/30"
-            >
-              <PanelLeftClose size={16} className={toggleIconClass} />
-            </button>
-            {/* Global h1 styles are display-sized; this is chrome, so pin it down. */}
-            <h1 className="truncate text-sm! font-medium! leading-none! tracking-normal! text-primary">
-              {title}
-            </h1>
-          </>
-        )}
-      </div>
-
-      {!isSidePanelLayout && (
         <button
           type="button"
-          onClick={onOpenSearch}
+          onClick={onToggleSidebar}
+          onMouseEnter={onToggleMouseEnter}
+          onMouseLeave={onToggleMouseLeave}
+          aria-label={sidebarCollapsed ? t("sidebar.expand") : t("sidebar.collapse")}
           data-no-window-drag=""
           style={noDragStyle}
-          className="flex h-8 w-full items-center gap-2.5 rounded-full border border-default bg-text-primary/4 px-4 text-start outline-none transition-colors duration-150 hover:bg-text-primary/6 focus-visible:ring-1 focus-visible:ring-brand-solid/30"
+          // z-40 keeps the toggle above the peeking sidebar (z-30) so the panel slides in
+          // underneath it and the button stays clickable while collapsed.
+          className="group relative z-40 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg outline-none transition-colors duration-150 hover:bg-text-primary/5 focus-visible:ring-1 focus-visible:ring-brand-solid/30"
         >
-          <Search size={14} className="shrink-0 text-secondary/70" />
-          <span className="flex-1 truncate text-[13px] text-secondary/70">
-            {t("commandSearch.placeholder")}
-          </span>
-          <kbd
-            dir="ltr"
-            className="shrink-0 rounded-full bg-text-primary/6 px-1.5 py-px font-sans text-[10px] font-medium text-secondary/70"
-          >
-            {platform === "darwin" ? "⌘ + K" : "Ctrl + K"}
-          </kbd>
+          <PanelLeftClose size={16} className={toggleIconClass} />
         </button>
-      )}
+        {/* Global h1 styles are display-sized; this is chrome, so pin it down. */}
+        <h1 className="truncate text-sm! font-medium! leading-none! tracking-normal! text-primary">
+          {title}
+        </h1>
+      </div>
+
+      <button
+        type="button"
+        onClick={onOpenSearch}
+        data-no-window-drag=""
+        style={noDragStyle}
+        className="flex h-8 w-full items-center gap-2.5 rounded-full border border-default bg-text-primary/4 px-4 text-start outline-none transition-colors duration-150 hover:bg-text-primary/6 focus-visible:ring-1 focus-visible:ring-brand-solid/30"
+      >
+        <Search size={14} className="shrink-0 text-secondary/70" />
+        <span className="flex-1 truncate text-[13px] text-secondary/70">
+          {t("commandSearch.placeholder")}
+        </span>
+        <kbd
+          dir="ltr"
+          className="shrink-0 rounded-full bg-text-primary/6 px-1.5 py-px font-sans text-[10px] font-medium text-secondary/70"
+        >
+          {platform === "darwin" ? "⌘ + K" : "Ctrl + K"}
+        </kbd>
+      </button>
 
       <div className="col-start-3 flex items-center gap-2">
-        {!isSidePanelLayout && actions && (
+        {actions && (
           <div
             data-no-window-drag=""
             style={noDragStyle}

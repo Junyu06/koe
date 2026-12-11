@@ -10,7 +10,6 @@ import LanguageSelectionStep from "./onboarding/LanguageSelectionStep";
 import ShortcutSetupStep from "./onboarding/ShortcutSetupStep";
 import AssistantHotkeyPreview from "./onboarding/AssistantHotkeyPreview";
 import DemoStep from "./onboarding/DemoStep";
-import CalendarConnectionsStep from "./onboarding/CalendarConnectionsStep";
 import SetupChoiceStep from "./onboarding/SetupChoiceStep";
 import { ByokProviderStep } from "./onboarding/ProviderSetupStep";
 import {
@@ -28,7 +27,6 @@ import { useAuth } from "../hooks/useAuth";
 import { usePermissions } from "../hooks/usePermissions";
 import { useClipboard } from "../hooks/useClipboard";
 import { useScreenRecordingPermission } from "../hooks/useScreenRecordingPermission";
-import { useSystemAudioPermission } from "../hooks/useSystemAudioPermission";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useHotkeyRegistration } from "../hooks/useHotkeyRegistration";
 import { useHotkeyModeInfo } from "../hooks/useHotkeyModeInfo";
@@ -271,7 +269,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   useClipboard((dialog) =>
     setPermissionAlert({ title: dialog.title, description: dialog.description })
   );
-  const systemAudio = useSystemAudioPermission();
   const {
     granted: screenRecordingGranted,
     needsRelaunch: screenRecordingNeedsRelaunch,
@@ -499,21 +496,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       openSettings: openAccessibilitySettings,
     },
   ];
-  if (systemAudio.mode === "native")
-    guideRows.push({
-      id: "system-audio",
-      request: systemAudio.request,
-      check: async () => {
-        await systemAudio.check();
-        return window.electronAPI.checkSystemAudioAccess();
-      },
-      verify: async () => {
-        const result = await window.electronAPI.verifySystemAudioAccess();
-        await systemAudio.check();
-        return result;
-      },
-      openSettings: openSettings(window.electronAPI.openSystemAudioSettings),
-    });
   if (agentAllowed && screenContextAllowed)
     guideRows.push({
       id: "screen-context",
@@ -529,7 +511,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
       },
       openSettings: openSettings(window.electronAPI.openScreenRecordingSettings),
     });
-  const guideReady = platform === "darwin" && systemAudio.loaded && screenRecordingLoaded;
+  const guideReady = platform === "darwin" && screenRecordingLoaded;
   const permissionGuide = usePermissionGuide({
     enabled: currentStepId === "permissions" && guideReady,
     progress: session.permissionGuide,
@@ -1044,7 +1026,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
           <CompactPermissionsStep
             permissions={permissions}
             guide={{ ...permissionGuide, ready: guideReady }}
-            systemAudio={systemAudio}
             screenContext={
               agentAllowed && screenContextAllowed
                 ? {
@@ -1295,13 +1276,6 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
                 {t("onboarding.rehaul.notes.description")}
               </p>
             </header>
-            {/* The hero panel and the connector list are both fixed-height, so on
-                a short window they run past the footer. The shell never scrolls,
-                so the content scrolls here instead — px-1/pb-1 keeps focus rings
-                off the clip edge. */}
-            <div className="onboarding-shell-scroll min-h-0 w-full flex-1 overflow-y-auto px-1 pb-1">
-              <CalendarConnectionsStep />
-            </div>
           </div>
         );
 

@@ -24,7 +24,6 @@ import type {
   SelfHostedType,
 } from "../types/electron";
 import type { CalendarAccount, MicrosoftCalendarAccount } from "../types/calendar";
-import { normalizeEmailDraftTarget, type EmailDraftTargetSetting } from "../utils/emailDraftTarget";
 import { normalizeToneStyles, type ToneStyles } from "../config/toneStyle";
 import { PROMPT_KIND_LIST, type PromptKind } from "../config/prompts/registry";
 import { sweepRetiredPromptOverrides } from "../config/retiredPrompts";
@@ -589,7 +588,6 @@ const BOOLEAN_SETTINGS = new Set([
   "keepLocalModelLoaded",
   "voiceAgentScreenContext",
   "useDictationAgentVisionModel",
-  "useDictationTranslation",
   "translationDisableThinking",
   "preferBuiltInMic",
   "cloudBackupEnabled",
@@ -632,7 +630,6 @@ const ARRAY_SETTINGS = new Set([
   "snippets",
   "onboardingUseCases",
   "spokenLanguages",
-  "translationTargets",
 ]);
 
 const NUMERIC_SETTINGS = new Set([
@@ -1331,10 +1328,6 @@ export interface SettingsState
   translationCustomApiKey: string;
   translationDisableThinking: boolean;
   translationReasoningEffort: string;
-  useDictationTranslation: boolean;
-  translationSourceLanguage: string;
-  translationTargetLanguage: string;
-  translationTargets: string[];
 
   dictationAgentMode: InferenceMode;
   dictationAgentProvider: string;
@@ -1347,7 +1340,6 @@ export interface SettingsState
   // Voice-agent screen context: opt-in screenshot capture, plus an optional
   // dedicated model used only when a screenshot is attached.
   voiceAgentScreenContext: boolean;
-  emailDraftTarget: EmailDraftTargetSetting;
   defaultSummaryTemplateId: string;
   toneStyleEnabled: boolean;
   toneStyles: ToneStyles;
@@ -1384,7 +1376,6 @@ export interface SettingsState
   setVoiceAgentScreenContext: (value: boolean) => void;
   setToneStyleEnabled: (value: boolean) => void;
   setToneStyles: (styles: ToneStyles) => void;
-  setEmailDraftTarget: (value: EmailDraftTargetSetting) => void;
   setDefaultSummaryTemplateId: (clientId: string) => void;
   setUseDictationAgentVisionModel: (value: boolean) => void;
   setDictationAgentVisionProvider: (value: string) => void;
@@ -1446,10 +1437,6 @@ export interface SettingsState
   setTranslationRemoteUrl: (value: string) => void;
   setTranslationCustomApiKey: (value: string) => void;
   setTranslationDisableThinking: (value: boolean) => void;
-  setUseDictationTranslation: (value: boolean) => void;
-  setTranslationSourceLanguage: (value: string) => void;
-  setTranslationTargetLanguage: (value: string) => void;
-  setTranslationTargets: (targets: string[]) => void;
 
   setCleanupDisableThinking: (value: boolean) => void;
   setDictationAgentDisableThinking: (value: boolean) => void;
@@ -1568,8 +1555,6 @@ export interface SettingsState
   setDictationKey: (key: string) => void;
   setMeetingKey: (key: string) => void;
   setVoiceAgentKey: (key: string) => Promise<HotkeyRegistrationResult>;
-  translationKey: string;
-  setTranslationKey: (key: string) => Promise<HotkeyRegistrationResult>;
   setMeetingHotkeyLayoutMode: (mode: "side-panel" | "full-width") => void;
   setOnboardingUseCases: (useCases: string[]) => void;
   setOnboardingUseCaseNote: (note: string) => void;
@@ -1693,15 +1678,6 @@ function createBooleanSetter(key: string) {
   };
 }
 
-// Synced from the setter, so only the window the change was made in tells main.
-function createNotificationPreferenceSetter(key: string) {
-  const setValue = createBooleanSetter(key);
-  return (value: boolean) => {
-    setValue(value);
-    if (isBrowser) void window.electronAPI?.syncNotificationPreferences?.({ [key]: value });
-  };
-}
-
 function createNumberSetter(key: string) {
   return (value: number) => {
     if (isBrowser) localStorage.setItem(key, String(value));
@@ -1713,7 +1689,7 @@ function createNumberSetter(key: string) {
 // being persisted. Rolls back to the previous key if registration fails.
 // Resolves to false on failure so optimistic UIs (HotkeyListInput) can revert.
 function createRegisteredHotkeySetter(
-  key: "voiceAgentKey" | "translationKey",
+  key: "voiceAgentKey",
   label: string,
   getRegisterFn: () => ((hotkey: string) => Promise<HotkeyRegistrationResult>) | undefined,
   fallbackSave?: (hotkey: string) => void
@@ -1929,8 +1905,6 @@ function writeSecret(storeKey: string, saver: SecretProvider, value: unknown, sa
 
 registerSecretGetter("selfHostedSttHeaders", "selfHostedSttHeaders");
 
-export const MAX_TRANSLATION_TARGETS = 5;
-
 export const useSettingsStore = create<SettingsState>()((set, get) => ({
   agentName: readString("agentName", "OpenWhispr").trim() || "OpenWhispr",
   uiLanguage: normalizeUiLanguage(
@@ -2038,7 +2012,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   activeDictationKey: null,
   meetingKey: readString("meetingKey", ""),
   voiceAgentKey: readString("voiceAgentKey", ""),
-  translationKey: readString("translationKey", ""),
   onboardingUseCases: readStringArray("onboardingUseCases", []),
   onboardingUseCaseNote: readString("onboardingUseCaseNote", ""),
   spokenLanguages: readStringArray("spokenLanguages", []),
@@ -2238,16 +2211,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   translationCustomApiKey: readString("translationCustomApiKey", ""),
   translationDisableThinking: readBoolean("translationDisableThinking", true),
   translationReasoningEffort: readString("translationReasoningEffort", ""),
-  useDictationTranslation: readBoolean("useDictationTranslation", false),
-  translationSourceLanguage: readString("translationSourceLanguage", "auto"),
-  translationTargetLanguage: readString("translationTargetLanguage", ""),
-  translationTargets: (() => {
-    // Seed from the saved array; otherwise from the single active target if set.
-    const stored = isBrowser ? localStorage.getItem("translationTargets") : null;
-    if (stored !== null) return readStringArray("translationTargets", []);
-    const active = readString("translationTargetLanguage", "");
-    return active ? [active] : [];
-  })(),
 
   setTranscriptionMode: createStringSetter("transcriptionMode") as (mode: InferenceMode) => void,
   setRemoteTranscriptionType: createStringSetter("remoteTranscriptionType") as (
@@ -2326,16 +2289,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setTranslationRemoteUrl: createStringSetter("translationRemoteUrl"),
   setTranslationCustomApiKey: createSecretSetter("translationCustomApiKey", "translationCustom"),
   setTranslationDisableThinking: createBooleanSetter("translationDisableThinking"),
-  setUseDictationTranslation: createBooleanSetter("useDictationTranslation"),
-  setTranslationSourceLanguage: createStringSetter("translationSourceLanguage"),
-  setTranslationTargetLanguage: createStringSetter("translationTargetLanguage"),
-  setTranslationTargets: (targets: string[]) => {
-    const normalized = Array.from(
-      new Set(targets.filter((v) => typeof v === "string" && v.trim() && v !== "auto"))
-    );
-    if (isBrowser) localStorage.setItem("translationTargets", JSON.stringify(normalized));
-    set({ translationTargets: normalized });
-  },
 
   chatAgentModel: readString("chatAgentModel", "openai/gpt-oss-120b"),
   chatAgentProvider: readString("chatAgentProvider", "groq"),
@@ -2376,7 +2329,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   dictationAgentCustomApiKey: readString("dictationAgentCustomApiKey", ""),
 
   voiceAgentScreenContext: readBoolean("voiceAgentScreenContext", false),
-  emailDraftTarget: normalizeEmailDraftTarget(readString("emailDraftTarget", "auto")),
   defaultSummaryTemplateId: readString("defaultSummaryTemplateId", GENERATE_NOTES_KEY),
   toneStyleEnabled: readBoolean("toneStyleEnabled", false),
   toneStyles: normalizeToneStyles(readString("toneStyles", "")),
@@ -2423,7 +2375,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   ),
 
   setVoiceAgentScreenContext: createBooleanSetter("voiceAgentScreenContext"),
-  setEmailDraftTarget: createStringSetter("emailDraftTarget"),
   setDefaultSummaryTemplateId: createStringSetter("defaultSummaryTemplateId"),
   setToneStyleEnabled: createBooleanSetter("toneStyleEnabled"),
   setToneStyles: (styles) => {
@@ -2803,15 +2754,11 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     if (isBrowser) localStorage.setItem("meetingKey", key);
     set({ meetingKey: key });
   },
+  // Nothing in main registers the voice assistant hotkey any more; it is only saved.
   setVoiceAgentKey: createRegisteredHotkeySetter(
     "voiceAgentKey",
     "voice agent hotkey",
-    () => window.electronAPI?.updateVoiceAgentHotkey
-  ),
-  setTranslationKey: createRegisteredHotkeySetter(
-    "translationKey",
-    "translation hotkey",
-    () => window.electronAPI?.updateTranslationHotkey
+    () => undefined
   ),
 
   setMeetingHotkeyLayoutMode: (mode: "side-panel" | "full-width") => {
@@ -2926,15 +2873,12 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       mcalConnected: accounts.length > 0,
     });
   },
-  setNotificationsEnabled: createNotificationPreferenceSetter("notificationsEnabled"),
-  setNotifyMeetingDetection: createNotificationPreferenceSetter("notifyMeetingDetection"),
-  setNotifyCalendarReminders: createNotificationPreferenceSetter("notifyCalendarReminders"),
+  setNotificationsEnabled: createBooleanSetter("notificationsEnabled"),
+  setNotifyMeetingDetection: createBooleanSetter("notifyMeetingDetection"),
+  setNotifyCalendarReminders: createBooleanSetter("notifyCalendarReminders"),
   setMeetingDetectionIgnoredApps: (apps: MeetingDetectionApp[]) => {
     if (isBrowser) localStorage.setItem("meetingDetectionIgnoredApps", JSON.stringify(apps));
     set({ meetingDetectionIgnoredApps: apps });
-    if (isBrowser) {
-      void window.electronAPI?.syncNotificationPreferences?.({ meetingDetectionIgnoredApps: apps });
-    }
   },
   setAutoUpdatesEnabled: (enabled: boolean) => {
     if (isBrowser) localStorage.setItem("autoUpdatesEnabled", String(enabled));
@@ -2944,21 +2888,16 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setGcalPrimaryOnly: (value: boolean) => {
     if (isBrowser) localStorage.setItem("gcalPrimaryOnly", String(value));
     useSettingsStore.setState({ gcalPrimaryOnly: value });
-    if (isBrowser) window.electronAPI?.gcalSetPrimaryOnly?.(value);
   },
   setMcalPrimaryOnly: (value: boolean) => {
     if (isBrowser) localStorage.setItem("mcalPrimaryOnly", String(value));
     useSettingsStore.setState({ mcalPrimaryOnly: value });
-    if (isBrowser) window.electronAPI?.mcalSetPrimaryOnly?.(value);
   },
   setAppleCalendarConnected: createBooleanSetter("appleCalendarConnected"),
-  setMeetingProcessDetection: createNotificationPreferenceSetter("meetingProcessDetection"),
+  setMeetingProcessDetection: createBooleanSetter("meetingProcessDetection"),
   setSpeakerDiarizationEnabled: (value: boolean) => {
     if (isBrowser) localStorage.setItem("speakerDiarizationEnabled", String(value));
     useSettingsStore.setState({ speakerDiarizationEnabled: value });
-    if (isBrowser) {
-      window.electronAPI?.setSpeakerDiarizationEnabled?.(value);
-    }
   },
   setDictationSileroEnabled: (value: boolean) => {
     if (isBrowser) localStorage.setItem("dictationSileroEnabled", String(value));
@@ -3594,7 +3533,6 @@ export function selectLocalServerPrefs(
   const dictationAgent = selectResolvedLLMConfig(state, "dictationAgent");
   const noteFormatting = selectResolvedLLMConfig(state, "noteFormatting");
   const chat = selectResolvedLLMConfig(state, "chatIntelligence");
-  const translation = selectResolvedLLMConfig(state, "dictationTranslation");
   return {
     useCleanupModel: state.useCleanupModel,
     cleanupMode: cleanup.mode,
@@ -3606,9 +3544,6 @@ export function selectLocalServerPrefs(
     noteFormattingModel: noteFormatting.model,
     chatAgentMode: chat.mode,
     chatAgentModel: chat.model,
-    useDictationTranslation: state.useDictationTranslation,
-    translationMode: translation.mode,
-    translationModel: translation.model,
   };
 }
 
@@ -4373,54 +4308,6 @@ async function migrateScopeCustomKeys(
 
 let hasInitialized = false;
 
-// Subscribe before reading either provider. A broadcast or a completed
-// connect during hydration replaces the array and wins over the initial read.
-async function initializeCalendarAccounts(): Promise<void> {
-  const api = window.electronAPI;
-  const { gcalAccounts, mcalAccounts, setGcalAccounts, setMcalAccounts } =
-    useSettingsStore.getState();
-  api?.onGcalConnectionChanged?.((data: { accounts?: CalendarAccount[] }) => {
-    if (Array.isArray(data?.accounts)) setGcalAccounts(data.accounts);
-  });
-  api?.onMcalConnectionChanged?.((data: { accounts?: MicrosoftCalendarAccount[] }) => {
-    if (Array.isArray(data?.accounts)) setMcalAccounts(data.accounts);
-  });
-
-  async function hydrate<T>(
-    provider: string,
-    read: (() => Promise<{ accounts: T[]; failed?: boolean }>) | undefined,
-    unchanged: () => boolean,
-    apply: (accounts: T[]) => void
-  ) {
-    try {
-      const status = await read?.();
-      if (status && !status.failed && Array.isArray(status.accounts) && unchanged()) {
-        apply(status.accounts);
-      }
-    } catch (err) {
-      logger.warn(
-        `Failed to hydrate ${provider} Calendar accounts`,
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-  }
-  await Promise.all([
-    hydrate(
-      "Google",
-      api?.gcalGetConnectionStatus,
-      () => useSettingsStore.getState().gcalAccounts === gcalAccounts,
-      setGcalAccounts
-    ),
-    hydrate(
-      "Microsoft",
-      api?.mcalGetConnectionStatus,
-      () => useSettingsStore.getState().mcalAccounts === mcalAccounts,
-      setMcalAccounts
-    ),
-  ]);
-}
-
 export async function initializeSettings(): Promise<void> {
   if (hasInitialized) return;
   hasInitialized = true;
@@ -4429,7 +4316,6 @@ export async function initializeSettings(): Promise<void> {
 
   localStorage.removeItem("gcalAccounts");
   localStorage.removeItem("mcalAccounts");
-  const calendarAccounts = initializeCalendarAccounts();
 
   const state = useSettingsStore.getState();
   const secretVersions: Record<string, number> = {};
@@ -4495,23 +4381,6 @@ export async function initializeSettings(): Promise<void> {
   const ownsSecret = (key: string) => ownsLocalSecret(key) && secretVersions[key] === undefined;
 
   if (window.electronAPI) {
-    // Preferences are already in localStorage; do not wait for secret or provider hydration.
-    try {
-      await window.electronAPI.syncNotificationPreferences?.({
-        notificationsEnabled: state.notificationsEnabled,
-        notifyMeetingDetection: state.notifyMeetingDetection,
-        notifyCalendarReminders: state.notifyCalendarReminders,
-        meetingProcessDetection: state.meetingProcessDetection,
-        meetingDetectionIgnoredApps: state.meetingDetectionIgnoredApps,
-      });
-    } catch (err) {
-      logger.warn(
-        "Failed to sync notification preferences on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
     // Main starts every launch with no hints; prime it with the persisted ones.
     sendSharedHintsToMain(useSettingsStore.getState());
 
@@ -4735,34 +4604,6 @@ export async function initializeSettings(): Promise<void> {
       );
     }
 
-    // Sync voice agent hotkey from main process
-    try {
-      const envKey = await window.electronAPI.getVoiceAgentKey?.();
-      if (envKey && envKey !== state.voiceAgentKey) {
-        createStringSetter("voiceAgentKey")(envKey);
-      }
-    } catch (err) {
-      logger.warn(
-        "Failed to sync voice agent hotkey on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    // Sync translation hotkey from main process
-    try {
-      const envKey = await window.electronAPI.getTranslationKey?.();
-      if (envKey && envKey !== state.translationKey) {
-        createStringSetter("translationKey")(envKey);
-      }
-    } catch (err) {
-      logger.warn(
-        "Failed to sync translation hotkey on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
     // Sync UI language from main process
     try {
       const envLanguage = await window.electronAPI.getUiLanguage?.();
@@ -4852,57 +4693,6 @@ export async function initializeSettings(): Promise<void> {
     } catch (err) {
       logger.warn(
         "Failed to sync automatic updates preference on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    // The main-process DB is the source of truth for the Apple Calendar connection
-    try {
-      const status = await window.electronAPI.acalGetConnectionStatus?.();
-      if (status) {
-        useSettingsStore.getState().setAppleCalendarConnected(status.connected);
-      }
-    } catch (err) {
-      logger.warn(
-        "Failed to hydrate Apple Calendar connection status",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    await calendarAccounts;
-
-    try {
-      const currentState = useSettingsStore.getState();
-      await window.electronAPI.gcalSetPrimaryOnly?.(currentState.gcalPrimaryOnly);
-    } catch (err) {
-      logger.warn(
-        "Failed to sync gcal primary-only on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    try {
-      const currentState = useSettingsStore.getState();
-      await window.electronAPI.mcalSetPrimaryOnly?.(currentState.mcalPrimaryOnly);
-    } catch (err) {
-      logger.warn(
-        "Failed to sync mcal primary-only on startup",
-        { error: (err as Error).message },
-        "settings"
-      );
-    }
-
-    try {
-      const currentState = useSettingsStore.getState();
-      await window.electronAPI.setSpeakerDiarizationEnabled?.(
-        currentState.speakerDiarizationEnabled
-      );
-    } catch (err) {
-      logger.warn(
-        "Failed to sync speaker diarization preference on startup",
         { error: (err as Error).message },
         "settings"
       );
@@ -5032,8 +4822,6 @@ export async function initializeSettings(): Promise<void> {
       }
     } else if (key === "sarvamMode" || key === "meetingSarvamMode" || key === "uploadSarvamMode") {
       value = resolveSarvamMode(newValue);
-    } else if (key === "emailDraftTarget") {
-      value = normalizeEmailDraftTarget(newValue);
     } else if (key === "toneStyles") {
       value = normalizeToneStyles(newValue);
     } else {

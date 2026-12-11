@@ -115,7 +115,6 @@ test("cleanup validates completed provider output using the request's prompt set
     window.electronAPI.processLocalReasoning = async () => ({ success: true, text: DUPLICATE });
     const row = { id: 123, text: RAW, raw_text: RAW };
     useSettingsStore.setState({
-      translationSourceLanguage: "es",
       preferredLanguage: "en",
       customDictionary: ["Amaya", "a".repeat(60)],
       sharedDictionaryHints: { space: ["Puebla"], workspace: ["Amaya"] },
@@ -162,9 +161,6 @@ test("cleanup validates completed provider output using the request's prompt set
     const { providerErrorToastProps } = await vite.ssrLoadModule("/utils/describeProviderError.ts");
     const audioManagerModule = await vite.ssrLoadModule("/helpers/audioManager.js");
     const enterpriseIdentityModule = await vite.ssrLoadModule("/stores/enterpriseIdentityStore.ts");
-    const { executeTranslationChain, shouldRunTranslateStep } = await vite.ssrLoadModule(
-      "/helpers/translationChain.js"
-    );
     const toasts = [];
     let displayedRow;
     const retry = vm.runInNewContext(`${code}\nretry`, {
@@ -191,10 +187,7 @@ test("cleanup validates completed provider output using the request's prompt set
       usePolicyStore,
       useCleanupModel: true,
       getAgentName: () => "OpenWhispr",
-      executeTranslationChain,
-      shouldRunTranslateStep,
       logger: { warn() {} },
-      hasTextContent: (text) => typeof text === "string" && text.trim().length > 0,
       ...(await vite.ssrLoadModule("/utils/chineseScript.js")),
       updateInStore: (value) => {
         displayedRow = value;
@@ -213,7 +206,6 @@ test("cleanup validates completed provider output using the request's prompt set
     assert.deepEqual(Array.from(retrySettings.keyterms), ["Amaya", "a".repeat(60), "Puebla"]);
     useSettingsStore.setState({ cloudTranscriptionProvider: "assemblyai" });
     await retry(row.id);
-    assert.equal(retrySettings.translationSourceLanguage, "es");
     assert.equal(retrySettings.preferredLanguage, "en");
     assert.deepEqual(Array.from(retrySettings.keyterms), ["Amaya", "a".repeat(50), "Puebla"]);
     assert.strictEqual(displayedRow, row);
@@ -335,28 +327,7 @@ test("cleanup validates completed provider output using the request's prompt set
     ]);
     assert.equal(displayedRow.text, "这是繁体中文软件");
 
-    // A translation retry whose translation left the cleanup reply keeps its script.
-    useSettingsStore.setState({
-      useDictationTranslation: true,
-      translationSourceLanguage: "auto",
-      translationTargetLanguage: "en",
-      translationMode: "local",
-      translationModel: "test-model",
-    });
-    window.electronAPI.retryTranscription = async () => ({
-      success: true,
-      transcription: { ...row, text: chineseRaw, raw_text: chineseRaw, route_kind: "translation" },
-    });
-    writes.length = 0;
-    window.electronAPI.updateTranscriptionText = async (_id, text, rawText) => {
-      writes.push([text, rawText]);
-      return { success: true, transcription: { ...row, text, raw_text: rawText } };
-    };
-    await retry(row.id);
-    assert.deepEqual(writes, [[chineseClean, chineseRaw]]);
-    assert.equal(displayedRow.text, chineseClean);
-
-    // Switching workspaces mid-cleanup in a translation retry aborts before translate runs.
+    // Switching workspaces mid-cleanup in a retry writes nothing.
     const { useEnterpriseIdentityStore, inferenceRoutingKey } = enterpriseIdentityModule;
     useEnterpriseIdentityStore.setState({
       accountId: "member",
@@ -407,7 +378,7 @@ test("cleanup validates completed provider output using the request's prompt set
     assert.deepEqual(
       processCalls,
       ["cleanup"],
-      "translation must not run in workspace B after workspace switch during cleanup"
+      "nothing else runs in workspace B after workspace switch during cleanup"
     );
     assert.deepEqual(writes, []);
     assert.deepEqual(toasts, []);

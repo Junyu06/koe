@@ -8,17 +8,12 @@ import { useWindowDrag } from "./hooks/useWindowDrag";
 import { useLinuxPillInteractivity } from "./hooks/useLinuxPillInteractivity";
 import { useWindowsPillShape } from "./hooks/useWindowsPillShape";
 import { useAudioRecording } from "./hooks/useAudioRecording";
-import { useOnboardingAssistantDemo } from "./hooks/useOnboardingAssistantDemo";
 import { useLiveTranscriptPanel } from "./hooks/useLiveTranscriptPanel";
 import { useMainWindowSizeOwner } from "./hooks/useMainWindowSizeOwner";
 import { useMainProcessNotifications } from "./hooks/useMainProcessNotifications";
 import { useListeningEntrancePhase } from "./hooks/useListeningEntrancePhase";
 import { useWindowResizeCompensation } from "./hooks/useWindowResizeCompensation";
 import { useSettingsStore } from "./stores/settingsStore";
-import { isAgentAllowed } from "./stores/policyRules";
-import { usePolicyStore } from "./stores/policyStore";
-import { useTranscriptionContextAllowed } from "./hooks/usePolicy";
-import { meetingStartRefusalKey } from "./helpers/trayActionPolicy";
 import { VoicePill } from "./components/dictation/VoicePill";
 import { LiveTranscriptPanel } from "./components/dictation/LiveTranscriptPanel";
 import { VoiceModePanelCore } from "./components/dictation/VoiceModePanelCore";
@@ -111,9 +106,6 @@ export default function App() {
   useWindowResizeCompensation();
   useMainProcessNotifications({ toast, dismiss, t });
 
-  const agentAllowed = usePolicyStore(isAgentAllowed);
-  const meetingAllowed = useTranscriptionContextAllowed("meeting");
-
   const mainWindowResizeCoordinatorRef = useRef(null);
   useEffect(() => {
     // Created in the effect, not lazily during render: React StrictMode's
@@ -158,13 +150,6 @@ export default function App() {
     if (localStorage.getItem("onboardingCompleted") === "true") return;
     window.electronAPI?.publishOnboardingDemoEvent?.(event);
   }, []);
-  const runOnboardingAssistantDemo = useOnboardingAssistantDemo(
-    useCallback(
-      (event) => publishOnboardingDemoEvent({ ...event, kind: "assistant" }),
-      [publishOnboardingDemoEvent]
-    )
-  );
-
   const handleDictationError = React.useCallback(() => {
     liveTranscriptApiRef.current?.dismissForError();
   }, []);
@@ -179,7 +164,6 @@ export default function App() {
   const recording = useAudioRecording(toast, {
     onToggle: handleDictationToggle,
     onDemoEvent: publishOnboardingDemoEvent,
-    onOnboardingAssistantCommand: runOnboardingAssistantDemo,
     dismissDictationError,
     onDictationError: handleDictationError,
     onShowTranscript: (text) => liveTranscriptApiRef.current?.showFinalText(text),
@@ -187,7 +171,6 @@ export default function App() {
   const {
     isRecording,
     isProcessing,
-    isAssistantVoice,
     isPreparing,
     isStopping,
     micCaptureStatus,
@@ -203,7 +186,6 @@ export default function App() {
     onWillOpen: onPanelOpened,
     isRecording,
     isProcessing,
-    isAssistantVoice,
   });
 
   useLayoutEffect(() => {
@@ -233,7 +215,6 @@ export default function App() {
     // isPreparing out of the thinking state leaves the press on the pulsing
     // "processing" mic-state pill instead of lighting the glow at hotkey time.
     isProcessing: isProcessing || isStopping,
-    isAssistantVoice,
   });
   const listeningEntrancePhase = useListeningEntrancePhase(isRecording);
   const listeningEntrance = resolveListeningEntrancePresentation({
@@ -295,8 +276,8 @@ export default function App() {
     return () => unsubscribe?.();
   }, [cancelRecording]);
 
-  // The Agent companion pill's cancel button routes here: only this renderer
-  // owns the recording, so it decides what "cancel" means at arrival time.
+  // Main's cancel request routes here: only this renderer owns the recording,
+  // so it decides what "cancel" means at arrival time.
   useEffect(() => {
     const unsubscribe = window.electronAPI?.onCancelDictation?.(() => {
       if (isRecording || isPreparing) cancelRecording();
@@ -304,39 +285,6 @@ export default function App() {
     });
     return () => unsubscribe?.();
   }, [isRecording, isPreparing, isProcessing, cancelRecording, cancelProcessing]);
-
-  // Every tray refusal surfaces the pill first, so the message is visible even
-  // when the pill was hidden. useTrayQuickActions decides when one is needed.
-  const refuse = useCallback(
-    (messageKey) => {
-      void window.electronAPI?.showDictationPanel?.();
-      toast({ title: t(messageKey), variant: "default" });
-    },
-    [toast, t]
-  );
-
-  // The meeting hotkey and tray item start in main, which refuses under policy.
-  useEffect(
-    () =>
-      window.electronAPI?.onMeetingStartRefused?.((code) => refuse(meetingStartRefusalKey(code))),
-    [refuse]
-  );
-
-  // A meeting start that stopped another note's recording names that note here,
-  // over the call the user just joined.
-  useEffect(
-    () =>
-      window.electronAPI?.onMeetingRecordingSwitched?.((stoppedTitle) => {
-        void window.electronAPI?.showDictationPanel?.();
-        toast({
-          title: stoppedTitle
-            ? t("notes.meeting.recordingSwitched", { title: stoppedTitle })
-            : t("notes.meeting.recordingSwitchedUntitled"),
-          variant: "default",
-        });
-      }),
-    [toast, t]
-  );
 
   // Auto-hide the floating icon when idle (setting enabled or dictation cycle completed)
   useEffect(() => {
@@ -436,7 +384,6 @@ export default function App() {
       manuallyCollapsed: liveTranscript.manuallyCollapsed,
       isRecording,
       isProcessing,
-      isAssistantVoice,
     }) && !panelMounted;
   const voicePillInteraction = resolveVoicePillInteraction({
     liveTranscriptMounted: liveTranscript.mounted,
@@ -631,29 +578,10 @@ export default function App() {
               buttonRef={buttonRef}
               align={voicePillPopoverAlign}
               isRecording={isRecording}
-              agentAllowed={agentAllowed}
-              meetingAllowed={meetingAllowed}
               isHovered={isHovered}
               setWindowInteractivity={setWindowInteractivity}
               onToggleListening={() => {
                 toggleListening();
-              }}
-              onAskAssistant={() => {
-                setIsCommandMenuOpen(false);
-                void window.electronAPI?.openAgentWindow?.();
-              }}
-              onStartMeeting={() => {
-                setIsCommandMenuOpen(false);
-                // Main refuses under policy before the start reaches the
-                // engine, so it never sends meeting-start-refused for this.
-                void window.electronAPI?.startManualMeeting?.().then((result) => {
-                  if (
-                    result?.code === "POLICY_MEETING_RECORDING_DISABLED" ||
-                    result?.code === "POLICY_UNRESOLVABLE"
-                  ) {
-                    refuse(meetingStartRefusalKey(result.code));
-                  }
-                });
               }}
               onHide={() => {
                 setIsCommandMenuOpen(false);
@@ -679,7 +607,7 @@ export default function App() {
           text={liveTranscript.mounted ? liveTranscript.text : ""}
           measurementText={liveTranscript.mounted ? liveTranscript.measurementText : ""}
           phase={liveTranscript.phase}
-          processing={liveTranscript.mounted && isProcessing && !isAssistantVoice}
+          processing={liveTranscript.mounted && isProcessing}
           controlsVisible={liveTranscript.mounted && liveTranscriptEntrance.controlsVisible}
           contentVisible={liveTranscript.mounted && liveTranscriptEntrance.contentVisible}
           onCollapse={() => liveTranscript.close({ suppress: true })}

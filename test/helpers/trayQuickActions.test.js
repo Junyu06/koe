@@ -20,7 +20,6 @@ function createTrayManager(calls, { dictating = false, meetingRefusal = null } =
     isDictating: () => dictating,
     sendStartDictation: () => calls.push("start-dictation"),
     sendStopDictation: () => calls.push("stop-dictation"),
-    openAgentWindow: () => calls.push("assistant"),
     startManualMeeting: (options) => calls.push(`meeting from ${options?.startSource}`),
     getMeetingRecordingRefusal: () => meetingRefusal,
   };
@@ -29,24 +28,16 @@ function createTrayManager(calls, { dictating = false, meetingRefusal = null } =
 
 test("the tray menu leads with the dictation pill's quick actions", () => {
   const calls = [];
-  const [listen, assistant, meeting, separator] =
-    createTrayManager(calls).buildContextMenuTemplate();
+  const [listen, separator] = createTrayManager(calls).buildContextMenuTemplate();
 
   assert.deepEqual(
-    [listen.label, assistant.label, meeting.label, separator.type],
-    [
-      "app.commandMenu.startListening",
-      "app.commandMenu.askAssistant",
-      "app.commandMenu.startMeetingRecording",
-      "separator",
-    ]
+    [listen.label, separator.type],
+    ["app.commandMenu.startListening", "separator"]
   );
 
   listen.click();
-  assistant.click();
-  meeting.click();
-  // Each starts in the main process; the assistant opens its own window.
-  assert.deepEqual(calls, ["start-dictation", "assistant", "meeting from tray"]);
+  // It starts in the main process.
+  assert.deepEqual(calls, ["start-dictation"]);
 });
 
 test("the tray's listen item stops the recording it reflects", () => {
@@ -56,13 +47,4 @@ test("the tray's listen item stops the recording it reflects", () => {
   assert.equal(listen.label, "app.commandMenu.stopListening");
   listen.click();
   assert.deepEqual(calls, ["stop-dictation"]);
-});
-
-test("the tray's meeting item is disabled while the org refuses meeting recording", () => {
-  const meetingItem = (meetingRefusal) =>
-    createTrayManager([], { meetingRefusal }).buildContextMenuTemplate()[2];
-
-  assert.equal(meetingItem(null).enabled, true);
-  assert.equal(meetingItem({ code: "POLICY_MEETING_RECORDING_DISABLED" }).enabled, false);
-  assert.equal(meetingItem({ code: "POLICY_UNRESOLVABLE" }).enabled, false);
 });

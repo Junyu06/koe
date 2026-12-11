@@ -298,14 +298,6 @@ test("a user cancel during batch transcription is not an error and saves nothing
   assert.deepEqual(calls.states, ["idle"]);
 });
 
-test("a directive banked after the pipeline was cancelled is dropped", async (t) => {
-  const { AudioManager } = await loadManagerClass(t);
-  const { manager } = createManager(AudioManager, deferred());
-  manager.cancelProcessing();
-  manager._bankAssistantDirective("late command", {}, null);
-  assert.equal(manager.pendingAssistantConversation, null);
-});
-
 // Round-2 review finding: finalizeBatchRecording's earlier cleanupPreview()
 // call (without dismiss:true) routes through the main process's
 // stop-dictation-preview handler, which — whenever the live-preview toggle
@@ -400,27 +392,6 @@ async function loadCancelGuardManagerClass(t) {
       "/config/prompts": `
         export const resolvePrompt = () => "agent prompt";
         export const appendScreenContextSuffix = (prompt) => prompt;
-      `,
-      "/dictationAgentInference": `
-        export const resolveDictationAgentInference = () => ({
-          reachable: false,
-          model: "",
-          displayProvider: "none",
-          config: {},
-        });
-        export const resolveDictationAgentVisionInference = () => ({
-          active: false,
-          model: "",
-          config: {},
-        });
-      `,
-      "/dictationTranslationInference": `
-        export const resolveDictationTranslationInference = () => ({
-          reachable: false,
-          model: "",
-          displayProvider: "none",
-          config: {},
-        });
       `,
     },
   });
@@ -575,53 +546,6 @@ test("a cancelled batch pipeline does not swallow a real cleanup failure in a la
     globalThis.__streamingLeakCleanupFailureCalls,
     [],
     "cleanup failure must not be surfaced before the raw dictation is pasted"
-  );
-});
-
-// Finding 2 (round-1 review override): processWithOpenWhisprCloud's catch
-// gates _notifyAgentReasoningFailed() too, not just the logger/cleanup-store
-// calls the brief named. Without that, a cancelled voice-agent command whose
-// cloud reasoning also happens to fail would still pop an "Agent Unavailable"
-// toast via onError({ code: "AGENT_REASONING_FAILED" }) — the useAudioRecording
-// cancel guard only filters TRANSCRIPTION_CANCELLED/REASON_CANCELLED, so that
-// toast would reach the user, directly contradicting this task's goal.
-test("a cancelled voice-agent command's cloud reasoning failure notifies nothing", async (t) => {
-  const { AudioManager, window } = await loadCancelGuardManagerClass(t);
-  const errors = [];
-  let cancelled = false;
-  const manager = Object.assign(Object.create(AudioManager.prototype), {
-    voiceAgentRequested: true,
-    translationRequested: false,
-    isDictionaryEcho: () => false,
-    getWhisperPrompt: () => null,
-    finalizeChineseScript: async (text) => text,
-    processAgentCommand: async () => {
-      cancelled = true;
-      throw new Error("agent boom");
-    },
-    onError: (error) => errors.push(error),
-  });
-  window.electronAPI.cloudTranscribe = async () => ({
-    success: true,
-    text: "the raw transcript",
-  });
-
-  const result = await manager.processWithOpenWhisprCloud(
-    {
-      size: 1024,
-      type: "audio/webm",
-      arrayBuffer: async () => new ArrayBuffer(8),
-    },
-    {},
-    () => cancelled
-  );
-
-  assert.equal(cancelled, true);
-  assert.equal(result.text, "the raw transcript", "the raw transcript is still returned");
-  assert.deepEqual(
-    errors,
-    [],
-    "a cancelled agent command must notify nothing, not even Agent Unavailable"
   );
 });
 

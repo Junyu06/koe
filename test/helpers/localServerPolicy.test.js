@@ -15,9 +15,6 @@ const NOTHING_LOCAL = {
   noteFormattingModel: "",
   chatAgentMode: "openwhispr",
   chatAgentModel: "",
-  useDictationTranslation: false,
-  translationMode: "openwhispr",
-  translationModel: "",
 };
 
 const LOCAL_CLEANUP = {
@@ -92,7 +89,6 @@ test("the server has no consumer once no scope runs locally", async () => {
   for (const mode of ["openwhispr", "providers", "self-hosted", "enterprise"]) {
     const needs = resolveLocalServerNeeds({
       ...NOTHING_LOCAL,
-      useDictationTranslation: true,
       cleanupMode: mode,
       cleanupModel: "gpt-5-mini",
       dictationAgentMode: mode,
@@ -101,8 +97,6 @@ test("the server has no consumer once no scope runs locally", async () => {
       noteFormattingModel: "gpt-5-mini",
       chatAgentMode: mode,
       chatAgentModel: "gpt-5-mini",
-      translationMode: mode,
-      translationModel: "gpt-5-mini",
     });
 
     assert.deepEqual(needs, { cleanup: "", dictationAgent: "", models: [] }, mode);
@@ -111,18 +105,10 @@ test("the server has no consumer once no scope runs locally", async () => {
 
 // Before the shared rule, only cleanup and the Voice Assistant counted, so
 // moving cleanup to the cloud stopped a server that typed chat, note
-// formatting or translation was still using.
+// formatting was still using.
 for (const [scope, overrides] of [
   ["chat", { chatAgentMode: "local", chatAgentModel: "qwen3-8b-q4_k_m" }],
   ["note formatting", { noteFormattingMode: "local", noteFormattingModel: "qwen3-8b-q4_k_m" }],
-  [
-    "translation",
-    {
-      useDictationTranslation: true,
-      translationMode: "local",
-      translationModel: "qwen3-8b-q4_k_m",
-    },
-  ],
 ]) {
   test(`a local ${scope} scope still needs the server after cleanup leaves`, async () => {
     const { resolveLocalServerNeeds } = await load();
@@ -135,18 +121,6 @@ for (const [scope, overrides] of [
     assert.equal(needs.dictationAgent, "");
   });
 }
-
-test("translation switched off needs no server even with a local model selected", async () => {
-  const { resolveLocalServerNeeds } = await load();
-
-  const needs = resolveLocalServerNeeds({
-    ...NOTHING_LOCAL,
-    translationMode: "local",
-    translationModel: "qwen3-8b-q4_k_m",
-  });
-
-  assert.deepEqual(needs.models, []);
-});
 
 test("scopes sharing a model list it once", async () => {
   const { resolveLocalServerNeeds } = await load();

@@ -77,51 +77,6 @@ function createFinalizingManager(AudioManager) {
   return { manager, states, getProviderStopCalls: () => providerStopCalls };
 }
 
-test("streamed selection failures keep local error parameters and recovery details without publishing text", async (t) => {
-  const AudioManager = await loadManagerClass(t, {
-    "/config/prompts": "export const resolvePrompt = () => 'agent prompt';",
-  });
-  Object.assign(globalThis.__streamingFinalizationSettings, {
-    useDictationAgent: true,
-    dictationAgentMode: "local",
-    dictationAgentModel: "local-model",
-  });
-  const { manager } = createFinalizingManager(AudioManager);
-  const errors = [];
-  const published = [];
-  manager.streamingFinalText = "replace this";
-  manager.voiceAgentRequested = true;
-  manager.consumeScreenContext = async () => null;
-  const fields = {
-    code: "CONTEXT_TOO_LARGE",
-    messageKey: "models.errors.contextTooLarge",
-    messageParams: { model: "Qwen 3.5 2B", needed: 18000, max: 16384 },
-    surface: "llm",
-    settingsTarget: "dictationAgent",
-    technicalDetails: { model: "local-model" },
-  };
-  manager.processAgentCommand = async () => {
-    throw Object.assign(new Error("too long"), fields, { selectionEditFatal: true });
-  };
-  const saved = [];
-  manager.saveFailedTranscription = async (...args) => {
-    saved.push(args);
-  };
-  manager.onError = (error) => errors.push(error);
-  manager.onTranscriptionComplete = (result) => published.push(result);
-  assert.equal(await manager.stopStreamingRecording(), false);
-  assert.equal(errors.length, 1);
-  for (const [key, value] of Object.entries(fields)) assert.deepEqual(errors[0][key], value);
-  assert.equal(errors[0].selectionEditFatal, true);
-  assert.equal(errors[0].transcript, "replace this");
-  assert.deepEqual(published, []);
-  assert.equal(manager.pendingSelectionEdit, null);
-  // The streamed transcript is kept in a failed history entry, as batch keeps it (#2676).
-  assert.equal(saved.length, 1);
-  assert.equal(saved[0][1], "CONTEXT_TOO_LARGE");
-  assert.deepEqual(saved[0][3], { transcript: "replace this" });
-});
-
 test("streaming finalization is immediately processing and cannot start another session", async (t) => {
   const AudioManager = await loadManagerClass(t);
   const { manager, states, getProviderStopCalls } = createFinalizingManager(AudioManager);
@@ -869,8 +824,6 @@ test("cancel overrides a normal streaming stop before it can publish text", asyn
   const { manager } = createFinalizingManager(AudioManager);
   const completions = [];
   manager.streamingFinalText = "do not paste";
-  manager.screenContextPromise = Promise.resolve({ data: "stale-screen" });
-  manager.selectionCapturePromise = Promise.resolve({ text: "stale-selection" });
   manager.onTranscriptionComplete = (result) => completions.push(result);
 
   const stop = manager.stopStreamingRecording();
@@ -879,8 +832,6 @@ test("cancel overrides a normal streaming stop before it can publish text", asyn
   assert.equal(await stop, true);
   assert.equal(await cancel, true);
   assert.deepEqual(completions, []);
-  assert.equal(manager.screenContextPromise, null);
-  assert.equal(manager.selectionCapturePromise, null);
   assert.equal(manager._streamingStopPromise, null);
   assert.equal(manager._streamingStopMode, null);
 });
@@ -2459,67 +2410,6 @@ test("a confident unsupported estimate re-transcribes the kept recording through
   assert.equal(usage.length, 0);
 });
 
-test("Sarvam's English translation reaches Cloud cleanup with its output language", async (t) => {
-  const AudioManager = await loadManagerClass(t, {
-    "/config/prompts": "export const resolvePrompt = () => 'translate';",
-    "/stores/settingsStore": `
-      export const getSettings = () => globalThis.__streamingFinalizationSettings;
-      export const getEffectiveCleanupModel = () => null;
-      export const selectResolvedLLMConfig = () => ({ model: null, provider: null });
-      export const isCloudCleanupMode = () => true;
-      export const isCloudDictationAgentMode = () => false;
-      export const isCloudTranslationMode = () => false;
-    `,
-  });
-  const { reasonCalls } = await stopManagedDictation(AudioManager, {
-    final: { success: true, text: "Good morning.", model: "saaras:v4" },
-    language: "hi",
-    providerName: "sarvam",
-    settings: { cloudTranscriptionMode: "byok", useCleanupModel: true, customPrompts: {} },
-    overrides: { _activeStreamingConfig: { sarvamMode: "translate" } },
-  });
-  assert.equal(reasonCalls[0][0], "Good morning.");
-  assert.equal(reasonCalls[0][1].sttLanguage, "hi");
-  assert.equal(reasonCalls[0][1].language, "en");
-  const english = "I work at 字节跳动.";
-  const { published } = await stopManagedDictation(AudioManager, {
-    final: { success: true, text: english, model: "saaras:v4" },
-    language: "zh-TW",
-    providerName: "sarvam",
-    settings: { cloudTranscriptionMode: "byok", useCleanupModel: false },
-    overrides: { _activeStreamingConfig: { sarvamMode: "translate" } },
-  });
-  assert.equal(published[0].text, english);
-  const translated = [];
-  const hindi = "मेरा नाम राज है।";
-  const japanese = "私の名前はラージです。";
-  const autoDetected = await stopManagedDictation(AudioManager, {
-    final: { success: true, text: hindi, model: "saaras:v4" },
-    language: "ja",
-    providerName: "sarvam",
-    settings: {
-      cloudTranscriptionMode: "byok",
-      useCleanupModel: true,
-      useDictationTranslation: true,
-      translationSourceLanguage: "ja",
-      translationTargetLanguage: "ja",
-      translationMode: "local",
-      translationModel: "translation-model",
-    },
-    overrides: {
-      _activeStreamingConfig: { sarvamMode: "transcribe", sarvamInputLanguage: "ja" },
-      translationRequested: true,
-      processWithReasoningModel: async (text, _model, _agent, config) => {
-        translated.push([text, config.language]);
-        return japanese;
-      },
-    },
-  });
-  assert.equal(autoDetected.reasonCalls[0][1].language, "auto");
-  assert.deepEqual(translated, [[hindi + "。", "ja"]]);
-  assert.equal(autoDetected.published[0].text, japanese);
-});
-
 test("language re-transcription skips streaming cleanup", async (t) => {
   const AudioManager = await loadManagerClass(t, {
     "/stores/settingsStore": `
@@ -2726,7 +2616,7 @@ test("only a signed-in OpenWhispr Cloud recording is re-transcribed", async (t) 
   }
 });
 
-test("kept Orukeet text carries the estimate into streaming cleanup and translation", async (t) => {
+test("kept Orukeet text carries the estimate into streaming cleanup", async (t) => {
   const AudioManager = await loadManagerClass(t, {
     "/stores/settingsStore": `
       export const getSettings = () => globalThis.__streamingFinalizationSettings;
@@ -2736,53 +2626,28 @@ test("kept Orukeet text carries the estimate into streaming cleanup and translat
       export const isCloudDictationAgentMode = () => false;
       export const isCloudTranslationMode = () => true;
     `,
-    "/config/prompts": `
-      export const resolvePrompt = () => "translation prompt";
-      export const appendScreenContextSuffix = (prompt) => prompt;
-    `,
-    "/dictationAgentInference": `
-      export const resolveDictationAgentInference = () => ({ reachable: false, config: {} });
-      export const resolveDictationAgentVisionInference = () => ({ active: false, config: {} });
-    `,
-    "/dictationTranslationInference": `
-      export const resolveDictationTranslationInference = () => ({
-        reachable: true, model: "translation-model", config: { provider: "openwhispr" }
-      });
-    `,
   });
-  for (const translationRequested of [false, true]) {
-    const { uploads, reasonCalls, usage, published } = await stopManagedDictation(AudioManager, {
-      final: { ...JA_FINAL, languageConfidence: 0.89 },
-      upload: async () => assert.fail("must not re-transcribe"),
-      settings: {
-        useCleanupModel: true,
-        cleanupCloudMode: "openwhispr",
-        customPrompts: {},
-        translationSourceLanguage: "en",
-        translationTargetLanguage: "es",
-      },
-      overrides: {
-        translationRequested,
-        processWithReasoningModel: async () => "translated transcript",
-        finalizeChineseScript: async (text) => text,
-      },
-    });
-    const label = translationRequested ? "translation" : "cleanup";
-    assert.equal(uploads.length, 0, label);
-    assert.equal(
-      published[0].text,
-      translationRequested ? "translated transcript" : "ashita no kaigi。",
-      label
-    );
-    // The cleanup call writes the combined log the backend's gate reads.
-    assert.equal(reasonCalls.length, 1, label);
-    assert.deepEqual(
-      detectionFields(reasonCalls[0][1]),
-      { ...JA_DETECTION, sttDetectedLanguageConfidence: 0.89 },
-      label
-    );
-    assert.equal(usage[0].sendLogs, false, label);
-  }
+  const { uploads, reasonCalls, usage, published } = await stopManagedDictation(AudioManager, {
+    final: { ...JA_FINAL, languageConfidence: 0.89 },
+    upload: async () => assert.fail("must not re-transcribe"),
+    settings: {
+      useCleanupModel: true,
+      cleanupCloudMode: "openwhispr",
+      customPrompts: {},
+    },
+    overrides: {
+      finalizeChineseScript: async (text) => text,
+    },
+  });
+  assert.equal(uploads.length, 0);
+  assert.equal(published[0].text, "ashita no kaigi。");
+  // The cleanup call writes the combined log the backend's gate reads.
+  assert.equal(reasonCalls.length, 1);
+  assert.deepEqual(detectionFields(reasonCalls[0][1]), {
+    ...JA_DETECTION,
+    sttDetectedLanguageConfidence: 0.89,
+  });
+  assert.equal(usage[0].sendLogs, false);
 });
 
 test("a non-Orukeet provider is untouched", async (t) => {
@@ -3273,15 +3138,6 @@ const CLEANUP_TRANSLATION_MODULES = {
     export const resolvePrompt = () => "translation prompt";
     export const appendScreenContextSuffix = (prompt) => prompt;
   `,
-  "/dictationAgentInference": `
-    export const resolveDictationAgentInference = () => ({ reachable: false, config: {} });
-    export const resolveDictationAgentVisionInference = () => ({ active: false, config: {} });
-  `,
-  "/dictationTranslationInference": `
-    export const resolveDictationTranslationInference = () => ({
-      reachable: true, model: "translation-model", config: { provider: "qwen" }
-    });
-  `,
 };
 
 // Cloud carries the STT telemetry for its combined log; any other cleanup
@@ -3352,35 +3208,6 @@ test("streaming cleanup goes to Cloud only when the cleanup scope is OpenWhispr 
   }
 });
 
-test("streaming translation cleans up in Cloud only when the cleanup scope is OpenWhispr Cloud", async (t) => {
-  const AudioManager = await loadManagerClass(t, CLEANUP_TRANSLATION_MODULES);
-  for (const routing of CLEANUP_ROUTING_CASES) {
-    await t.test(routing.label, async () => {
-      const chainCleanups = [];
-      await stopManagedDictation(AudioManager, {
-        final: { success: true, text: "hello there", model: "orukeet-v0.1.0" },
-        language: "en",
-        upload: async () => assert.fail("must not re-transcribe"),
-        settings: {
-          ...cleanupRoutingSettings(routing),
-          translationSourceLanguage: "en",
-          translationTargetLanguage: "es",
-        },
-        overrides: {
-          translationRequested: true,
-          runTranslationChain: async ({ cleanup }) => {
-            chainCleanups.push(cleanup);
-            return { text: "hola" };
-          },
-          finalizeChineseScript: async (text) => text,
-        },
-      });
-      assert.equal(chainCleanups.length, 1);
-      assertChainCleanup(chainCleanups[0], routing);
-    });
-  }
-});
-
 test("batch Cloud cleanup goes to Cloud only when the cleanup scope is OpenWhispr Cloud", async (t) => {
   const AudioManager = await loadManagerClass(t, {
     "/stores/settingsStore": CLEANUP_ROUTING_STORE,
@@ -3411,42 +3238,6 @@ test("batch Cloud cleanup goes to Cloud only when the cleanup scope is OpenWhisp
       assert.equal(published[0].text, cleanedText("明日の会議", routing));
       // Only a Cloud cleanup writes the combined log, so only it suppresses the STT one.
       assert.equal(transcribeOpts[0].sendLogs, routing.expected === "cloud" ? "false" : undefined);
-    });
-  }
-});
-
-test("batch Cloud translation cleans up in Cloud only when the cleanup scope is OpenWhispr Cloud", async (t) => {
-  const AudioManager = await loadManagerClass(t, CLEANUP_TRANSLATION_MODULES);
-  useOnlineNavigator(t);
-  for (const routing of SIGNED_IN_CLEANUP_ROUTING_CASES) {
-    await t.test(routing.label, async () => {
-      const transcribeOpts = [];
-      globalThis.window.electronAPI.cloudTranscribe = async (_audio, opts) => {
-        transcribeOpts.push(opts);
-        return { success: true, text: "明日の会議", sttProvider: "openai" };
-      };
-      const chainCleanups = [];
-      await stopManagedDictation(AudioManager, {
-        final: JA_FINAL,
-        settings: {
-          ...cleanupRoutingSettings(routing),
-          translationSourceLanguage: "ja",
-          translationTargetLanguage: "en",
-        },
-        overrides: {
-          translationRequested: true,
-          isDictionaryEcho: () => false,
-          getWhisperPrompt: () => null,
-          runTranslationChain: async ({ cleanup }) => {
-            chainCleanups.push(cleanup);
-            return { text: "tomorrow's meeting" };
-          },
-          finalizeChineseScript: async (text) => text,
-        },
-      });
-      assert.equal(transcribeOpts.length, 1);
-      assert.equal(chainCleanups.length, 1);
-      assertChainCleanup(chainCleanups[0], routing);
     });
   }
 });

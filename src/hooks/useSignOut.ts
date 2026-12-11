@@ -1,9 +1,7 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { resetForAccountChange as resetChatForAccountChange } from "../stores/chatTurnStore";
 import { signOut } from "../lib/auth";
 import { syncService } from "../services/SyncService.js";
-import { stopRecording, useMeetingRecordingStore } from "../stores/meetingRecordingStore";
 import type { ConfirmDialogState, AlertDialogState } from "./useDialogs";
 import logger from "../utils/logger";
 
@@ -13,7 +11,7 @@ interface SignOutDialogs {
 }
 
 /** Sign out from anywhere in the control panel, asking first when it would end a meeting recording. */
-export function useSignOut({ showConfirmDialog, showAlertDialog }: SignOutDialogs): {
+export function useSignOut({ showAlertDialog }: SignOutDialogs): {
   requestSignOut: () => void;
   isSigningOut: boolean;
 } {
@@ -21,12 +19,8 @@ export function useSignOut({ showConfirmDialog, showAlertDialog }: SignOutDialog
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   const performSignOut = useCallback(async () => {
-    resetChatForAccountChange();
     setIsSigningOut(true);
     try {
-      // End a live meeting while its note is still in scope: signing out clears
-      // the account scope, and anything said after that could not be saved.
-      await stopRecording(undefined, "account-change");
       // Clear account-scoped renderer/session state before ending the session.
       // Workspace-owned rows remain cached behind their membership boundary.
       await syncService.purgeTeamSpacesForSignOut();
@@ -44,19 +38,8 @@ export function useSignOut({ showConfirmDialog, showAlertDialog }: SignOutDialog
   }, [showAlertDialog, t]);
 
   const requestSignOut = useCallback(() => {
-    if (!useMeetingRecordingStore.getState().isRecording) {
-      void performSignOut();
-      return;
-    }
-    showConfirmDialog({
-      title: t("settingsPage.account.signOut.endMeetingTitle"),
-      description: t("settingsPage.account.signOut.endMeetingDescription"),
-      confirmText: t("settingsPage.account.signOut.signOut"),
-      cancelText: t("common.cancel"),
-      variant: "destructive",
-      onConfirm: () => void performSignOut(),
-    });
-  }, [performSignOut, showConfirmDialog, t]);
+    void performSignOut();
+  }, [performSignOut]);
 
   return { requestSignOut, isSigningOut };
 }
