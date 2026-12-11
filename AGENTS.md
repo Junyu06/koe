@@ -1,0 +1,32 @@
+# Agent Guidelines
+
+Koe is a minimalist, open-source (MIT) fork of [OpenWhispr](https://github.com/OpenWhispr/openwhispr) focused solely on desktop voice dictation with optional screen and recent-activity context for cleanup.
+
+## Reading Order
+
+1. This file (`AGENTS.md`).
+2. `AGENTS.local.md` in the repository root, if present (gitignored local machine notes).
+
+## Product Boundaries
+
+- **Strip down, do not rewrite.** Keep OpenWhispr's proven dictation pipeline intact (floating indicator, custom dictionary, cleanup prompt, auto-paste with clipboard restore, audio retention, microphone, media pause, audio cues, model selectors).
+- **Stay focused on dictation.** Do not reintroduce removed upstream features: notes, meeting recording/AEC, chat/assistant mode, file upload/import, mobile app, translation mode, accounts, billing, cloud sync, teams/workspaces, leaderboards, enterprise policy UI, auto-updater, or onboarding wizards.
+- **Keep upstream attribution.** Preserve OpenWhispr's git history, license, and source attribution in `README.md` and `LICENSE`, while using `Koe` in user-facing UI, menus, and permission prompts.
+- **Keep UI minimal.** Settings under AI Models are strictly three sections: Speech to Text, Language Model (cleanup + single "Recent activity" context toggle), and Vision Model (screen reference toggle, permission card, capture scope, previous-window toggle, optional separate vision model selector). Prefer short labels over prose.
+
+## Repository Hygiene
+
+- Write code, comments, commit messages, and repository documentation in English.
+- Never commit personal paths, machine-specific configs, credentials, signing identities, internal notes, or private discussion logs. This repository is maintained for public open-source release.
+- Keep commits small and clean. Do not leave dead code or leftover UI copy from removed features.
+
+## Build and Verification
+
+Requires Node.js >= 24.
+
+- Typecheck: `npm run typecheck`
+- Lint and format check: `npm run format:check`
+- Tests: `node --import tsx --test --test-force-exit --test-timeout=120000 "test/**/*.test.js" "model-registry/test/*.test.cjs"`
+- Unpacked local build: `npm run prepack && npm run pack`
+
+Always verify changes with typecheck, relevant tests, and a real UI check before reporting done.
