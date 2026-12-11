@@ -1988,23 +1988,6 @@
         "availableTitle": "可使用組織設定",
         "availableDescription": "使用 {{provider}}，無需管理憑證。",
         "useManaged": "使用託管設定"
-      },
-      "cleanupContext": {
-        "title": "上下文",
-        "help": "關於上下文",
-        "screen": "螢幕截圖",
-        "screenDescription": "需要螢幕錄製權限",
-        "scope": "截圖範圍",
-        "scopes": {
-          "window": "目前視窗",
-          "cursor": "滑鼠所在的顯示器",
-          "all": "所有顯示器"
-        },
-        "previous": "包含上一個視窗",
-        "switches": "最近切換的應用程式",
-        "recent": "最近的聽寫",
-        "helpScreen": "按下右 Option 時截一張圖，讓模型認出螢幕上的人名、檔名和術語，整理時照著寫對。截圖只傳給你設定的整理服務，不會儲存。",
-        "helpPrevious": "包含上一個視窗：你在 AI 聊天框裡說話、要講的內容卻在 Telegram 裡時，會把 Telegram 那個視窗也截下來，被擋住也能截。"
       }
     },
     "developer": {
@@ -2388,11 +2371,32 @@
         "noteFormatting": "筆記格式化",
         "chatIntelligence": "聊天",
         "dictationTranslation": "翻譯"
+      },
+      "recentContext": {
+        "label": "Recent activity",
+        "description": "Last few dictations and window switches"
       }
     },
     "visionModel": {
       "separate": "獨立的視覺模型",
-      "sameAsCleanup": "與整理模型相同"
+      "scope": "截圖範圍",
+      "scopes": {
+        "window": "目前視窗",
+        "cursor": "滑鼠所在的顯示器",
+        "all": "所有顯示器"
+      },
+      "previous": "包含上一個視窗",
+      "permissionTitle": "螢幕錄製",
+      "relaunchHint": "螢幕錄製權限是在 Koe 執行期間授予的。請結束並重新開啟 Koe 以開始擷取螢幕截圖。",
+      "screen": "Screen context",
+      "screenDescription": "Spells names and terms on screen right",
+      "help": "About screen context",
+      "helpScreen": "While you dictate, Koe takes a screenshot so the model can read names, file names and terms on screen and spell them right. The screenshot goes only to the model you chose and is not saved.",
+      "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
+      "previousDescription": "Even if it's covered",
+      "sameAsLanguageModel": "Same as language model",
+      "noImageSupport": "The current language model can't read images. Turn on Separate vision model.",
+      "permissionDescription": "Needed to take screenshots"
     },
     "noteFormatting": {
       "autoGenerateTitle": "自動產生筆記標題",
@@ -5471,9 +5475,7 @@
       "unsupported": "Linux Wayland 不支援螢幕擷取。",
       "visionModel": "獨立的視覺模型",
       "visionModelDescription": "將附有截圖的指令改由另一個支援影像的模型處理。",
-      "permissionTitle": "螢幕錄製",
-      "permissionDescription": "macOS 需要螢幕錄製權限才能擷取螢幕。",
-      "relaunchHint": "螢幕錄製權限是在 Koe 執行期間授予的。請結束並重新開啟 Koe 以開始擷取螢幕截圖。"
+      "permissionDescription": "macOS 需要螢幕錄製權限才能擷取螢幕。"
     },
     "prompt": {
       "title": "助理提示詞",

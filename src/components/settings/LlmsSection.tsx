@@ -6,10 +6,10 @@ import { SectionHeader } from "../ui/SettingsSection";
 import { useToast } from "../ui/useToast";
 import PromptStudio from "../ui/PromptStudio";
 import DictationCleanupSettings from "./DictationCleanupSettings";
-import DictationContextSettings from "./DictationContextSettings";
 import GpuDeviceSelector from "./GpuDeviceSelector";
 import { KeepAlive } from "./KeepAlive";
 import { LocalOffInstalledModels } from "./LocalOffInstalledModels";
+import RecentContextSetting from "./RecentContextSetting";
 import type { InferenceMode } from "../../types/electron";
 import { type SettingsNavigationStore } from "../../stores/settingsNavigationStore";
 
@@ -46,7 +46,7 @@ function CleanupSettings() {
       >
         <GpuDeviceSelector purpose="intelligence" />
       </DictationCleanupSettings>
-      {useCleanupModel && <DictationContextSettings />}
+      {useCleanupModel && <RecentContextSetting />}
       <div className="border-t border-default/70 pt-6">
         <SectionHeader
           title={t("settingsPage.prompts.title")}

@@ -59,3 +59,20 @@ test("switched on without a model, the brief keeps the cleanup route", async (t)
   const brief = store.selectScreenBriefLLMConfig(store.useSettingsStore.getState());
   assert.equal(brief.scope, "dictationCleanup");
 });
+
+test("a self-hosted vision server runs the brief there, even with no model named", async (t) => {
+  const store = await loadStore(
+    t,
+    {
+      ...localCleanup,
+      useDictationCleanupVisionModel: "true",
+      dictationCleanupVisionMode: "self-hosted",
+      dictationCleanupVisionRemoteUrl: "http://192.168.1.20:8080/v1",
+    },
+    "openwhispr-screen-brief-self-hosted-test-"
+  );
+  const brief = store.selectScreenBriefLLMConfig(store.useSettingsStore.getState());
+  assert.equal(brief.scope, "dictationCleanupVision");
+  assert.equal(brief.mode, "self-hosted");
+  assert.equal(brief.remoteUrl, "http://192.168.1.20:8080/v1");
+});

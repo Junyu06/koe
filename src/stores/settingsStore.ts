@@ -604,7 +604,6 @@ const BOOLEAN_SETTINGS = new Set([
   "pauseMediaOnDictation",
   "dictationContextScreenEnabled",
   "dictationContextIncludePrevious",
-  "dictationContextSwitchesEnabled",
   "dictationContextRecentEnabled",
   "floatingIconAutoHide",
   "startMinimized",
@@ -1250,7 +1249,6 @@ export interface SettingsState
   dictationContextMaxEdge: number;
   /** How long cleanup waits for the screen brief before going on without it. */
   dictationContextTimeoutMs: number;
-  dictationContextSwitchesEnabled: boolean;
   dictationContextRecentEnabled: boolean;
   floatingIconAutoHide: boolean;
   startMinimized: boolean;
@@ -1374,6 +1372,7 @@ export interface SettingsState
   // the cleanup model.
   useDictationCleanupVisionModel: boolean;
   dictationCleanupVisionMode: InferenceMode;
+  dictationCleanupVisionRemoteUrl: string;
   dictationCleanupVisionProvider: string;
   dictationCleanupVisionModel: string;
   dictationCleanupVisionCloudMode: string;
@@ -1619,7 +1618,6 @@ export interface SettingsState
   setDictationContextIncludePrevious: (value: boolean) => void;
   setDictationContextMaxEdge: (value: number) => void;
   setDictationContextTimeoutMs: (value: number) => void;
-  setDictationContextSwitchesEnabled: (value: boolean) => void;
   setDictationContextRecentEnabled: (value: boolean) => void;
   setFloatingIconAutoHide: (enabled: boolean) => void;
   setStartMinimized: (enabled: boolean) => void;
@@ -2098,7 +2096,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   dictationContextIncludePrevious: readBoolean("dictationContextIncludePrevious", true),
   dictationContextMaxEdge: readNumber("dictationContextMaxEdge", 1280),
   dictationContextTimeoutMs: readNumber("dictationContextTimeoutMs", 4000),
-  dictationContextSwitchesEnabled: readBoolean("dictationContextSwitchesEnabled", true),
   dictationContextRecentEnabled: readBoolean("dictationContextRecentEnabled", true),
   floatingIconAutoHide: readBoolean("floatingIconAutoHide", false),
   startMinimized: readBoolean("startMinimized", false),
@@ -2360,8 +2357,13 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   dictationAgentVisionCloudBaseUrl: readString("dictationAgentVisionCloudBaseUrl", ""),
   dictationAgentVisionCustomApiKey: readString("dictationAgentVisionCustomApiKey", ""),
   useDictationCleanupVisionModel: readBoolean("useDictationCleanupVisionModel", false),
-  // The screenshot brief needs an image-capable provider client, so BYOK only.
-  dictationCleanupVisionMode: "providers" as InferenceMode,
+  // The screenshot brief needs an image-capable client: BYOK or a self-hosted
+  // OpenAI-compatible server.
+  dictationCleanupVisionMode: (readString("dictationCleanupVisionMode", "providers") ===
+  "self-hosted"
+    ? "self-hosted"
+    : "providers") as InferenceMode,
+  dictationCleanupVisionRemoteUrl: readString("dictationCleanupVisionRemoteUrl", ""),
   dictationCleanupVisionProvider: readString("dictationCleanupVisionProvider", ""),
   dictationCleanupVisionModel: readString("dictationCleanupVisionModel", ""),
   dictationCleanupVisionCloudMode: readString("dictationCleanupVisionCloudMode", "byok"),
@@ -2889,7 +2891,6 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setDictationContextIncludePrevious: createBooleanSetter("dictationContextIncludePrevious"),
   setDictationContextMaxEdge: createNumberSetter("dictationContextMaxEdge"),
   setDictationContextTimeoutMs: createNumberSetter("dictationContextTimeoutMs"),
-  setDictationContextSwitchesEnabled: createBooleanSetter("dictationContextSwitchesEnabled"),
   setDictationContextRecentEnabled: createBooleanSetter("dictationContextRecentEnabled"),
 
   setFloatingIconAutoHide: (enabled: boolean) => {
@@ -3523,14 +3524,23 @@ export const selectResolvedLLMConfig = (
   };
 };
 
+/** Whether the separate vision model is switched on and has its own target. */
+export const hasOwnScreenBriefModel = (state: SettingsState): boolean => {
+  if (!state.useDictationCleanupVisionModel) return false;
+  // A self-hosted server may borrow cleanup's address and serve its default model.
+  return state.dictationCleanupVisionMode === "self-hosted"
+    ? !!selectResolvedLLMConfig(state, "dictationCleanupVision").remoteUrl?.trim()
+    : !!state.dictationCleanupVisionModel?.trim();
+};
+
 /**
  * The route dictation context's screenshot brief runs on: the vision model once
- * the user switched it on and picked one, otherwise dictation cleanup's own.
- * The override's mode is always BYOK, so an unpicked override must not stand in
- * for a cleanup that runs on Cloud, locally or self-hosted.
+ * the user switched it on and picked one (a BYOK model or a self-hosted server),
+ * otherwise dictation cleanup's own. An unpicked override must not stand in for
+ * the cleanup route.
  */
 export const selectScreenBriefLLMConfig = (state: SettingsState): ResolvedLLMConfig =>
-  state.useDictationCleanupVisionModel && state.dictationCleanupVisionModel?.trim()
+  hasOwnScreenBriefModel(state)
     ? selectResolvedLLMConfig(state, "dictationCleanupVision")
     : selectResolvedLLMConfig(state, "dictationCleanup");
 

@@ -124,3 +124,33 @@ test("a cancelled run aborts its self-hosted request and is not retried", async 
   await assert.rejects(Promise.race([call, deadline]), { message: "Request cancelled" });
   assert.equal(requests, 1, "an aborted request is never sent again");
 });
+
+test("a self-hosted vision request carries the screenshot as an image_url part", async (t) => {
+  installBrowserGlobals(t, { window: { electronAPI: {} } });
+  const vite = await createRendererServer(t, { cachePrefix: "openwhispr-lan-vision-test-" });
+  const reasoningService = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
+  const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
+  const { providerSupportsImages } = await vite.ssrLoadModule(
+    "/services/ai/inferenceProviders/index.ts"
+  );
+  usePolicyStore.setState({ status: "unmanaged", appVersion: "1.10.0", policy: null });
+  t.after(() => reasoningService.destroy());
+
+  const bodies = [];
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    bodies.push(JSON.parse(options.body));
+    return Response.json({ choices: [{ message: { content: "{}" }, finish_reason: "stop" }] });
+  });
+  await reasoningService.processText("Describe the window", "qwen-vl", null, {
+    provider: "lan",
+    lanUrl: "http://127.0.0.1:8080/v1",
+    systemPrompt: "Brief",
+    screenContext: { mediaType: "image/jpeg", data: "AAAA" },
+  });
+
+  assert.equal(providerSupportsImages("lan"), true);
+  assert.deepEqual(bodies[0].messages[1].content, [
+    { type: "text", text: "Describe the window" },
+    { type: "image_url", image_url: { url: "data:image/jpeg;base64,AAAA" } },
+  ]);
+});

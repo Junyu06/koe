@@ -6,6 +6,8 @@ import { resolveSelfHostedOpenAIBase } from "../openaiBase";
 
 export const lanProvider: InferenceProvider = {
   id: "lan",
+  // Sent as an image_url part through callChatCompletionsApi.
+  supportsImages: true,
   async call({ text, model, agentName, config, ctx }) {
     const isAgentCall = !!config.lanUrl;
     const settings = getSettings();

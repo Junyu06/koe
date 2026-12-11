@@ -1836,16 +1836,16 @@
         "description": "How cleanup writes in each app"
       },
       "speechToText": {
-        "description": "Engines for dictation & note recording",
+        "description": "Dictation engine",
         "label": "Speech to Text"
       },
       "llms": {
-        "description": "Models for chat, cleanup & summaries",
+        "description": "Cleans up dictated text",
         "label": "Language Model"
       },
       "visionModel": {
-        "label": "Vision model",
-        "description": "For reading screenshots"
+        "label": "Vision Model",
+        "description": "Reads the screen for cleanup"
       },
       "privacyData": {
         "description": "Privacy, permissions & analytics",
@@ -2760,23 +2760,6 @@
         "availableTitle": "Organization setup available",
         "availableDescription": "Use {{provider}} without managing credentials.",
         "useManaged": "Use managed"
-      },
-      "cleanupContext": {
-        "title": "Context",
-        "help": "About context",
-        "screen": "Screenshot",
-        "screenDescription": "Requires Screen Recording permission",
-        "scope": "Capture area",
-        "scopes": {
-          "window": "Active window",
-          "cursor": "Display under pointer",
-          "all": "All displays"
-        },
-        "previous": "Include previous window",
-        "switches": "Recent app switches",
-        "recent": "Recent dictations",
-        "helpScreen": "When you press Right Option, a screenshot lets the model pick out names, file names and terms on screen, so cleanup spells them right. The screenshot goes only to your cleanup provider and is not saved.",
-        "helpPrevious": "Include previous window: when you dictate into an AI chat but what you're talking about is in Telegram, the Telegram window is captured too, even if it's covered."
       }
     },
     "developer": {
@@ -3138,12 +3121,12 @@
       "saveDiscardedDescription": "When you cancel a dictation with Escape, keep its audio in history so you can recover it. Requires data and audio retention to be on."
     },
     "prompts": {
-      "description": "View, customize, and test the unified system prompt that powers text cleanup and instruction detection",
+      "description": "View, customize and test the cleanup prompt",
       "title": "Prompt Studio"
     },
     "speechToText": {
       "title": "Speech to Text",
-      "description": "Pick an engine for dictation and note recording",
+      "description": "Pick an engine for dictation",
       "tabs": {
         "dictation": "Dictation",
         "noteRecording": "Note Recording",
@@ -3153,18 +3136,39 @@
     },
     "llms": {
       "title": "Language Model",
-      "description": "Configure models for cleanup, note formatting, and chat",
+      "description": "Model that cleans up dictated text",
       "tabs": {
         "dictationCleanup": "Dictation Cleanup",
         "dictationAgent": "Voice Assistant",
         "noteFormatting": "Note Formatting",
         "chatIntelligence": "Chat",
         "dictationTranslation": "Translation"
+      },
+      "recentContext": {
+        "label": "Recent activity",
+        "description": "Last few dictations and window switches"
       }
     },
     "visionModel": {
       "separate": "Separate vision model",
-      "sameAsCleanup": "Same as cleanup model"
+      "scope": "Capture area",
+      "scopes": {
+        "window": "Active window",
+        "cursor": "Display under pointer",
+        "all": "All displays"
+      },
+      "previous": "Include previous window",
+      "permissionTitle": "Screen Recording",
+      "relaunchHint": "Screen Recording was granted while Koe was running. Quit and reopen Koe to start capturing screenshots.",
+      "screen": "Screen context",
+      "screenDescription": "Spells names and terms on screen right",
+      "help": "About screen context",
+      "helpScreen": "While you dictate, Koe takes a screenshot so the model can read names, file names and terms on screen and spell them right. The screenshot goes only to the model you chose and is not saved.",
+      "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
+      "previousDescription": "Even if it's covered",
+      "sameAsLanguageModel": "Same as language model",
+      "noImageSupport": "The current language model can't read images. Turn on Separate vision model.",
+      "permissionDescription": "Needed to take screenshots"
     },
     "noteFormatting": {
       "autoGenerateTitle": "Auto-generate note titles",
@@ -5839,9 +5843,7 @@
       "unsupported": "Screen capture isn't available on Linux Wayland.",
       "visionModel": "Separate vision model",
       "visionModelDescription": "Route commands that include a screenshot to a different, vision-capable model.",
-      "permissionTitle": "Screen Recording",
-      "permissionDescription": "macOS requires Screen Recording permission to capture your screen.",
-      "relaunchHint": "Screen Recording was granted while Koe was running. Quit and reopen Koe to start capturing screenshots."
+      "permissionDescription": "macOS requires Screen Recording permission to capture your screen."
     },
     "prompt": {
       "title": "Assistant prompt",

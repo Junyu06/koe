@@ -9,8 +9,8 @@ import {
   getSettings,
   getEffectiveCleanupModel,
   isCloudCleanupMode,
-  selectResolvedLLMConfig,
   selectScreenBriefLLMConfig,
+  type ResolvedLLMConfig,
 } from "../stores/settingsStore";
 import {
   SCREEN_BRIEF_SYSTEM_PROMPT,
@@ -42,18 +42,16 @@ function cleanupWillRun(): boolean {
   return !!s.useCleanupModel && !isCloudCleanupMode() && !!getEffectiveCleanupModel();
 }
 
-/** Provider id cleanup will dispatch to, for the image-support check. */
-function cleanupProviderId(): string | undefined {
-  const cfg = selectResolvedLLMConfig(getSettings(), "dictationCleanup");
+/** Provider id a resolved model route dispatches to, for the image-support check. */
+function routeProviderId(cfg: ResolvedLLMConfig): string | undefined {
   if (cfg.mode === "providers") return cfg.provider || undefined;
   if (cfg.mode === "self-hosted") return "lan";
   return cfg.mode === "local" ? "local" : undefined;
 }
 
 /** Provider id the screen brief will dispatch to, for the image-support check. */
-function briefProviderId(): string | undefined {
-  const cfg = selectScreenBriefLLMConfig(getSettings());
-  return cfg.scope === "dictationCleanupVision" ? cfg.provider || undefined : cleanupProviderId();
+export function screenBriefProviderId(state = getSettings()): string | undefined {
+  return routeProviderId(selectScreenBriefLLMConfig(state));
 }
 
 async function describeImage(
@@ -64,14 +62,16 @@ async function describeImage(
   const screenContext = { mediaType: image.mediaType as "image/jpeg", data: image.data };
   const request = buildScreenBriefRequest(window);
   // No vision model picked: the brief runs on cleanup's own route, as before.
+  const selfHosted = cfg.mode === "self-hosted";
   const reply =
     cfg.scope === "dictationCleanupVision"
       ? await ReasoningService.processText(request, cfg.model, null, {
           systemPrompt: SCREEN_BRIEF_SYSTEM_PROMPT,
           screenContext,
           inferenceScope: "dictationCleanupVision",
-          provider: cfg.provider,
-          baseUrl: cfg.provider === "custom" ? cfg.cloudBaseUrl : undefined,
+          provider: selfHosted ? "lan" : cfg.provider,
+          lanUrl: selfHosted ? cfg.remoteUrl : undefined,
+          baseUrl: !selfHosted && cfg.provider === "custom" ? cfg.cloudBaseUrl : undefined,
           customApiKey: cfg.customApiKey,
           disableThinking: cfg.disableThinking,
           reasoningEffort: cfg.reasoningEffort,
@@ -96,7 +96,8 @@ export function beginDictationContext(): void {
   if (!api?.dictationContextBegin || !cleanupWillRun()) return;
 
   const s = getSettings();
-  const wantScreen = s.dictationContextScreenEnabled && providerSupportsImages(briefProviderId());
+  const wantScreen =
+    s.dictationContextScreenEnabled && providerSupportsImages(screenBriefProviderId(s));
   const startedAt = Date.now();
   const entry: PendingContext = {
     id: null,
@@ -182,7 +183,7 @@ export async function consumeDictationContext(): Promise<DictationContextBlock |
         ? { ...briefs.previous, app: snapshot.previous.app, title: snapshot.previous.title }
         : null,
   };
-  if (s.dictationContextSwitchesEnabled && snapshot?.switches?.length) {
+  if (s.dictationContextRecentEnabled && snapshot?.switches?.length) {
     block.switches = snapshot.switches.map((sw) => ({
       app: sw.app,
       title: sw.title,

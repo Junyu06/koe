@@ -2766,23 +2766,6 @@
         "availableTitle": "Configuration de l'organisation disponible",
         "availableDescription": "Utilisez {{provider}} sans gérer d'identifiants.",
         "useManaged": "Utiliser la version gérée"
-      },
-      "cleanupContext": {
-        "title": "Contexte",
-        "help": "À propos du contexte",
-        "screen": "Capture d'écran",
-        "screenDescription": "Nécessite l'autorisation d'enregistrement de l'écran",
-        "scope": "Zone capturée",
-        "scopes": {
-          "window": "Fenêtre active",
-          "cursor": "Écran sous le pointeur",
-          "all": "Tous les écrans"
-        },
-        "previous": "Inclure la fenêtre précédente",
-        "switches": "Apps récemment utilisées",
-        "recent": "Dictées récentes",
-        "helpScreen": "Quand vous appuyez sur Option droite, une capture permet au modèle de repérer les noms, noms de fichiers et termes à l'écran, pour que le nettoyage les écrive correctement. La capture n'est envoyée qu'à votre fournisseur de nettoyage et n'est pas enregistrée.",
-        "helpPrevious": "Inclure la fenêtre précédente : si vous dictez dans une conversation IA mais que le sujet est dans Telegram, la fenêtre Telegram est capturée aussi, même masquée."
       }
     },
     "developer": {
@@ -3166,11 +3149,32 @@
         "noteFormatting": "Mise en forme des notes",
         "chatIntelligence": "Chat",
         "dictationTranslation": "Traduction"
+      },
+      "recentContext": {
+        "label": "Recent activity",
+        "description": "Last few dictations and window switches"
       }
     },
     "visionModel": {
       "separate": "Modèle de vision distinct",
-      "sameAsCleanup": "Identique au modèle de nettoyage"
+      "scope": "Zone capturée",
+      "scopes": {
+        "window": "Fenêtre active",
+        "cursor": "Écran sous le pointeur",
+        "all": "Tous les écrans"
+      },
+      "previous": "Inclure la fenêtre précédente",
+      "permissionTitle": "Enregistrement de l'écran",
+      "relaunchHint": "L'enregistrement d'écran a été autorisé pendant qu'Koe était en cours d'exécution. Quittez et rouvrez Koe pour commencer à capturer des captures d'écran.",
+      "screen": "Screen context",
+      "screenDescription": "Spells names and terms on screen right",
+      "help": "About screen context",
+      "helpScreen": "While you dictate, Koe takes a screenshot so the model can read names, file names and terms on screen and spell them right. The screenshot goes only to the model you chose and is not saved.",
+      "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
+      "previousDescription": "Even if it's covered",
+      "sameAsLanguageModel": "Same as language model",
+      "noImageSupport": "The current language model can't read images. Turn on Separate vision model.",
+      "permissionDescription": "Needed to take screenshots"
     },
     "noteFormatting": {
       "autoGenerateTitle": "Générer automatiquement les titres des notes",
@@ -5869,9 +5873,7 @@
       "unsupported": "La capture d'écran n'est pas disponible sous Linux Wayland.",
       "visionModel": "Modèle de vision distinct",
       "visionModelDescription": "Envoie les commandes incluant une capture vers un autre modèle capable de vision.",
-      "permissionTitle": "Enregistrement de l'écran",
-      "permissionDescription": "macOS exige l'autorisation d'enregistrement de l'écran pour capturer votre écran.",
-      "relaunchHint": "L'enregistrement d'écran a été autorisé pendant qu'Koe était en cours d'exécution. Quittez et rouvrez Koe pour commencer à capturer des captures d'écran."
+      "permissionDescription": "macOS exige l'autorisation d'enregistrement de l'écran pour capturer votre écran."
     },
     "prompt": {
       "title": "Invite de l'assistant",

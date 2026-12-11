@@ -1988,23 +1988,6 @@
         "availableTitle": "組織の設定が利用できます",
         "availableDescription": "認証情報を管理せずに {{provider}} を使用できます。",
         "useManaged": "マネージドを使用"
-      },
-      "cleanupContext": {
-        "title": "コンテキスト",
-        "help": "コンテキストについて",
-        "screen": "スクリーンショット",
-        "screenDescription": "画面収録の許可が必要です",
-        "scope": "撮影範囲",
-        "scopes": {
-          "window": "アクティブなウインドウ",
-          "cursor": "ポインタのあるディスプレイ",
-          "all": "すべてのディスプレイ"
-        },
-        "previous": "直前のウインドウを含める",
-        "switches": "最近切り替えたアプリ",
-        "recent": "最近のディクテーション",
-        "helpScreen": "右 Option を押すとスクリーンショットを撮り、画面上の名前・ファイル名・用語をモデルが読み取って、整形で正しく書けるようにします。スクリーンショットは設定した整形サービスにだけ送られ、保存されません。",
-        "helpPrevious": "直前のウインドウを含める：AI チャットに話しかけていて、話す内容が Telegram にあるとき、隠れていても Telegram のウインドウも撮ります。"
       }
     },
     "developer": {
@@ -2388,11 +2371,32 @@
         "noteFormatting": "ノートのフォーマット",
         "chatIntelligence": "チャット",
         "dictationTranslation": "翻訳"
+      },
+      "recentContext": {
+        "label": "Recent activity",
+        "description": "Last few dictations and window switches"
       }
     },
     "visionModel": {
       "separate": "専用のビジョンモデル",
-      "sameAsCleanup": "整形モデルと同じ"
+      "scope": "撮影範囲",
+      "scopes": {
+        "window": "アクティブなウインドウ",
+        "cursor": "ポインタのあるディスプレイ",
+        "all": "すべてのディスプレイ"
+      },
+      "previous": "直前のウインドウを含める",
+      "permissionTitle": "画面収録",
+      "relaunchHint": "画面収録の許可は Koe の実行中に付与されました。スクリーンショットのキャプチャを開始するには、Koe を終了して再度開いてください。",
+      "screen": "Screen context",
+      "screenDescription": "Spells names and terms on screen right",
+      "help": "About screen context",
+      "helpScreen": "While you dictate, Koe takes a screenshot so the model can read names, file names and terms on screen and spell them right. The screenshot goes only to the model you chose and is not saved.",
+      "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
+      "previousDescription": "Even if it's covered",
+      "sameAsLanguageModel": "Same as language model",
+      "noImageSupport": "The current language model can't read images. Turn on Separate vision model.",
+      "permissionDescription": "Needed to take screenshots"
     },
     "noteFormatting": {
       "autoGenerateTitle": "ノートのタイトルを自動生成",
@@ -5471,9 +5475,7 @@
       "unsupported": "Linux Wayland では画面キャプチャを利用できません。",
       "visionModel": "専用のビジョンモデル",
       "visionModelDescription": "スクリーンショット付きのコマンドを、画像対応の別モデルに振り分けます。",
-      "permissionTitle": "画面収録",
-      "permissionDescription": "画面をキャプチャするには macOS の画面収録の許可が必要です。",
-      "relaunchHint": "画面収録の許可は Koe の実行中に付与されました。スクリーンショットのキャプチャを開始するには、Koe を終了して再度開いてください。"
+      "permissionDescription": "画面をキャプチャするには macOS の画面収録の許可が必要です。"
     },
     "prompt": {
       "title": "アシスタントプロンプト",

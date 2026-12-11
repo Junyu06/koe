@@ -1742,16 +1742,16 @@
         "description": "整理在各个应用里的写法"
       },
       "speechToText": {
-        "description": "听写与笔记录音引擎",
+        "description": "听写引擎",
         "label": "语音转文字"
       },
       "llms": {
-        "description": "用于清理、笔记格式化和聊天的模型",
+        "description": "整理听写文字",
         "label": "语言模型"
       },
       "visionModel": {
         "label": "视觉模型",
-        "description": "用于读取屏幕截图"
+        "description": "看屏幕，帮整理写准"
       },
       "privacyData": {
         "description": "隐私、权限与数据分析",
@@ -1988,23 +1988,6 @@
         "availableTitle": "可使用组织配置",
         "availableDescription": "使用 {{provider}}，无需管理凭据。",
         "useManaged": "使用托管配置"
-      },
-      "cleanupContext": {
-        "title": "上下文",
-        "help": "关于上下文",
-        "screen": "屏幕截图",
-        "screenDescription": "需要屏幕录制权限",
-        "scope": "截图范围",
-        "scopes": {
-          "window": "当前窗口",
-          "cursor": "鼠标所在的显示器",
-          "all": "所有显示器"
-        },
-        "previous": "包含上一个窗口",
-        "switches": "最近切换的应用",
-        "recent": "最近的听写",
-        "helpScreen": "按下右 Option 时截一张图，让模型认出屏幕上的人名、文件名和术语，整理时照着写对。截图只发给你设的整理服务，不存下来。",
-        "helpPrevious": "包含上一个窗口：你在 AI 聊天框里说话、要讲的内容却在 Telegram 里时，会把 Telegram 那个窗口也截上，被挡住也能截。"
       }
     },
     "developer": {
@@ -2366,12 +2349,12 @@
       "saveDiscardedDescription": "用 Escape 取消听写时，将其音频保留在历史记录中以便恢复。需开启数据和音频保留。"
     },
     "prompts": {
-      "description": "查看、自定义和测试用于文本整理和指令识别的统一系统提示词",
+      "description": "查看、自定义和测试整理提示词",
       "title": "提示词工作室"
     },
     "speechToText": {
       "title": "语音转文字",
-      "description": "为听写和笔记录音选择一个引擎",
+      "description": "选择听写引擎",
       "tabs": {
         "dictation": "听写",
         "noteRecording": "笔记录音",
@@ -2381,18 +2364,39 @@
     },
     "llms": {
       "title": "语言模型",
-      "description": "配置用于听写清理、笔记格式化和聊天的模型",
+      "description": "整理听写文字的模型",
       "tabs": {
         "dictationCleanup": "听写清理",
         "dictationAgent": "语音助手",
         "noteFormatting": "笔记格式化",
         "chatIntelligence": "聊天",
         "dictationTranslation": "翻译"
+      },
+      "recentContext": {
+        "label": "参考近期记录",
+        "description": "最近几条听写与切换的窗口"
       }
     },
     "visionModel": {
       "separate": "单独的视觉模型",
-      "sameAsCleanup": "与整理模型相同"
+      "scope": "截图范围",
+      "scopes": {
+        "window": "当前窗口",
+        "cursor": "鼠标所在屏幕",
+        "all": "全部屏幕"
+      },
+      "previous": "包含上一个窗口",
+      "permissionTitle": "屏幕录制",
+      "relaunchHint": "屏幕录制权限是在 Koe 运行期间授予的。请退出并重新打开 Koe 以开始捕获屏幕截图。",
+      "screen": "参考屏幕",
+      "screenDescription": "把屏幕上的名字和术语写准",
+      "help": "关于参考屏幕",
+      "helpScreen": "说话时截一张屏幕，让模型认出上面的人名、文件名和术语，整理时照着写对。截图只发给你选的模型，本机不保存。",
+      "helpPrevious": "包含上一个窗口：你在 AI 聊天框里说话、要讲的内容却在另一个应用里时，会把那个窗口也截上，被挡住也能截。",
+      "previousDescription": "被挡住的也算",
+      "sameAsLanguageModel": "与语言模型相同",
+      "noImageSupport": "当前语言模型不支持读图，请开启单独的视觉模型。",
+      "permissionDescription": "截图需要这项权限"
     },
     "noteFormatting": {
       "autoGenerateTitle": "自动生成笔记标题",
@@ -5471,9 +5475,7 @@
       "unsupported": "Linux Wayland 不支持屏幕截图。",
       "visionModel": "单独的视觉模型",
       "visionModelDescription": "将带截图的命令转发给另一个支持图像的模型。",
-      "permissionTitle": "屏幕录制",
-      "permissionDescription": "macOS 需要屏幕录制权限才能截取屏幕。",
-      "relaunchHint": "屏幕录制权限是在 Koe 运行期间授予的。请退出并重新打开 Koe 以开始捕获屏幕截图。"
+      "permissionDescription": "macOS 需要屏幕录制权限才能截取屏幕。"
     },
     "prompt": {
       "title": "助手提示词",

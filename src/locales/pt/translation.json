@@ -1952,23 +1952,6 @@
         "availableTitle": "Configuração da organização disponível",
         "availableDescription": "Use {{provider}} sem gerenciar credenciais.",
         "useManaged": "Usar gerenciado"
-      },
-      "cleanupContext": {
-        "title": "Contexto",
-        "help": "Sobre o contexto",
-        "screen": "Captura de tela",
-        "screenDescription": "Requer a permissão de gravação de tela",
-        "scope": "Área capturada",
-        "scopes": {
-          "window": "Janela ativa",
-          "cursor": "Tela sob o ponteiro",
-          "all": "Todas as telas"
-        },
-        "previous": "Incluir a janela anterior",
-        "switches": "Apps usados recentemente",
-        "recent": "Ditados recentes",
-        "helpScreen": "Ao pressionar Option direita, uma captura permite ao modelo reconhecer nomes, nomes de arquivo e termos na tela, para a limpeza escrevê-los certo. A captura vai só para o seu provedor de limpeza e não é salva.",
-        "helpPrevious": "Incluir a janela anterior: se você dita num chat de IA mas o assunto está no Telegram, a janela do Telegram também é capturada, mesmo coberta."
       }
     },
     "developer": {
@@ -2352,11 +2335,32 @@
         "noteFormatting": "Formatação de notas",
         "chatIntelligence": "Chat",
         "dictationTranslation": "Tradução"
+      },
+      "recentContext": {
+        "label": "Recent activity",
+        "description": "Last few dictations and window switches"
       }
     },
     "visionModel": {
       "separate": "Modelo de visão separado",
-      "sameAsCleanup": "Igual ao modelo de limpeza"
+      "scope": "Área capturada",
+      "scopes": {
+        "window": "Janela ativa",
+        "cursor": "Tela sob o ponteiro",
+        "all": "Todas as telas"
+      },
+      "previous": "Incluir a janela anterior",
+      "permissionTitle": "Gravação de tela",
+      "relaunchHint": "A permissão de gravação de tela foi concedida enquanto o Koe estava em execução. Feche e reabra o Koe para começar a capturar a tela.",
+      "screen": "Screen context",
+      "screenDescription": "Spells names and terms on screen right",
+      "help": "About screen context",
+      "helpScreen": "While you dictate, Koe takes a screenshot so the model can read names, file names and terms on screen and spell them right. The screenshot goes only to the model you chose and is not saved.",
+      "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
+      "previousDescription": "Even if it's covered",
+      "sameAsLanguageModel": "Same as language model",
+      "noImageSupport": "The current language model can't read images. Turn on Separate vision model.",
+      "permissionDescription": "Needed to take screenshots"
     },
     "noteFormatting": {
       "autoGenerateTitle": "Gerar títulos de notas automaticamente",
@@ -5501,9 +5505,7 @@
       "unsupported": "A captura de tela não está disponível no Linux Wayland.",
       "visionModel": "Modelo de visão separado",
       "visionModelDescription": "Encaminha comandos que incluem captura de tela para outro modelo com visão.",
-      "permissionTitle": "Gravação de tela",
-      "permissionDescription": "O macOS exige permissão de gravação de tela para capturar sua tela.",
-      "relaunchHint": "A permissão de gravação de tela foi concedida enquanto o Koe estava em execução. Feche e reabra o Koe para começar a capturar a tela."
+      "permissionDescription": "O macOS exige permissão de gravação de tela para capturar sua tela."
     },
     "prompt": {
       "title": "Prompt do assistente",

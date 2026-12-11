@@ -1990,23 +1990,6 @@
         "availableTitle": "Доступна настройка организации",
         "availableDescription": "Используйте {{provider}} без управления учётными данными.",
         "useManaged": "Использовать управляемый"
-      },
-      "cleanupContext": {
-        "title": "Контекст",
-        "help": "О контексте",
-        "screen": "Снимок экрана",
-        "screenDescription": "Нужно разрешение на запись экрана",
-        "scope": "Область снимка",
-        "scopes": {
-          "window": "Активное окно",
-          "cursor": "Дисплей под указателем",
-          "all": "Все дисплеи"
-        },
-        "previous": "Включать предыдущее окно",
-        "switches": "Недавние приложения",
-        "recent": "Недавние диктовки",
-        "helpScreen": "При нажатии правой клавиши Option снимок экрана помогает модели распознать имена, названия файлов и термины на экране, чтобы очистка писала их правильно. Снимок отправляется только вашему поставщику очистки и не сохраняется.",
-        "helpPrevious": "Включать предыдущее окно: если вы диктуете в ИИ-чат, а речь о том, что в Telegram, окно Telegram тоже снимается, даже если оно перекрыто."
       }
     },
     "developer": {
@@ -2392,11 +2375,32 @@
         "noteFormatting": "Форматирование заметок",
         "chatIntelligence": "Чат",
         "dictationTranslation": "Перевод"
+      },
+      "recentContext": {
+        "label": "Recent activity",
+        "description": "Last few dictations and window switches"
       }
     },
     "visionModel": {
       "separate": "Отдельная модель зрения",
-      "sameAsCleanup": "Как модель очистки"
+      "scope": "Область снимка",
+      "scopes": {
+        "window": "Активное окно",
+        "cursor": "Дисплей под указателем",
+        "all": "Все дисплеи"
+      },
+      "previous": "Включать предыдущее окно",
+      "permissionTitle": "Запись экрана",
+      "relaunchHint": "Доступ к записи экрана был предоставлен, пока Koe был запущен. Закройте и снова откройте Koe, чтобы начать делать снимки экрана.",
+      "screen": "Screen context",
+      "screenDescription": "Spells names and terms on screen right",
+      "help": "About screen context",
+      "helpScreen": "While you dictate, Koe takes a screenshot so the model can read names, file names and terms on screen and spell them right. The screenshot goes only to the model you chose and is not saved.",
+      "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
+      "previousDescription": "Even if it's covered",
+      "sameAsLanguageModel": "Same as language model",
+      "noImageSupport": "The current language model can't read images. Turn on Separate vision model.",
+      "permissionDescription": "Needed to take screenshots"
     },
     "noteFormatting": {
       "autoGenerateTitle": "Автоматически генерировать заголовки заметок",
@@ -5653,9 +5657,7 @@
       "unsupported": "Захват экрана недоступен в Linux Wayland.",
       "visionModel": "Отдельная модель со зрением",
       "visionModelDescription": "Направляет команды со снимком экрана в другую модель, поддерживающую изображения.",
-      "permissionTitle": "Запись экрана",
-      "permissionDescription": "macOS требует разрешение на запись экрана для создания снимков.",
-      "relaunchHint": "Доступ к записи экрана был предоставлен, пока Koe был запущен. Закройте и снова откройте Koe, чтобы начать делать снимки экрана."
+      "permissionDescription": "macOS требует разрешение на запись экрана для создания снимков."
     },
     "prompt": {
       "title": "Подсказка помощника",

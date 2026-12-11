@@ -2760,23 +2760,6 @@
         "availableTitle": "Einrichtung der Organisation verfügbar",
         "availableDescription": "{{provider}} ohne Verwaltung von Anmeldedaten nutzen.",
         "useManaged": "Verwaltet nutzen"
-      },
-      "cleanupContext": {
-        "title": "Kontext",
-        "help": "Über den Kontext",
-        "screen": "Screenshot",
-        "screenDescription": "Erfordert die Berechtigung „Bildschirmaufnahme“",
-        "scope": "Aufnahmebereich",
-        "scopes": {
-          "window": "Aktives Fenster",
-          "cursor": "Display unter dem Zeiger",
-          "all": "Alle Displays"
-        },
-        "previous": "Vorheriges Fenster einbeziehen",
-        "switches": "Zuletzt gewechselte Apps",
-        "recent": "Letzte Diktate",
-        "helpScreen": "Wenn du die rechte Wahltaste drückst, liest das Modell auf einem Screenshot Namen, Dateinamen und Begriffe, damit die Bereinigung sie richtig schreibt. Der Screenshot geht nur an deinen Bereinigungsanbieter und wird nicht gespeichert.",
-        "helpPrevious": "Vorheriges Fenster einbeziehen: Wenn du in einen KI-Chat diktierst, es aber um etwas in Telegram geht, wird auch das Telegram-Fenster aufgenommen, selbst wenn es verdeckt ist."
       }
     },
     "developer": {
@@ -3160,11 +3143,32 @@
         "noteFormatting": "Notizformatierung",
         "chatIntelligence": "Chat",
         "dictationTranslation": "Übersetzung"
+      },
+      "recentContext": {
+        "label": "Recent activity",
+        "description": "Last few dictations and window switches"
       }
     },
     "visionModel": {
       "separate": "Separates Vision-Modell",
-      "sameAsCleanup": "Wie Bereinigungsmodell"
+      "scope": "Aufnahmebereich",
+      "scopes": {
+        "window": "Aktives Fenster",
+        "cursor": "Display unter dem Zeiger",
+        "all": "Alle Displays"
+      },
+      "previous": "Vorheriges Fenster einbeziehen",
+      "permissionTitle": "Bildschirmaufnahme",
+      "relaunchHint": "Die Bildschirmaufnahme wurde erteilt, während Koe lief. Beenden und öffnen Sie Koe erneut, um Screenshots aufzunehmen.",
+      "screen": "Screen context",
+      "screenDescription": "Spells names and terms on screen right",
+      "help": "About screen context",
+      "helpScreen": "While you dictate, Koe takes a screenshot so the model can read names, file names and terms on screen and spell them right. The screenshot goes only to the model you chose and is not saved.",
+      "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
+      "previousDescription": "Even if it's covered",
+      "sameAsLanguageModel": "Same as language model",
+      "noImageSupport": "The current language model can't read images. Turn on Separate vision model.",
+      "permissionDescription": "Needed to take screenshots"
     },
     "noteFormatting": {
       "autoGenerateTitle": "Notiztitel automatisch generieren",
@@ -5839,9 +5843,7 @@
       "unsupported": "Bildschirmaufnahme ist unter Linux Wayland nicht verfügbar.",
       "visionModel": "Separates Vision-Modell",
       "visionModelDescription": "Leitet Befehle mit Screenshot an ein anderes Modell mit Bildverständnis weiter.",
-      "permissionTitle": "Bildschirmaufnahme",
-      "permissionDescription": "macOS benötigt die Berechtigung zur Bildschirmaufnahme, um Ihren Bildschirm zu erfassen.",
-      "relaunchHint": "Die Bildschirmaufnahme wurde erteilt, während Koe lief. Beenden und öffnen Sie Koe erneut, um Screenshots aufzunehmen."
+      "permissionDescription": "macOS benötigt die Berechtigung zur Bildschirmaufnahme, um Ihren Bildschirm zu erfassen."
     },
     "prompt": {
       "title": "Assistent-Prompt",

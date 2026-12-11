@@ -232,9 +232,22 @@ class ReasoningService extends BaseReasoningService {
     const systemPrompt = config.systemPrompt || this.getSystemPrompt(agentName, config);
     const userPrompt = isCleanup ? wrapCleanupTranscript(text) : text;
 
+    // OpenAI-compatible servers (self-hosted vision models) take the screenshot
+    // as an image_url part beside the text.
+    const userContent = config.screenContext
+      ? [
+          { type: "text", text: userPrompt },
+          {
+            type: "image_url",
+            image_url: {
+              url: `data:${config.screenContext.mediaType};base64,${config.screenContext.data}`,
+            },
+          },
+        ]
+      : userPrompt;
     const messages = [
       { role: "system", content: systemPrompt },
-      { role: "user", content: userPrompt },
+      { role: "user", content: userContent },
     ];
 
     const requestBody: any = { model, messages };

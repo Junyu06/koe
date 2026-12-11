@@ -2939,9 +2939,7 @@
       "unsupported": "التقاط الشاشة غير متوفر على Linux Wayland.",
       "visionModel": "نموذج رؤية منفصل",
       "visionModelDescription": "توجيه الأوامر التي تتضمن لقطة شاشة إلى نموذج مختلف قادر على الرؤية.",
-      "permissionTitle": "تسجيل الشاشة",
-      "permissionDescription": "يتطلب macOS إذن تسجيل الشاشة لالتقاط شاشتك.",
-      "relaunchHint": "تم منح إذن تسجيل الشاشة أثناء تشغيل Koe. قم بإنهاء Koe وإعادة فتحه لبدء التقاط لقطات الشاشة."
+      "permissionDescription": "يتطلب macOS إذن تسجيل الشاشة لالتقاط شاشتك."
     },
     "prompt": {
       "title": "مطالبة المساعد",
@@ -5817,23 +5815,6 @@
         "availableTitle": "إعداد المؤسسة متاح",
         "availableDescription": "استخدم {{provider}} دون إدارة بيانات الاعتماد.",
         "useManaged": "استخدام الإعداد المُدار"
-      },
-      "cleanupContext": {
-        "title": "السياق",
-        "help": "حول السياق",
-        "screen": "لقطة شاشة",
-        "screenDescription": "يتطلب إذن تسجيل الشاشة",
-        "scope": "منطقة الالتقاط",
-        "scopes": {
-          "window": "النافذة النشطة",
-          "cursor": "الشاشة تحت المؤشر",
-          "all": "كل الشاشات"
-        },
-        "previous": "تضمين النافذة السابقة",
-        "switches": "التطبيقات المستخدمة مؤخرًا",
-        "recent": "الإملاءات الأخيرة",
-        "helpScreen": "عند الضغط على مفتاح Option الأيمن، تساعد لقطة الشاشة النموذج على التعرّف على الأسماء وأسماء الملفات والمصطلحات الظاهرة، ليكتبها التنظيف بشكل صحيح. تُرسل اللقطة إلى مزوّد التنظيف فقط ولا تُحفظ.",
-        "helpPrevious": "تضمين النافذة السابقة: عندما تُملي في محادثة ذكاء اصطناعي بينما الموضوع في Telegram، تُلتقط نافذة Telegram أيضًا حتى لو كانت مغطاة."
       }
     },
     "developer": {
@@ -6239,11 +6220,32 @@
         "noteFormatting": "تنسيق الملاحظات",
         "chatIntelligence": "الدردشة",
         "dictationTranslation": "الترجمة"
+      },
+      "recentContext": {
+        "label": "Recent activity",
+        "description": "Last few dictations and window switches"
       }
     },
     "visionModel": {
       "separate": "نموذج رؤية منفصل",
-      "sameAsCleanup": "مثل نموذج التنظيف"
+      "scope": "منطقة الالتقاط",
+      "scopes": {
+        "window": "النافذة النشطة",
+        "cursor": "الشاشة تحت المؤشر",
+        "all": "كل الشاشات"
+      },
+      "previous": "تضمين النافذة السابقة",
+      "permissionTitle": "تسجيل الشاشة",
+      "relaunchHint": "تم منح إذن تسجيل الشاشة أثناء تشغيل Koe. قم بإنهاء Koe وإعادة فتحه لبدء التقاط لقطات الشاشة.",
+      "screen": "Screen context",
+      "screenDescription": "Spells names and terms on screen right",
+      "help": "About screen context",
+      "helpScreen": "While you dictate, Koe takes a screenshot so the model can read names, file names and terms on screen and spell them right. The screenshot goes only to the model you chose and is not saved.",
+      "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
+      "previousDescription": "Even if it's covered",
+      "sameAsLanguageModel": "Same as language model",
+      "noImageSupport": "The current language model can't read images. Turn on Separate vision model.",
+      "permissionDescription": "Needed to take screenshots"
     },
     "noteFormatting": {
       "autoGenerateTitle": "إنشاء عناوين الملاحظات تلقائيًا",
