@@ -93,3 +93,39 @@ test("a slow capture does not hold up take past waitMs", async () => {
   assert.deepEqual(snapshot.images, []);
   assert.equal(snapshot.current.app, "Mail");
 });
+
+test("debug logging keeps each screenshot on disk; otherwise nothing is written", async (t) => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const debugLogger = require("../../src/helpers/debugLogger");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "koe-screen-context-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const run = async () => {
+    const context = new DictationContext({
+      capture: async (request) => ({
+        images: request.items.map((item) => ({
+          label: item.label,
+          jpegBase64: Buffer.from(`jpeg-${item.label}`).toString("base64"),
+        })),
+        errors: [],
+      }),
+      debugDir: () => dir,
+    });
+    context.noteFocus(front("Notes", "Draft", 1, 11));
+    const id = context.begin({ screenshots: { scope: "window", includePrevious: false } });
+    await context.take(id);
+  };
+
+  t.mock.method(debugLogger, "isDebugEnabled", () => false);
+  await run();
+  assert.deepEqual(fs.readdirSync(dir), []);
+
+  debugLogger.isDebugEnabled.mock.mockImplementation(() => true);
+  await run();
+  const files = fs.readdirSync(dir);
+  assert.equal(files.length, 1);
+  assert.match(files[0], /-current\.jpg$/);
+  assert.equal(fs.readFileSync(path.join(dir, files[0]), "utf8"), "jpeg-current");
+});

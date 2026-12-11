@@ -145,12 +145,15 @@ export function beginDictationContext(): void {
       main ? settle(describeImage(main, snapshot?.current ?? null)) : Promise.resolve(null),
       prev ? settle(describeImage(prev, snapshot?.previous ?? null)) : Promise.resolve(null),
     ]);
+    // Debug-level only: what the vision model read, to check against the
+    // screenshots debug logging keeps.
     logger.logReasoning("SCREEN_BRIEF", {
       images: images.length,
-      hasCurrent: !!current,
-      hasPrevious: !!previous,
-      terms: (current?.terms.length ?? 0) + (previous?.terms.length ?? 0),
+      route: selectScreenBriefLLMConfig(getSettings()).scope,
+      current,
+      previous,
       durationMs: Date.now() - started,
+      sinceStartMs: Date.now() - startedAt,
     });
     return { current, previous };
   });
@@ -169,8 +172,23 @@ export async function consumeDictationContext(): Promise<DictationContextBlock |
   const timeoutMs = Math.max(0, Number(s.dictationContextTimeoutMs) || 0);
   const timeout = <T>(value: T) => new Promise<T>((r) => setTimeout(() => r(value), timeoutMs));
 
+  const waitStarted = Date.now();
+  let briefInTime = false;
   const snapshot = await Promise.race([entry.snapshot, timeout(null)]);
-  const briefs = await Promise.race([entry.briefs, timeout({ current: null, previous: null })]);
+  const briefs = await Promise.race([
+    entry.briefs.then((b) => {
+      briefInTime = true;
+      return b;
+    }),
+    timeout({ current: null, previous: null }),
+  ]);
+  logger.logReasoning("DICTATION_CONTEXT_USED", {
+    briefInTime,
+    waitedMs: Date.now() - waitStarted,
+    timeoutMs,
+    sinceStartMs: Date.now() - entry.startedAt,
+    hasBrief: !!briefs.current,
+  });
   const current = snapshot?.current ?? null;
   lastTargetApp = current?.app ?? "";
 

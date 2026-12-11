@@ -4,13 +4,16 @@
 //
 // Screenshots are taken when the renderer starts a recording (`begin`) and are
 // handed over once (`take`). Window titles and screenshots are private: they
-// stay in memory, never go to the logs, and are dropped after one take or
-// after STALE_MS.
+// stay in memory and are dropped after one take or after STALE_MS. Only with
+// debug logging on are they written next to the debug log, so a dictation can
+// be checked against what was captured.
 
 const { SwitchHistory } = require("./appSwitchHistory");
 const windowCapture = require("./windowCapture");
 const screenContextCapture = require("./screenContextCapture");
 const debugLogger = require("./debugLogger");
+const fs = require("fs");
+const path = require("path");
 
 const STALE_MS = 10 * 60_000;
 const SCOPES = new Set(["window", "cursor", "all"]);
@@ -33,10 +36,24 @@ function describeWindow(entry) {
   };
 }
 
+function defaultDebugDir() {
+  try {
+    const { app } = require("electron");
+    return path.join(app.getPath("userData"), "logs", "screen-context");
+  } catch {
+    return null;
+  }
+}
+
 class DictationContext {
-  constructor({ now = () => Date.now(), capture = windowCapture.captureImages } = {}) {
+  constructor({
+    now = () => Date.now(),
+    capture = windowCapture.captureImages,
+    debugDir = defaultDebugDir,
+  } = {}) {
     this.now = now;
     this.capture = capture;
+    this.debugDir = debugDir;
     this.history = new SwitchHistory();
     this.pending = new Map();
     this.nextId = 1;
@@ -63,10 +80,20 @@ class DictationContext {
     const current = this.current();
     const previous = current ? this.history.previousWindow(current) : null;
     const imagesPromise = screenshots
-      ? this._captureImages(screenshots, current, previous).catch((error) => {
-          debugLogger.debug("Dictation screenshots failed", { error: error?.message });
-          return [];
-        })
+      ? this._captureImages(screenshots, current, previous)
+          .then((images) => {
+            debugLogger.debug("Dictation screenshots captured", {
+              id,
+              scope: screenshots.scope,
+              labels: images.map((image) => image.label),
+              captureMs: this.now() - startedAt,
+            });
+            return images;
+          })
+          .catch((error) => {
+            debugLogger.debug("Dictation screenshots failed", { error: error?.message });
+            return [];
+          })
       : Promise.resolve([]);
     this.pending.set(id, { startedAt, current, previous, imagesPromise });
     return id;
@@ -84,6 +111,7 @@ class DictationContext {
       entry.imagesPromise,
       new Promise((resolve) => setTimeout(() => resolve([]), Math.max(0, waitMs))),
     ]);
+    this._saveForDebug(id, entry, images);
     const switches = this.history.recent(entry.startedAt, switchMinutes, switchCount).map((s) => ({
       app: s.app || "",
       title: s.title || "",
@@ -97,6 +125,31 @@ class DictationContext {
       switches,
       images,
     };
+  }
+
+  /** Debug logging only: keeps the screenshots and windows of one dictation on disk. */
+  _saveForDebug(id, entry, images) {
+    if (!debugLogger.isDebugEnabled()) return;
+    const dir = this.debugDir?.();
+    if (!dir) return;
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      const stamp = new Date(entry.startedAt).toISOString().replace(/[:.]/g, "-");
+      const files = images.map((image) => {
+        const file = path.join(dir, `${stamp}-${id}-${image.label}.jpg`);
+        fs.writeFileSync(file, Buffer.from(image.data, "base64"));
+        return path.basename(file);
+      });
+      debugLogger.debug("Dictation context taken", {
+        id,
+        files,
+        current: describeWindow(entry.current),
+        previous: describeWindow(entry.previous),
+        waitedMs: this.now() - entry.startedAt,
+      });
+    } catch (error) {
+      debugLogger.debug("Dictation screenshots not saved", { error: error?.message });
+    }
   }
 
   discard(id) {
