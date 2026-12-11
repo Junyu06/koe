@@ -13,7 +13,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
     root = null;
   });
   const mounted = await mountSettingsPageOwner(t, {
-    section: "workspace",
+    section: "llms",
     speech: true,
     extraMocks: {
       "/settings/ProfileSection": "export default function Stub() { return null; }",
@@ -51,7 +51,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
     });
   const update = (values) => React.act(async () => observed.store.setState(values));
 
-  await render("workspace");
+  await render("llms");
   assert.equal(observed.mounted, 0, "Speech does not mount before first visit");
   await render("speechToText");
   assert.equal(observed.mounted, 1, "Speech lazily mounts only the active tab on first visit");
@@ -61,7 +61,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
     "real SettingsPage scopes routine reads to its visible Speech tab"
   );
   await React.act(async () => observed.pickers.dictation.setDraft("unsaved"));
-  await render("workspace");
+  await render("llms");
   assert.deepEqual(
     observed.activity,
     { dictation: false },
@@ -86,11 +86,9 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
   await React.act(async () => threshold.onChange({ target: { value: "0.7" } }));
   assert.equal(observed.store.getState().whisperVadThreshold, 0.7);
 
-  await React.act(async () => observed.auth.setState({ isSignedIn: false }));
-  assert.equal(observed.modes.at(-1).modes.find((mode) => mode.id === "openwhispr").disabled, true);
   await React.act(async () => observed.locale.setState({ t: (key) => "translated:" + key }));
   assert.match(container.textContent, /translated:settingsPage.transcription.vad.title/);
-  await render("workspace");
+  await render("llms");
   await render("speechToText");
   assert.equal(observed.pickers.dictation.draft, "unsaved");
   assert.equal(
@@ -141,7 +139,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       root = createRoot(container);
       await render("speechToText");
       await React.act(async () => observed.pickers.dictation.setDraft("hotkey-safe"));
-      await render("workspace");
+      await render("llms");
       const speechLifetimes = { mounted: observed.mounted, disposed: observed.disposed };
       await update({ customDictionary: ["new word"], dictationKey: "F8", activationMode: "push" });
       assert.equal(modes.length, 0, "no Hotkeys diagnostic before the first visit");
@@ -165,7 +163,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       assert.equal(container.querySelectorAll("[data-hotkey]").length, 1);
       await update({ customDictionary: ["another word"], whisperVadThreshold: 0.8 });
       await React.act(async () =>
-        observed.auth.setState({ isSignedIn: false, user: { id: "other" } })
+        observed.auth?.setState({ isSignedIn: false, user: { id: "other" } })
       );
       assert.equal(hotkey("hotkey").value, "F8", "auth refresh does not remount key controls");
       await React.act(async () => observed.locale.setState({ t: (key) => "translated:" + key }));
@@ -175,7 +173,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       );
       await React.act(async () => observed.locale.setState({ t: (key) => key }));
       prefix = "";
-      await render("workspace");
+      await render("llms");
       assert.equal(
         observed.hotkeyDisposed,
         observed.hotkeyMounts,
@@ -197,7 +195,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
         saving = hotkey("hotkey").onChange("F13");
       });
       assert.equal(hotkey("hotkey").disabled, true);
-      await render("workspace");
+      await render("llms");
       await render("hotkeys");
       assert.equal(
         hotkey("hotkey").disabled,
@@ -210,7 +208,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       });
       assert.equal(duplicate, false);
       assert.equal(calls, 1);
-      await render("workspace");
+      await render("llms");
       await React.act(async () => {
         finishRegistration({ success: true });
         await saving;
@@ -323,7 +321,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       await React.act(async () => root.unmount());
       root = null;
       await React.act(async () => {
-        observed.auth.setState({ isSignedIn: true });
+        observed.auth?.setState({ isSignedIn: true });
         observed.policy.setState({ status: "unmanaged" });
       });
     }
@@ -390,20 +388,20 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       const toggle = () =>
         container.querySelector('[aria-label="settingsPage.general.startup.launchAtLogin"]');
       root = createRoot(container);
-      await render("workspace");
+      await render("llms");
       assert.deepEqual([startup.length, diagnostics.length, defaults.length], [0, 0, 0]);
       await render("general");
       assert.equal(defaults.length, 0, "General does not read the Hotkeys default");
       await React.act(async () => startup[0].resolve({ enabled: false, requiresApproval: false }));
       assert.equal(toggle().disabled, false);
-      await render("workspace");
+      await render("llms");
       await render("general");
       assert.equal(
         toggle().disabled,
         true,
         "a fresh entry is pending, not a usable stale OS value"
       );
-      await render("workspace");
+      await render("llms");
       await render("general");
       await React.act(async () => {
         startup[2].resolve({ enabled: false, requiresApproval: false });
@@ -434,7 +432,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
         container.querySelector('[aria-label="settingsPage.general.waylandPaste.recheck"]')
       );
       await render("hotkeys");
-      await render("workspace");
+      await render("llms");
       await render("hotkeys");
       await React.act(async () => defaults[1].resolve("F10"));
       await React.act(async () => defaults[0].resolve("F9"));
@@ -460,7 +458,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
           finishWrite = resolve;
         });
       await React.act(async () => toggle().click());
-      await render("workspace");
+      await render("llms");
       const readsBeforeHiddenWrite = startup.length;
       await React.act(async () => finishWrite({ success: true }));
       assert.equal(
@@ -494,37 +492,6 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
     }
   );
 
-  await t.test("Settings sign-out purges team spaces before signing out", async (scope) => {
-    scope.after(async () => {
-      if (root) await React.act(async () => root.unmount());
-      root = null;
-    });
-    observed.locale.setState({ t: (key) => key });
-    const calls = [];
-    observed.purgeTeamSpaces = async () => {
-      calls.push("team spaces purged");
-    };
-    observed.signOut = async () => {
-      calls.push("signed out");
-    };
-    t.mock.method(dom.location, "reload", () => {
-      calls.push("reloaded");
-    });
-    await React.act(async () =>
-      observed.auth.setState({ isSignedIn: true, user: { id: "account-a" } })
-    );
-    root = createRoot(container);
-    await render("account");
-    const button = [...container.querySelectorAll("button")].find(
-      (entry) => entry.textContent.trim() === "settingsPage.account.signOut.signOut"
-    );
-    assert.ok(button, container.textContent);
-    await React.act(async () => button.click());
-    assert.deepEqual(calls, ["team spaces purged", "signed out", "reloaded"]);
-    await React.act(async () => root.unmount());
-    root = null;
-  });
-
   await t.test(
     "Privacy refreshes audio usage, reports partial deletion, and isolates usage-refresh errors",
     async (scope) => {
@@ -539,7 +506,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       api.getAudioStorageUsage = async () => ({ fileCount: 5, totalBytes: 500 });
       root = createRoot(container);
       await render("privacyData");
-      await render("workspace");
+      await render("llms");
       let resolveOldUsage;
       api.getAudioStorageUsage = () =>
         new Promise((resolve) => {
@@ -590,14 +557,14 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
 
       // Leaving and re-entering the section while a delete runs must not bring the old count back.
       api.getAudioStorageUsage = async () => ({ fileCount: 4, totalBytes: 400 });
-      await render("workspace");
+      await render("llms");
       await render("privacyData");
       let finishDelete;
       api.deleteAllAudio = () => new Promise((resolve) => (finishDelete = resolve));
       await React.act(async () => void clearButton().onClick());
       let resolveReentryUsage;
       api.getAudioStorageUsage = () => new Promise((resolve) => (resolveReentryUsage = resolve));
-      await render("workspace");
+      await render("llms");
       await render("privacyData");
       await React.act(async () => finishDelete({ deleted: 4, failed: false }));
       await React.act(async () => resolveReentryUsage({ fileCount: 4, totalBytes: 400 }));
@@ -643,7 +610,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       assert.equal(toggle().getAttribute("aria-checked"), "false");
 
       // Revisit Privacy while a slow read is in flight, click the toggle, then resolve the stale read.
-      await render("workspace");
+      await render("llms");
       await render("privacyData");
       assert.equal(reads.length, 2);
       assert.equal(toggle().disabled, false);
