@@ -4,7 +4,6 @@ import { useSettingsStore, type DictationContextScreenScope } from "../../stores
 import { HelpCircle } from "../icons";
 import { Button } from "../ui/button";
 import { Toggle } from "../ui/toggle";
-import { Input } from "../ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingsRow, SettingsPanel, SettingsPanelRow } from "../ui/SettingsSection";
 import {
@@ -77,19 +76,6 @@ export default function DictationContextSettings() {
               ariaLabel={t(`${copy}.previous`)}
               checked={s.dictationContextIncludePrevious}
               onChange={s.setDictationContextIncludePrevious}
-              disabled={screenOff}
-            />
-          </SettingsRow>
-        </SettingsPanelRow>
-        <SettingsPanelRow>
-          <SettingsRow label={t(`${copy}.visionModel`)}>
-            <Input
-              dir="ltr"
-              className="w-56"
-              aria-label={t(`${copy}.visionModel`)}
-              value={s.dictationContextVisionModel}
-              placeholder={t(`${copy}.visionModelPlaceholder`)}
-              onChange={(e) => s.setDictationContextVisionModel(e.target.value)}
               disabled={screenOff}
             />
           </SettingsRow>

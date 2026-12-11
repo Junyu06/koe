@@ -36,6 +36,11 @@ const BYOK_KEY_BRIDGES = [
     get: "getDictationAgentVisionCustomKey",
     save: "saveDictationAgentVisionCustomKey",
   },
+  {
+    base: "dictation-cleanup-vision-custom",
+    get: "getDictationCleanupVisionCustomKey",
+    save: "saveDictationCleanupVisionCustomKey",
+  },
   { base: "chat-agent-custom", get: "getChatAgentCustomKey", save: "saveChatAgentCustomKey" },
 ];
 const secretKeyApi = {};

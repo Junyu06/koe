@@ -2,7 +2,7 @@ import React, { useEffect, useMemo } from "react";
 import { useStore } from "zustand";
 import type { SettingsNavigationStore } from "../stores/settingsNavigationStore";
 import { useTranslation } from "react-i18next";
-import { Sliders, Mic, Brain, Wrench, Keyboard, Shield } from "./icons";
+import { Sliders, Mic, Brain, Eye, Wrench, Keyboard, Shield } from "./icons";
 import SidebarModal, { type SidebarItem } from "./ui/SidebarModal";
 import SettingsPage from "./SettingsPage";
 import {
@@ -18,6 +18,7 @@ const SECTION_ICONS: Record<SettingsSectionType, React.ComponentType<{ className
   hotkeys: Keyboard,
   speechToText: Mic,
   llms: Brain,
+  visionModel: Eye,
   privacyData: Shield,
   system: Wrench,
 };

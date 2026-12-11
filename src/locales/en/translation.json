@@ -1843,6 +1843,10 @@
         "description": "Models for chat, cleanup & summaries",
         "label": "Language Model"
       },
+      "visionModel": {
+        "label": "Vision model",
+        "description": "For reading screenshots"
+      },
       "privacyData": {
         "description": "Privacy, permissions & analytics",
         "label": "Privacy & Data"
@@ -2769,8 +2773,6 @@
           "all": "All displays"
         },
         "previous": "Include previous window",
-        "visionModel": "Vision model",
-        "visionModelPlaceholder": "Same as cleanup model",
         "switches": "Recent app switches",
         "recent": "Recent dictations",
         "helpScreen": "When you press Right Option, a screenshot lets the model pick out names, file names and terms on screen, so cleanup spells them right. The screenshot goes only to your cleanup provider and is not saved.",
@@ -3159,6 +3161,10 @@
         "chatIntelligence": "Chat",
         "dictationTranslation": "Translation"
       }
+    },
+    "visionModel": {
+      "separate": "Separate vision model",
+      "sameAsCleanup": "Same as cleanup model"
     },
     "noteFormatting": {
       "autoGenerateTitle": "Auto-generate note titles",

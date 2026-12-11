@@ -1843,6 +1843,10 @@
         "description": "Modèles pour chat, nettoyage & résumés",
         "label": "Modèle de langage"
       },
+      "visionModel": {
+        "label": "Modèle de vision",
+        "description": "Pour lire les captures d'écran"
+      },
       "privacyData": {
         "description": "Confidentialité, permissions & analytique",
         "label": "Confidentialité & données"
@@ -2775,8 +2779,6 @@
           "all": "Tous les écrans"
         },
         "previous": "Inclure la fenêtre précédente",
-        "visionModel": "Modèle de vision",
-        "visionModelPlaceholder": "Identique au modèle de nettoyage",
         "switches": "Apps récemment utilisées",
         "recent": "Dictées récentes",
         "helpScreen": "Quand vous appuyez sur Option droite, une capture permet au modèle de repérer les noms, noms de fichiers et termes à l'écran, pour que le nettoyage les écrive correctement. La capture n'est envoyée qu'à votre fournisseur de nettoyage et n'est pas enregistrée.",
@@ -3165,6 +3167,10 @@
         "chatIntelligence": "Chat",
         "dictationTranslation": "Traduction"
       }
+    },
+    "visionModel": {
+      "separate": "Modèle de vision distinct",
+      "sameAsCleanup": "Identique au modèle de nettoyage"
     },
     "noteFormatting": {
       "autoGenerateTitle": "Générer automatiquement les titres des notes",

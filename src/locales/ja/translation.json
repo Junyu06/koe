@@ -1749,6 +1749,10 @@
         "description": "クリーンアップ、ノートのフォーマット、チャット用のモデル",
         "label": "言語モデル"
       },
+      "visionModel": {
+        "label": "ビジョンモデル",
+        "description": "スクリーンショットの読み取り用"
+      },
       "privacyData": {
         "description": "プライバシー、権限、分析",
         "label": "プライバシーとデータ"
@@ -1997,8 +2001,6 @@
           "all": "すべてのディスプレイ"
         },
         "previous": "直前のウインドウを含める",
-        "visionModel": "ビジョンモデル",
-        "visionModelPlaceholder": "整形モデルと同じ",
         "switches": "最近切り替えたアプリ",
         "recent": "最近のディクテーション",
         "helpScreen": "右 Option を押すとスクリーンショットを撮り、画面上の名前・ファイル名・用語をモデルが読み取って、整形で正しく書けるようにします。スクリーンショットは設定した整形サービスにだけ送られ、保存されません。",
@@ -2387,6 +2389,10 @@
         "chatIntelligence": "チャット",
         "dictationTranslation": "翻訳"
       }
+    },
+    "visionModel": {
+      "separate": "専用のビジョンモデル",
+      "sameAsCleanup": "整形モデルと同じ"
     },
     "noteFormatting": {
       "autoGenerateTitle": "ノートのタイトルを自動生成",

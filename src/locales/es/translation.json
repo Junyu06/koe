@@ -1801,6 +1801,10 @@
         "description": "Modelos para chat, limpieza y resúmenes",
         "label": "Modelo de lenguaje"
       },
+      "visionModel": {
+        "label": "Modelo de visión",
+        "description": "Para leer capturas de pantalla"
+      },
       "privacyData": {
         "description": "Privacidad, permisos y análisis",
         "label": "Privacidad y datos"
@@ -2049,8 +2053,6 @@
           "all": "Todas las pantallas"
         },
         "previous": "Incluir la ventana anterior",
-        "visionModel": "Modelo de visión",
-        "visionModelPlaceholder": "Igual que el modelo de limpieza",
         "switches": "Apps usadas recientemente",
         "recent": "Dictados recientes",
         "helpScreen": "Al pulsar Opción derecha, una captura permite al modelo reconocer nombres, nombres de archivo y términos en pantalla, para que la limpieza los escriba bien. La captura solo se envía a tu proveedor de limpieza y no se guarda.",
@@ -2439,6 +2441,10 @@
         "chatIntelligence": "Chat",
         "dictationTranslation": "Traducción"
       }
+    },
+    "visionModel": {
+      "separate": "Modelo de visión aparte",
+      "sameAsCleanup": "Igual que el modelo de limpieza"
     },
     "noteFormatting": {
       "autoGenerateTitle": "Generar títulos de notas automáticamente",

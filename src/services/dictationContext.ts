@@ -10,6 +10,7 @@ import {
   getEffectiveCleanupModel,
   isCloudCleanupMode,
   selectResolvedLLMConfig,
+  selectScreenBriefLLMConfig,
 } from "../stores/settingsStore";
 import {
   SCREEN_BRIEF_SYSTEM_PROMPT,
@@ -49,18 +50,38 @@ function cleanupProviderId(): string | undefined {
   return cfg.mode === "local" ? "local" : undefined;
 }
 
+/** Provider id the screen brief will dispatch to, for the image-support check. */
+function briefProviderId(): string | undefined {
+  const cfg = selectScreenBriefLLMConfig(getSettings());
+  return cfg.scope === "dictationCleanupVision" ? cfg.provider || undefined : cleanupProviderId();
+}
+
 async function describeImage(
   image: { mediaType: string; data: string },
   window: { app: string; title: string } | null
 ): Promise<ScreenBrief | null> {
-  const s = getSettings();
-  const model = s.dictationContextVisionModel.trim() || getEffectiveCleanupModel();
-  const reply = await ReasoningService.processText(buildScreenBriefRequest(window), model, null, {
-    systemPrompt: SCREEN_BRIEF_SYSTEM_PROMPT,
-    screenContext: { mediaType: image.mediaType as "image/jpeg", data: image.data },
-    disableThinking: true,
-    inferenceScope: "dictationCleanup",
-  });
+  const cfg = selectScreenBriefLLMConfig(getSettings());
+  const screenContext = { mediaType: image.mediaType as "image/jpeg", data: image.data };
+  const request = buildScreenBriefRequest(window);
+  // No vision model picked: the brief runs on cleanup's own route, as before.
+  const reply =
+    cfg.scope === "dictationCleanupVision"
+      ? await ReasoningService.processText(request, cfg.model, null, {
+          systemPrompt: SCREEN_BRIEF_SYSTEM_PROMPT,
+          screenContext,
+          inferenceScope: "dictationCleanupVision",
+          provider: cfg.provider,
+          baseUrl: cfg.provider === "custom" ? cfg.cloudBaseUrl : undefined,
+          customApiKey: cfg.customApiKey,
+          disableThinking: cfg.disableThinking,
+          reasoningEffort: cfg.reasoningEffort,
+        })
+      : await ReasoningService.processText(request, getEffectiveCleanupModel(), null, {
+          systemPrompt: SCREEN_BRIEF_SYSTEM_PROMPT,
+          screenContext,
+          disableThinking: true,
+          inferenceScope: "dictationCleanup",
+        });
   return parseScreenBrief(reply);
 }
 
@@ -75,7 +96,7 @@ export function beginDictationContext(): void {
   if (!api?.dictationContextBegin || !cleanupWillRun()) return;
 
   const s = getSettings();
-  const wantScreen = s.dictationContextScreenEnabled && providerSupportsImages(cleanupProviderId());
+  const wantScreen = s.dictationContextScreenEnabled && providerSupportsImages(briefProviderId());
   const startedAt = Date.now();
   const entry: PendingContext = {
     id: null,

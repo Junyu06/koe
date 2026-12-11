@@ -1,7 +1,7 @@
 import { plansBillingTarget } from "../helpers/settingsTargets.js";
 
 export type SettingsSectionType =
-  "general" | "hotkeys" | "speechToText" | "llms" | "privacyData" | "system";
+  "general" | "hotkeys" | "speechToText" | "llms" | "visionModel" | "privacyData" | "system";
 
 export type SettingsNavGroup = "account" | "aiModels" | "system";
 
@@ -53,6 +53,7 @@ export function buildSettingsNav(): SettingsNavEntry[] {
     { id: "hotkeys", group: "account" },
     { id: "speechToText", group: "aiModels" },
     { id: "llms", group: "aiModels" },
+    { id: "visionModel", group: "aiModels" },
     { id: "privacyData", group: "system" },
     { id: "system", group: "system" },
   ];

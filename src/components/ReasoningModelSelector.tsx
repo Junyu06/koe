@@ -43,6 +43,7 @@ import {
 import { usePolicySnapshot } from "../hooks/usePolicy";
 import type { InferenceScope, ModelCapability } from "../config/inferenceScopes";
 import { OPENWHISPR_TUNED_LOCAL_PROVIDER_ID } from "../config/cleanupPromptProfiles";
+import { providerSupportsImages } from "../services/ai/inferenceProviders";
 
 type CloudModelOption = {
   value: string;
@@ -417,8 +418,11 @@ export default function ReasoningModelSelector({
         })),
         "llm",
         policyState
+      ).filter(
+        // Screenshot briefs only attach the image on image-wired providers.
+        (tab) => scope !== "dictationCleanupVision" || providerSupportsImages(tab.id)
       ),
-    [policyState, t]
+    [policyState, t, scope]
   );
   const cloudProviders = cloudProviderTabs;
   const cloudProviderFallback = reconcileProviderSelection(selectedCloudProvider, cloudProviders);

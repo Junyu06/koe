@@ -1843,6 +1843,10 @@
         "description": "Modelle für Chat, Bereinigung & Zusammenfassungen",
         "label": "Sprachmodell"
       },
+      "visionModel": {
+        "label": "Vision-Modell",
+        "description": "Zum Lesen von Screenshots"
+      },
       "privacyData": {
         "description": "Datenschutz, Berechtigungen & Analyse",
         "label": "Datenschutz & Daten"
@@ -2769,8 +2773,6 @@
           "all": "Alle Displays"
         },
         "previous": "Vorheriges Fenster einbeziehen",
-        "visionModel": "Vision-Modell",
-        "visionModelPlaceholder": "Wie Bereinigungsmodell",
         "switches": "Zuletzt gewechselte Apps",
         "recent": "Letzte Diktate",
         "helpScreen": "Wenn du die rechte Wahltaste drückst, liest das Modell auf einem Screenshot Namen, Dateinamen und Begriffe, damit die Bereinigung sie richtig schreibt. Der Screenshot geht nur an deinen Bereinigungsanbieter und wird nicht gespeichert.",
@@ -3159,6 +3161,10 @@
         "chatIntelligence": "Chat",
         "dictationTranslation": "Übersetzung"
       }
+    },
+    "visionModel": {
+      "separate": "Separates Vision-Modell",
+      "sameAsCleanup": "Wie Bereinigungsmodell"
     },
     "noteFormatting": {
       "autoGenerateTitle": "Notiztitel automatisch generieren",

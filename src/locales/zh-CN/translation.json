@@ -1749,6 +1749,10 @@
         "description": "用于清理、笔记格式化和聊天的模型",
         "label": "语言模型"
       },
+      "visionModel": {
+        "label": "视觉模型",
+        "description": "用于读取屏幕截图"
+      },
       "privacyData": {
         "description": "隐私、权限与数据分析",
         "label": "隐私与数据"
@@ -1997,8 +2001,6 @@
           "all": "所有显示器"
         },
         "previous": "包含上一个窗口",
-        "visionModel": "视觉模型",
-        "visionModelPlaceholder": "与整理模型相同",
         "switches": "最近切换的应用",
         "recent": "最近的听写",
         "helpScreen": "按下右 Option 时截一张图，让模型认出屏幕上的人名、文件名和术语，整理时照着写对。截图只发给你设的整理服务，不存下来。",
@@ -2387,6 +2389,10 @@
         "chatIntelligence": "聊天",
         "dictationTranslation": "翻译"
       }
+    },
+    "visionModel": {
+      "separate": "单独的视觉模型",
+      "sameAsCleanup": "与整理模型相同"
     },
     "noteFormatting": {
       "autoGenerateTitle": "自动生成笔记标题",

@@ -87,6 +87,25 @@ export const INFERENCE_SCOPES = {
     optional: true,
     modelNeeds: ["tools", "image"],
   },
+  // Optional override for the screenshot brief dictation context sends before
+  // cleanup. Unset, the brief runs on the dictationCleanup model; the UI offers
+  // only BYOK providers, so remoteUrl is deliberately absent.
+  dictationCleanupVision: {
+    cloudPurpose: "cleanup",
+    storeKeys: {
+      mode: "dictationCleanupVisionMode",
+      provider: "dictationCleanupVisionProvider",
+      model: "dictationCleanupVisionModel",
+      cloudMode: "dictationCleanupVisionCloudMode",
+      cloudBaseUrl: "dictationCleanupVisionCloudBaseUrl",
+      customApiKey: "dictationCleanupVisionCustomApiKey",
+      disableThinking: "dictationCleanupVisionDisableThinking",
+      reasoningEffort: "dictationCleanupVisionReasoningEffort",
+    },
+    fallbackScope: "dictationCleanup",
+    optional: true,
+    modelNeeds: ["image"],
+  },
   noteFormatting: {
     cloudPurpose: "noteFormatting",
     storeKeys: {
