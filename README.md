@@ -19,6 +19,14 @@ Audio, transcripts, and screenshots go only to the providers you configure. With
 
 Koe checks the public model list in the OpenWhispr repository on GitHub for new and retired models. Turn off **Model list updates** in **Settings → Privacy & Data** to use only the list bundled with the app.
 
+## Install
+
+Releases include an Apple Silicon `.dmg`. Koe is not notarized, so macOS may block it the first time you open it. Move Koe to Applications, run the command below, then open it again:
+
+```bash
+xattr -cr /Applications/Koe.app
+```
+
 ## Quick start
 
 Requires Node.js 24 or later.
