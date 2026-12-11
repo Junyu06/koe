@@ -1747,8 +1747,8 @@
     },
     "defaultTestInputTranslate": "Hace un día precioso hoy, ¿te apetece dar un paseo?",
     "context": {
-      "title": "Context rules",
-      "description": "Added after the prompt above when Recent activity or Screen context is on"
+      "title": "Context Prompt",
+      "description": "Used when Recent Activity or Screen Content is enabled."
     }
   },
   "settingsModal": {
@@ -2425,15 +2425,16 @@
         "dictationTranslation": "Traducción"
       },
       "recentContext": {
-        "label": "Recent activity",
-        "description": "Last few dictations and window switches"
+        "label": "Recent Activity",
+        "description": "Uses recent dictations and window info to improve cleanup accuracy.",
+        "help": "About Recent Activity",
+        "helpBody": "During cleanup, Koe sends your recent dictations and recently used app and window titles to your selected language model for context."
       },
       "screenContext": {
-        "label": "Screen context",
-        "description": "Spells names, terms and words on screen right",
-        "help": "About screen context",
-        "helpScreen": "Koe takes a screenshot when you start and when you stop talking and sends it with your words to the language model, so names, terms and misheard words come out the way the screen shows them. Screenshots go only to that model and are not saved on this Mac unless debug logging is on.",
-        "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
+        "label": "Screen Content",
+        "description": "Captures your screen to recognize names and on-screen text.",
+        "help": "About Screen Content",
+        "helpBody": "Koe captures your screen when dictation starts and ends, sending the screenshots with your transcript to your selected language model to fix names, terms, and misheard words.",
         "scope": "Área de captura",
         "scopes": {
           "window": "Ventana activa",
@@ -2441,10 +2442,10 @@
           "all": "Todas las pantallas"
         },
         "previous": "Incluir la ventana anterior",
-        "previousDescription": "Even if it's covered",
-        "noImageSupport": "The current language model can't read images, so the screen isn't used.",
+        "previousDescription": "Also captures the window you switched from.",
+        "noImageSupport": "The selected language model does not support images, so Screen Content cannot be used.",
         "permissionTitle": "Grabación de pantalla",
-        "permissionDescription": "Needed to take screenshots",
+        "permissionDescription": "Required to capture screen content",
         "relaunchHint": "El permiso de grabación de pantalla se concedió mientras Koe estaba en ejecución. Cierra y vuelve a abrir Koe para empezar a capturar la pantalla."
       }
     },

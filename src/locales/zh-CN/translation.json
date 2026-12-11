@@ -1695,8 +1695,8 @@
     },
     "defaultTestInputTranslate": "今天天气真好，要不要出去走走？",
     "context": {
-      "title": "参考资料规则",
-      "description": "开启参考近期记录或参考屏幕时，追加在上面的提示词之后"
+      "title": "上下文提示词",
+      "description": "开启「近期活动」或「屏幕内容」时生效。"
     }
   },
   "settingsModal": {
@@ -2373,27 +2373,28 @@
         "dictationTranslation": "翻译"
       },
       "recentContext": {
-        "label": "参考近期记录",
-        "description": "最近几条听写与切换的窗口"
+        "label": "近期活动",
+        "description": "结合最近的听写内容和窗口信息，提升整理准确度。",
+        "help": "关于近期活动",
+        "helpBody": "整理听写时，Koe 会向所选语言模型提供最近几条听写内容，以及你刚使用过的应用和窗口标题，帮助理解语境。"
       },
       "screenContext": {
-        "label": "参考屏幕",
-        "description": "照着屏幕把名字、术语和字词写准",
-        "help": "关于参考屏幕",
-        "helpScreen": "开始说话和松手时各截一张屏幕，和你说的话一起交给语言模型，让名字、术语和听错的字照着屏幕写对。截图只发给这个模型，默认不在本机保存。",
-        "helpPrevious": "包含上一个窗口：你在 AI 聊天框里说话、要讲的内容却在另一个应用里时，会把那个窗口也截上，被挡住也能截。",
-        "scope": "截图范围",
+        "label": "屏幕内容",
+        "description": "听写时截取屏幕，帮助识别屏幕上的名称和文字。",
+        "help": "关于屏幕内容",
+        "helpBody": "开始和结束听写时，Koe 会截取屏幕并随转写文本一起发送给所选语言模型，用于修正人名、术语和同音错字。",
+        "scope": "截取范围",
         "scopes": {
           "window": "当前窗口",
-          "cursor": "鼠标所在屏幕",
-          "all": "全部屏幕"
+          "cursor": "鼠标所在显示器",
+          "all": "所有显示器"
         },
         "previous": "包含上一个窗口",
-        "previousDescription": "被挡住的也算",
-        "noImageSupport": "当前语言模型不支持读图，不会参考屏幕。",
+        "previousDescription": "同时截取切换前所在的窗口。",
+        "noImageSupport": "当前语言模型不支持识别图片，无法使用屏幕内容。",
         "permissionTitle": "屏幕录制",
-        "permissionDescription": "截图需要这项权限",
-        "relaunchHint": "屏幕录制权限是在 Koe 运行期间授予的。请退出并重新打开 Koe 以开始捕获屏幕截图。"
+        "permissionDescription": "获取屏幕内容需要此权限",
+        "relaunchHint": "授予屏幕录制权限后，请重新打开 Koe 以生效。"
       }
     },
     "noteFormatting": {

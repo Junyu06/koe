@@ -46,16 +46,31 @@ function ScreenPermission() {
  */
 export default function CleanupContextSettings() {
   const { t } = useTranslation();
-  const [helpOpen, setHelpOpen] = useState(false);
+  const [help, setHelp] = useState<typeof recent | typeof screen | null>(null);
   const s = useSettingsStore();
   const screenOn = s.dictationContextScreenEnabled;
   const cannotReadImages = screenOn && !cleanupReadsImages(s);
+
+  // A row's one-line description followed by its "?" button.
+  const describe = (section: typeof recent | typeof screen) => (
+    <span className="inline-flex items-center gap-1">
+      {t(`${section}.description`)}
+      <button
+        type="button"
+        aria-label={t(`${section}.help`)}
+        onClick={() => setHelp(section)}
+        className="rounded text-secondary hover:text-primary"
+      >
+        <HelpCircle aria-hidden className="size-3.5" />
+      </button>
+    </span>
+  );
 
   return (
     <div className="space-y-4">
       <SettingsPanel>
         <SettingsPanelRow>
-          <SettingsRow label={t(`${recent}.label`)} description={t(`${recent}.description`)}>
+          <SettingsRow label={t(`${recent}.label`)} description={describe(recent)}>
             <Toggle
               ariaLabel={t(`${recent}.label`)}
               checked={s.dictationContextRecentEnabled}
@@ -64,22 +79,7 @@ export default function CleanupContextSettings() {
           </SettingsRow>
         </SettingsPanelRow>
         <SettingsPanelRow>
-          <SettingsRow
-            label={t(`${screen}.label`)}
-            description={
-              <span className="inline-flex items-center gap-1">
-                {t(`${screen}.description`)}
-                <button
-                  type="button"
-                  aria-label={t(`${screen}.help`)}
-                  onClick={() => setHelpOpen(true)}
-                  className="rounded text-secondary hover:text-primary"
-                >
-                  <HelpCircle aria-hidden className="size-3.5" />
-                </button>
-              </span>
-            }
-          >
+          <SettingsRow label={t(`${screen}.label`)} description={describe(screen)}>
             <Toggle
               ariaLabel={t(`${screen}.label`)}
               checked={screenOn}
@@ -97,7 +97,7 @@ export default function CleanupContextSettings() {
                     s.setDictationContextScreenScope(value as DictationContextScreenScope)
                   }
                 >
-                  <SelectTrigger className="w-44" aria-label={t(`${screen}.scope`)}>
+                  <SelectTrigger className="w-48" aria-label={t(`${screen}.scope`)}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -138,15 +138,14 @@ export default function CleanupContextSettings() {
         </div>
       )}
 
-      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+      <Dialog open={help !== null} onOpenChange={(open) => !open && setHelp(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{t(`${screen}.label`)}</DialogTitle>
-            <DialogDescription>{t(`${screen}.helpScreen`)}</DialogDescription>
+            <DialogTitle>{help && t(`${help}.label`)}</DialogTitle>
+            <DialogDescription>{help && t(`${help}.helpBody`)}</DialogDescription>
           </DialogHeader>
-          <p className="text-sm text-secondary">{t(`${screen}.helpPrevious`)}</p>
           <DialogFooter>
-            <Button type="button" onClick={() => setHelpOpen(false)}>
+            <Button type="button" onClick={() => setHelp(null)}>
               {t("common.close")}
             </Button>
           </DialogFooter>
