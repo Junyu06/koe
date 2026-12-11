@@ -97,7 +97,7 @@
     {
       "from": "src/assets",
       "to": "src/assets",
-      "filter": ["**/*", "!fonts/yowza/**"]
+      "filter": ["**/*"]
     },
     {
       "from": "resources/bin/",
