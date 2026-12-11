@@ -94,17 +94,16 @@ export const geminiProvider: InferenceProvider = {
       generationConfig.thinkingConfig = thinkingFloor(model);
     }
 
-    const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
-      // Keep the existing inline instructions for non-Gemini models (e.g. Gemma).
-      { text: isGemini ? userContent : `${systemPrompt}\n\n${userContent}` },
-    ];
-    for (const part of screenParts(config.screenContext)) {
-      parts.push(
+    // Screenshots first: the transcript and its closing instruction stay the
+    // last thing the model reads.
+    const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> =
+      screenParts(config.screenContext).map((part) =>
         part.kind === "text"
           ? { text: part.text }
           : { inlineData: { mimeType: part.mediaType, data: part.data } }
       );
-    }
+    // Keep the existing inline instructions for non-Gemini models (e.g. Gemma).
+    parts.push({ text: isGemini ? userContent : `${systemPrompt}\n\n${userContent}` });
     const requestBody = {
       ...(isGemini ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
       contents: [{ parts }],

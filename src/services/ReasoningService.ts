@@ -234,16 +234,17 @@ class ReasoningService extends BaseReasoningService {
     const userPrompt = isCleanup ? wrapCleanupTranscript(text) : text;
 
     // OpenAI-compatible servers (self-hosted vision models) take screenshots
-    // as image_url parts beside the text.
+    // as image_url parts. They go first so the transcript and its closing
+    // instruction stay the last thing the model reads.
     const imageParts = screenParts(config.screenContext);
     const userContent = imageParts.length
       ? [
-          { type: "text", text: userPrompt },
           ...imageParts.map((part) =>
             part.kind === "text"
               ? { type: "text", text: part.text }
               : { type: "image_url", image_url: { url: imageDataUrl(part) } }
           ),
+          { type: "text", text: userPrompt },
         ]
       : userPrompt;
     const messages = [

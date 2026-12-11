@@ -6048,8 +6048,9 @@ class IPCHandlers {
                     messages: [
                       {
                         role: "user",
+                        // Screenshots first: the text and its closing
+                        // instruction stay the last thing the model reads.
                         content: [
-                          { type: "text", text },
                           ...screenImagesOf(config).flatMap((image) => [
                             ...(image.label ? [{ type: "text", text: `[${image.label}]` }] : []),
                             {
@@ -6058,6 +6059,7 @@ class IPCHandlers {
                               mediaType: image.mediaType,
                             },
                           ]),
+                          { type: "text", text },
                         ],
                       },
                     ],
@@ -6639,7 +6641,8 @@ class IPCHandlers {
           const screenImages = screenImagesOf(config);
           const userContent = screenImages.length
             ? [
-                { type: "text", text: userPrompt },
+                // Screenshots first: the transcript and its closing instruction
+                // stay the last thing the model reads.
                 ...screenImages.flatMap((image) => [
                   ...(image.label ? [{ type: "text", text: `[${image.label}]` }] : []),
                   {
@@ -6647,6 +6650,7 @@ class IPCHandlers {
                     source: { type: "base64", media_type: image.mediaType, data: image.data },
                   },
                 ]),
+                { type: "text", text: userPrompt },
               ]
             : userPrompt;
 

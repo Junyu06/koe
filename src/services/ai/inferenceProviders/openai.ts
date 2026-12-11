@@ -208,8 +208,9 @@ export const openaiProvider: InferenceProvider = {
             { role: "system", content: systemPrompt },
             {
               role: "user",
+              // Screenshots first: the transcript and its closing instruction
+              // stay the last thing the model reads.
               content: [
-                textPart(type, userContent),
                 ...imageParts.map((part) =>
                   part.kind === "text"
                     ? textPart(type, part.text)
@@ -217,6 +218,7 @@ export const openaiProvider: InferenceProvider = {
                       ? { type: "input_image", image_url: imageDataUrl(part) }
                       : { type: "image_url", image_url: { url: imageDataUrl(part) } }
                 ),
+                textPart(type, userContent),
               ],
             },
           ]

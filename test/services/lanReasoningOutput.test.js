@@ -153,9 +153,9 @@ test("a self-hosted vision request carries the screenshot as an image_url part",
 
   assert.equal(providerSupportsImages("lan"), true);
   assert.deepEqual(bodies[0].messages[1].content, [
-    { type: "text", text: "Describe the window" },
     { type: "text", text: "[Screen when dictation started]" },
     { type: "image_url", image_url: { url: "data:image/jpeg;base64,AAAA" } },
     { type: "image_url", image_url: { url: "data:image/png;base64,BBBB" } },
+    { type: "text", text: "Describe the window" },
   ]);
 });

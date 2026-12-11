@@ -226,6 +226,14 @@ const PREVIEW_FLUSH_WATCHDOG_MS = 1000;
 const STREAMING_PCM_SAMPLE_RATE = 16000;
 const STREAMING_PCM_FRAME_BYTES = STREAMING_PCM_FRAME_SAMPLES * Int16Array.BYTES_PER_ELEMENT;
 const neverCancelled = () => false;
+
+// Cleanup removes filler and fixes words; it never makes a transcript several
+// times longer. Spelling out a few on-screen names fits well within this.
+export function outgrewTranscript(input, output) {
+  const said = (input || "").trim().length;
+  const got = (output || "").trim().length;
+  return got > Math.max(said * 3, said + 300);
+}
 const MIN_SPARSE_RECORDING_DURATION_SECONDS = 3;
 const MIN_UNIQUE_WORD_GAIN = 2;
 
@@ -3147,14 +3155,24 @@ class AudioManager {
       let result;
       try {
         result = await run(screenshots > 0);
+        // Cleanup that grew far past what was said is the model talking about
+        // the screen (drafts, reasoning), not a cleaned transcript.
+        if (screenshots > 0 && outgrewTranscript(text, result)) {
+          const error = new Error("Cleanup with screenshots returned more than was said");
+          error.outputLength = result.length;
+          throw error;
+        }
       } catch (error) {
-        // A model or endpoint that turns the images down must not cost the
-        // user their cleanup: try once more with text only.
+        // A model or endpoint that turns the images down, or answers with more
+        // than the transcript, must not cost the user their cleanup: try once
+        // more with text only.
         if (!screenshots || wasCancelled()) throw error;
         logger.logReasoning("CLEANUP_SCREENSHOTS_REJECTED", {
           model,
           screenshots,
           error: error?.message,
+          inputLength: text.length,
+          outputLength: error?.outputLength,
           elapsedMs: Date.now() - startTime,
         });
         result = await run(false);

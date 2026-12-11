@@ -544,10 +544,10 @@ test("every screenshot rides as a labeled image part on the Responses API", asyn
 
   const content = bodies[0].input.find((m) => m.role === "user").content;
   assert.deepEqual(content, [
-    { type: "input_text", text: "hello" },
     { type: "input_text", text: "[Screen when dictation started]" },
     { type: "input_image", image_url: "data:image/jpeg;base64,AAAA" },
     { type: "input_text", text: "[Screen when dictation ended]" },
     { type: "input_image", image_url: "data:image/jpeg;base64,BBBB" },
+    { type: "input_text", text: "hello" },
   ]);
 });

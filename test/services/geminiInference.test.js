@@ -155,11 +155,15 @@ test("screenshots remain attached but are never included in request logs", async
       ],
     },
   });
-  assert.deepEqual(requests[0].contents[0].parts.slice(1), [
+  const parts = requests[0].contents[0].parts;
+  assert.deepEqual(parts.slice(0, 3), [
     { text: "[Screen when dictation ended]" },
     { inlineData: { mimeType: "image/jpeg", data: "private-base64" } },
     { inlineData: { mimeType: "image/jpeg", data: "private-base64-2" } },
   ]);
+  // The transcript and its closing instruction come last.
+  assert.equal(parts.length, 4);
+  assert.match(parts[3].text, /Output only the cleaned transcript\.$/);
   assert.equal(JSON.stringify(logs).includes("private-base64"), false);
 });
 
