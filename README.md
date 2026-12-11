@@ -15,9 +15,9 @@ Koe is a stripped-down fork of [OpenWhispr](https://github.com/OpenWhispr/openwh
 
 ## Privacy
 
-Audio, transcripts, and screenshots go only to the providers you configure. With local models, nothing leaves your computer. Recent Activity and Screen Content can be turned off in **Settings → Language Model**.
+Audio, transcripts, and screenshots go only to the providers you configure. With local models, they stay on your computer; Koe still goes online to download models and, unless you turn it off, to check for model list updates. Recent Activity and Screen Content can be turned off in **Settings → Language Model**.
 
-Koe checks the public model list in the OpenWhispr repository on GitHub for new and retired models. Turn off **Model list updates** in **Settings → Privacy & Data** to use only the list bundled with the app.
+Koe checks the public model list in the OpenWhispr repository on GitHub for new and retired models. Turning off **Model list updates** in **Settings → Privacy & Data** stops these checks; after you restart Koe, it uses only the list bundled with the app.
 
 ## Install
 
