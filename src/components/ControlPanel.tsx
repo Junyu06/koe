@@ -550,8 +550,6 @@ export default function ControlPanel({
                   <DictionaryView onUpgrade={() => {}} />
                 </Suspense>
               )}
-                    isPaid={false}
-                    onUpgrade={() => {}}
             </div>
           </div>
         </main>
