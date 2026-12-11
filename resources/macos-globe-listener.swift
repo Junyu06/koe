@@ -390,6 +390,128 @@ func installTerminationSource(for signalNumber: Int32) -> DispatchSourceSignal {
 // handlers and with them the preference restore on quit.
 let terminationSources = [SIGTERM, SIGINT].map(installTerminationSource(for:))
 
+// MARK: - Focus tracking
+
+// Reports the focused app and window as `FOCUS {json}` lines so the app can
+// keep a history of window switches. Our own app (the parent process) is never
+// reported. The Accessibility and CGWindowList queries can stall on a hung app,
+// so they run on their own queue; deduplication and output stay on main.
+
+// Private but long-stable SPI (used by Rectangle, AltTab, Hammerspoon): maps an
+// AX window element to its CGWindowID.
+@_silgen_name("_AXUIElementGetWindow")
+func _AXUIElementGetWindow(_ element: AXUIElement, _ windowId: UnsafeMutablePointer<CGWindowID>) -> AXError
+
+struct FocusInfo: Encodable, Equatable {
+    let app: String
+    let bundleId: String
+    let pid: Int32
+    let title: String
+    let windowId: Int
+}
+
+let ownAppPid = getppid()
+let focusQueue = DispatchQueue(label: "focus-tracking")
+let focusTitleLimit = 512
+var lastFocus: FocusInfo?
+var focusQueryInFlight = false
+
+func axFocusedWindow(pid: pid_t) -> (title: String?, windowId: Int) {
+    let appElement = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(appElement, 0.25)
+    var value: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &value) == .success,
+          let value, CFGetTypeID(value) == AXUIElementGetTypeID()
+    else { return (nil, 0) }
+
+    let window = value as! AXUIElement
+    AXUIElementSetMessagingTimeout(window, 0.25)
+    var titleValue: CFTypeRef?
+    let title = AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &titleValue) == .success
+        ? titleValue as? String
+        : nil
+    var windowId: CGWindowID = 0
+    let hasWindowId = _AXUIElementGetWindow(window, &windowId) == .success
+    return (title, hasWindowId ? Int(windowId) : 0)
+}
+
+// Fallback when Accessibility names no window: the app's frontmost normal-layer
+// window, as CGWindowList lists windows front to back.
+func frontmostWindow(pid: pid_t) -> (title: String?, windowId: Int) {
+    guard let windows = CGWindowListCopyWindowInfo(
+        [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID
+    ) as? [[String: Any]] else { return (nil, 0) }
+
+    for window in windows {
+        guard (window[kCGWindowOwnerPID as String] as? Int) == Int(pid),
+              (window[kCGWindowLayer as String] as? Int) == 0
+        else { continue }
+        if let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+           let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary),
+           rect.width < 60 || rect.height < 60 {
+            continue
+        }
+        return (window[kCGWindowName as String] as? String, window[kCGWindowNumber as String] as? Int ?? 0)
+    }
+    return (nil, 0)
+}
+
+func checkFocus() {
+    guard !focusQueryInFlight,
+          let frontApp = NSWorkspace.shared.frontmostApplication,
+          frontApp.processIdentifier != ownAppPid
+    else { return }
+
+    let pid = frontApp.processIdentifier
+    let appName = frontApp.localizedName ?? ""
+    let bundleId = frontApp.bundleIdentifier ?? ""
+    focusQueryInFlight = true
+
+    focusQueue.async {
+        var (title, windowId) = axFocusedWindow(pid: pid)
+        if windowId == 0 {
+            let fallback = frontmostWindow(pid: pid)
+            windowId = fallback.windowId
+            if title?.isEmpty ?? true {
+                title = fallback.title
+            }
+        }
+        let info = FocusInfo(
+            app: appName,
+            bundleId: bundleId,
+            pid: pid,
+            title: String((title ?? "").prefix(focusTitleLimit)),
+            windowId: windowId
+        )
+
+        DispatchQueue.main.async {
+            focusQueryInFlight = false
+            guard info != lastFocus,
+                  let data = try? JSONEncoder().encode(info),
+                  let json = String(data: data, encoding: .utf8)
+            else { return }
+            lastFocus = info
+            emit("FOCUS \(json)")
+        }
+    }
+}
+
+let focusObserver = NSWorkspace.shared.notificationCenter.addObserver(
+    forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+) { _ in
+    checkFocus()
+    // The new app's focused window is often not settled at activation time.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { checkFocus() }
+}
+
+// Catches window and title changes inside the same app, which raise no
+// activation notification.
+let focusPollTimer = Timer.scheduledTimer(withTimeInterval: 0.75, repeats: true) { _ in
+    checkFocus()
+}
+
+checkFocus()
+
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 app.run()

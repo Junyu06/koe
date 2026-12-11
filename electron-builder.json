@@ -113,6 +113,7 @@
         "macos-mic-listener",
         "macos-text-monitor",
         "macos-window-bounds",
+        "macos-window-capture",
         "macos-media-remote",
         "MediaRemoteAdapter.framework/**",
         "linux-fast-paste",
