@@ -55,3 +55,23 @@ test("context lines name the target, the brief, switches and recent dictations",
   assert.ok(prompt.startsWith("BASE\n"));
   assert.match(prompt, /<context>\nScreen when dictation started: x\n<\/context>$/);
 });
+
+test("keeps the visible text the user is reading, capped, and passes it to cleanup", () => {
+  const brief = parseScreenBrief(
+    JSON.stringify({ activity: "Replying in a chat", terms: [], text: "B. 松手时补截一张\n  做 B" })
+  );
+  assert.equal(brief.text, "B. 松手时补截一张 做 B");
+  const long = parseScreenBrief(
+    JSON.stringify({ activity: "", terms: [], text: "字".repeat(2000) })
+  );
+  assert.ok(long.text.length <= 800);
+  assert.equal(parseScreenBrief('{"activity":"x","terms":[],"text":""}').text, undefined);
+
+  const prompt = appendDictationContextSuffix("BASE", {
+    brief,
+    previousBrief: { app: "Mail", title: "Re", activity: "", terms: [], text: "see you at 3" },
+  });
+  assert.match(prompt, /Text on screen \(verbatim\): B\. 松手时补截一张 做 B/);
+  assert.match(prompt, /Text in it \(verbatim\): see you at 3/);
+  assert.match(prompt, /homophones/);
+});
