@@ -1713,10 +1713,6 @@
         "description": "Modelos para chat, limpeza e resumos",
         "label": "Modelo de linguagem"
       },
-      "visionModel": {
-        "label": "Modelo de visão",
-        "description": "Para ler capturas de tela"
-      },
       "privacyData": {
         "description": "Privacidade, permissões e análise",
         "label": "Privacidade e dados"
@@ -2339,28 +2335,26 @@
       "recentContext": {
         "label": "Recent activity",
         "description": "Last few dictations and window switches"
-      }
-    },
-    "visionModel": {
-      "separate": "Modelo de visão separado",
-      "scope": "Área capturada",
-      "scopes": {
-        "window": "Janela ativa",
-        "cursor": "Tela sob o ponteiro",
-        "all": "Todas as telas"
       },
-      "previous": "Incluir a janela anterior",
-      "permissionTitle": "Gravação de tela",
-      "relaunchHint": "A permissão de gravação de tela foi concedida enquanto o Koe estava em execução. Feche e reabra o Koe para começar a capturar a tela.",
-      "screen": "Screen context",
-      "screenDescription": "Spells names and terms on screen right",
-      "help": "About screen context",
-      "helpScreen": "While you dictate, Koe takes a screenshot so the model can read names, file names and terms on screen and spell them right. The screenshot goes only to the model you chose and is not saved.",
-      "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
-      "previousDescription": "Even if it's covered",
-      "sameAsLanguageModel": "Same as language model",
-      "noImageSupport": "The current language model can't read images. Turn on Separate vision model.",
-      "permissionDescription": "Needed to take screenshots"
+      "screenContext": {
+        "label": "Screen context",
+        "description": "Spells names, terms and words on screen right",
+        "help": "About screen context",
+        "helpScreen": "Koe takes a screenshot when you start and when you stop talking and sends it with your words to the language model, so names, terms and misheard words come out the way the screen shows them. Screenshots go only to that model and are not saved on this Mac unless debug logging is on.",
+        "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
+        "scope": "Área capturada",
+        "scopes": {
+          "window": "Janela ativa",
+          "cursor": "Tela sob o ponteiro",
+          "all": "Todas as telas"
+        },
+        "previous": "Incluir a janela anterior",
+        "previousDescription": "Even if it's covered",
+        "noImageSupport": "The current language model can't read images, so the screen isn't used.",
+        "permissionTitle": "Gravação de tela",
+        "permissionDescription": "Needed to take screenshots",
+        "relaunchHint": "A permissão de gravação de tela foi concedida enquanto o Koe estava em execução. Feche e reabra o Koe para começar a capturar a tela."
+      }
     },
     "noteFormatting": {
       "autoGenerateTitle": "Gerar títulos de notas automaticamente",

@@ -139,13 +139,6 @@ const BYOK_API_KEYS = [
     storeKey: "dictationAgentVisionCustomApiKey",
   },
   {
-    base: "dictation-cleanup-vision-custom",
-    env: "DICTATION_CLEANUP_VISION_CUSTOM_API_KEY",
-    get: "getDictationCleanupVisionCustomKey",
-    save: "saveDictationCleanupVisionCustomKey",
-    storeKey: "dictationCleanupVisionCustomApiKey",
-  },
-  {
     base: "chat-agent-custom",
     env: "CHAT_AGENT_CUSTOM_API_KEY",
     get: "getChatAgentCustomKey",

@@ -9,7 +9,7 @@ import DictationCleanupSettings from "./DictationCleanupSettings";
 import GpuDeviceSelector from "./GpuDeviceSelector";
 import { KeepAlive } from "./KeepAlive";
 import { LocalOffInstalledModels } from "./LocalOffInstalledModels";
-import RecentContextSetting from "./RecentContextSetting";
+import CleanupContextSettings from "./CleanupContextSettings";
 import type { InferenceMode } from "../../types/electron";
 import { type SettingsNavigationStore } from "../../stores/settingsNavigationStore";
 
@@ -46,7 +46,7 @@ function CleanupSettings() {
       >
         <GpuDeviceSelector purpose="intelligence" />
       </DictationCleanupSettings>
-      {useCleanupModel && <RecentContextSetting />}
+      {useCleanupModel && <CleanupContextSettings />}
       <div className="border-t border-default/70 pt-6">
         <SectionHeader
           title={t("settingsPage.prompts.title")}

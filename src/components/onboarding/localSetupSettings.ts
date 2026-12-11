@@ -30,8 +30,8 @@ import {
 
 const DICTATION_CLEANUP_SCOPES: InferenceScope[] = ["dictationCleanup"];
 const GENERAL_CLEANUP_SCOPES: InferenceScope[] = ["noteFormatting", "dictationTranslation"];
-// dictationAgentVision and dictationCleanupVision stay untouched: each is inactive
-// until the user picks its own model, and inherits its fallback scope meanwhile.
+// dictationAgentVision stays untouched: it is inactive until the user picks its
+// own model, and inherits dictationAgent meanwhile.
 const ASSISTANT_SCOPES: InferenceScope[] = ["dictationAgent", "chatIntelligence"];
 
 function cleanupRowScopes(modelId: string | undefined): InferenceScope[] {

@@ -594,7 +594,6 @@ const BOOLEAN_SETTINGS = new Set([
   "keepLocalModelLoaded",
   "voiceAgentScreenContext",
   "useDictationAgentVisionModel",
-  "useDictationCleanupVisionModel",
   "translationDisableThinking",
   "preferBuiltInMic",
   "cloudBackupEnabled",
@@ -624,7 +623,6 @@ const BOOLEAN_SETTINGS = new Set([
   "cleanupDisableThinking",
   "dictationAgentDisableThinking",
   "dictationAgentVisionDisableThinking",
-  "dictationCleanupVisionDisableThinking",
   "noteFormattingDisableThinking",
   "chatAgentDisableThinking",
   "notificationsEnabled",
@@ -1239,7 +1237,7 @@ export interface SettingsState
   isSignedIn: boolean;
   audioCuesEnabled: boolean;
   pauseMediaOnDictation: boolean;
-  /** Cleanup context: a vision model describes the screen when dictation starts. */
+  /** Cleanup context: screenshots from when dictation starts and stops go to the cleanup model. */
   dictationContextScreenEnabled: boolean;
   /** "window" (focused window), "cursor" (display under the cursor) or "all" displays. */
   dictationContextScreenScope: DictationContextScreenScope;
@@ -1247,7 +1245,7 @@ export interface SettingsState
   dictationContextIncludePrevious: boolean;
   /** Longest edge, in pixels, screenshots are scaled down to. */
   dictationContextMaxEdge: number;
-  /** How long cleanup waits for the screen brief before going on without it. */
+  /** How long cleanup waits for the screenshots before going on without them. */
   dictationContextTimeoutMs: number;
   dictationContextRecentEnabled: boolean;
   floatingIconAutoHide: boolean;
@@ -1368,27 +1366,14 @@ export interface SettingsState
   dictationAgentVisionCloudBaseUrl: string;
   dictationAgentVisionCustomApiKey: string;
 
-  // Optional model for dictation context's screenshot brief; off, it runs on
-  // the cleanup model.
-  useDictationCleanupVisionModel: boolean;
-  dictationCleanupVisionMode: InferenceMode;
-  dictationCleanupVisionRemoteUrl: string;
-  dictationCleanupVisionProvider: string;
-  dictationCleanupVisionModel: string;
-  dictationCleanupVisionCloudMode: string;
-  dictationCleanupVisionCloudBaseUrl: string;
-  dictationCleanupVisionCustomApiKey: string;
-
   cleanupDisableThinking: boolean;
   dictationAgentDisableThinking: boolean;
   dictationAgentVisionDisableThinking: boolean;
-  dictationCleanupVisionDisableThinking: boolean;
   noteFormattingDisableThinking: boolean;
   chatAgentDisableThinking: boolean;
   cleanupReasoningEffort: string;
   dictationAgentReasoningEffort: string;
   dictationAgentVisionReasoningEffort: string;
-  dictationCleanupVisionReasoningEffort: string;
   noteFormattingReasoningEffort: string;
   chatAgentReasoningEffort: string;
 
@@ -1414,13 +1399,6 @@ export interface SettingsState
   setDictationAgentVisionCloudBaseUrl: (value: string) => void;
   setDictationAgentVisionCustomApiKey: (key: string) => void;
   setDictationAgentVisionDisableThinking: (value: boolean) => void;
-  setUseDictationCleanupVisionModel: (value: boolean) => void;
-  setDictationCleanupVisionProvider: (value: string) => void;
-  setDictationCleanupVisionModel: (value: string) => void;
-  setDictationCleanupVisionCloudMode: (value: string) => void;
-  setDictationCleanupVisionCloudBaseUrl: (value: string) => void;
-  setDictationCleanupVisionCustomApiKey: (key: string) => void;
-  setDictationCleanupVisionDisableThinking: (value: boolean) => void;
 
   setTranscriptionMode: (mode: InferenceMode) => void;
   setRemoteTranscriptionType: (type: SelfHostedType) => void;
@@ -1815,7 +1793,6 @@ const SECRET_IPC_SAVERS = {
   translationCustom: "saveTranslationCustomKey",
   dictationAgentCustom: "saveDictationAgentCustomKey",
   dictationAgentVisionCustom: "saveDictationAgentVisionCustomKey",
-  dictationCleanupVisionCustom: "saveDictationCleanupVisionCustomKey",
   chatAgentCustom: "saveChatAgentCustomKey",
   bedrockAccessKeyId: "saveBedrockAccessKeyId",
   bedrockSecretAccessKey: "saveBedrockSecretAccessKey",
@@ -1894,7 +1871,6 @@ const STALE_SECRET_LOCALSTORAGE_KEYS = [
   "translationCustomApiKey",
   "dictationAgentCustomApiKey",
   "dictationAgentVisionCustomApiKey",
-  "dictationCleanupVisionCustomApiKey",
   "chatAgentCustomApiKey",
   "bedrockAccessKeyId",
   "bedrockSecretAccessKey",
@@ -2356,30 +2332,15 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   dictationAgentVisionCloudMode: readString("dictationAgentVisionCloudMode", "byok"),
   dictationAgentVisionCloudBaseUrl: readString("dictationAgentVisionCloudBaseUrl", ""),
   dictationAgentVisionCustomApiKey: readString("dictationAgentVisionCustomApiKey", ""),
-  useDictationCleanupVisionModel: readBoolean("useDictationCleanupVisionModel", false),
-  // The screenshot brief needs an image-capable client: BYOK or a self-hosted
-  // OpenAI-compatible server.
-  dictationCleanupVisionMode: (readString("dictationCleanupVisionMode", "providers") ===
-  "self-hosted"
-    ? "self-hosted"
-    : "providers") as InferenceMode,
-  dictationCleanupVisionRemoteUrl: readString("dictationCleanupVisionRemoteUrl", ""),
-  dictationCleanupVisionProvider: readString("dictationCleanupVisionProvider", ""),
-  dictationCleanupVisionModel: readString("dictationCleanupVisionModel", ""),
-  dictationCleanupVisionCloudMode: readString("dictationCleanupVisionCloudMode", "byok"),
-  dictationCleanupVisionCloudBaseUrl: readString("dictationCleanupVisionCloudBaseUrl", ""),
-  dictationCleanupVisionCustomApiKey: readString("dictationCleanupVisionCustomApiKey", ""),
 
   cleanupDisableThinking: readBoolean("cleanupDisableThinking", true),
   dictationAgentDisableThinking: readBoolean("dictationAgentDisableThinking", true),
   dictationAgentVisionDisableThinking: readBoolean("dictationAgentVisionDisableThinking", true),
-  dictationCleanupVisionDisableThinking: readBoolean("dictationCleanupVisionDisableThinking", true),
   noteFormattingDisableThinking: readBoolean("noteFormattingDisableThinking", true),
   chatAgentDisableThinking: readBoolean("chatAgentDisableThinking", true),
   cleanupReasoningEffort: readString("cleanupReasoningEffort", ""),
   dictationAgentReasoningEffort: readString("dictationAgentReasoningEffort", ""),
   dictationAgentVisionReasoningEffort: readString("dictationAgentVisionReasoningEffort", ""),
-  dictationCleanupVisionReasoningEffort: readString("dictationCleanupVisionReasoningEffort", ""),
   noteFormattingReasoningEffort: readString("noteFormattingReasoningEffort", ""),
   chatAgentReasoningEffort: readString("chatAgentReasoningEffort", ""),
 
@@ -2421,23 +2382,11 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     "dictationAgentVisionCustomApiKey",
     "dictationAgentVisionCustom"
   ),
-  setUseDictationCleanupVisionModel: createBooleanSetter("useDictationCleanupVisionModel"),
-  setDictationCleanupVisionProvider: createStringSetter("dictationCleanupVisionProvider"),
-  setDictationCleanupVisionModel: createStringSetter("dictationCleanupVisionModel"),
-  setDictationCleanupVisionCloudMode: createStringSetter("dictationCleanupVisionCloudMode"),
-  setDictationCleanupVisionCloudBaseUrl: createStringSetter("dictationCleanupVisionCloudBaseUrl"),
-  setDictationCleanupVisionCustomApiKey: createSecretSetter(
-    "dictationCleanupVisionCustomApiKey",
-    "dictationCleanupVisionCustom"
-  ),
 
   setCleanupDisableThinking: createBooleanSetter("cleanupDisableThinking"),
   setDictationAgentDisableThinking: createBooleanSetter("dictationAgentDisableThinking"),
   setDictationAgentVisionDisableThinking: createBooleanSetter(
     "dictationAgentVisionDisableThinking"
-  ),
-  setDictationCleanupVisionDisableThinking: createBooleanSetter(
-    "dictationCleanupVisionDisableThinking"
   ),
   setNoteFormattingDisableThinking: createBooleanSetter("noteFormattingDisableThinking"),
   setChatAgentDisableThinking: createBooleanSetter("chatAgentDisableThinking"),
@@ -3524,26 +3473,6 @@ export const selectResolvedLLMConfig = (
   };
 };
 
-/** Whether the separate vision model is switched on and has its own target. */
-export const hasOwnScreenBriefModel = (state: SettingsState): boolean => {
-  if (!state.useDictationCleanupVisionModel) return false;
-  // A self-hosted server may borrow cleanup's address and serve its default model.
-  return state.dictationCleanupVisionMode === "self-hosted"
-    ? !!selectResolvedLLMConfig(state, "dictationCleanupVision").remoteUrl?.trim()
-    : !!state.dictationCleanupVisionModel?.trim();
-};
-
-/**
- * The route dictation context's screenshot brief runs on: the vision model once
- * the user switched it on and picked one (a BYOK model or a self-hosted server),
- * otherwise dictation cleanup's own. An unpicked override must not stand in for
- * the cleanup route.
- */
-export const selectScreenBriefLLMConfig = (state: SettingsState): ResolvedLLMConfig =>
-  hasOwnScreenBriefModel(state)
-    ? selectResolvedLLMConfig(state, "dictationCleanupVision")
-    : selectResolvedLLMConfig(state, "dictationCleanup");
-
 // Scope custom keys are secrets kept in the OS secure store, not localStorage
 // (which is stripped on startup). Writes must go through their dedicated
 // setters so the values survive restarts.
@@ -3553,7 +3482,6 @@ const SECRET_SCOPE_KEY_SETTERS = {
   translationCustomApiKey: "setTranslationCustomApiKey",
   dictationAgentCustomApiKey: "setDictationAgentCustomApiKey",
   dictationAgentVisionCustomApiKey: "setDictationAgentVisionCustomApiKey",
-  dictationCleanupVisionCustomApiKey: "setDictationCleanupVisionCustomApiKey",
   chatAgentCustomApiKey: "setChatAgentCustomApiKey",
 } as const;
 
@@ -4472,7 +4400,6 @@ export async function initializeSettings(): Promise<void> {
         translationCustom,
         dictationAgentCustom,
         dictationAgentVisionCustom,
-        dictationCleanupVisionCustom,
         chatAgentCustom,
         bedrockAccessKeyId,
         bedrockSecretAccessKey,
@@ -4504,7 +4431,6 @@ export async function initializeSettings(): Promise<void> {
         window.electronAPI.getTranslationCustomKey?.(),
         window.electronAPI.getDictationAgentCustomKey?.(),
         window.electronAPI.getDictationAgentVisionCustomKey?.(),
-        window.electronAPI.getDictationCleanupVisionCustomKey?.(),
         window.electronAPI.getChatAgentCustomKey?.(),
         window.electronAPI.getBedrockAccessKeyId?.(),
         window.electronAPI.getBedrockSecretAccessKey?.(),
@@ -4546,11 +4472,6 @@ export async function initializeSettings(): Promise<void> {
               "dictationAgentVisionCustomApiKey",
               dictationAgentVisionCustom,
               "saveDictationAgentVisionCustomKey",
-            ],
-            [
-              "dictationCleanupVisionCustomApiKey",
-              dictationCleanupVisionCustom,
-              "saveDictationCleanupVisionCustomKey",
             ],
             ["chatAgentCustomApiKey", chatAgentCustom, "saveChatAgentCustomKey"],
           ],

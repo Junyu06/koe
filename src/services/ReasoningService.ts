@@ -452,7 +452,7 @@ class ReasoningService extends BaseReasoningService {
           : settings.cleanupProvider || undefined;
     const isImplicitCustomCleanup =
       isImplicitCleanup && settings.cleanupMode === "providers" && implicitProvider === "custom";
-    const dispatchConfig: ReasoningConfig = isImplicitCleanup
+    let dispatchConfig: ReasoningConfig = isImplicitCleanup
       ? {
           ...config,
           provider: implicitProvider,
@@ -492,6 +492,11 @@ class ReasoningService extends BaseReasoningService {
     const handler = managed.isManaged ? enterpriseProvider : PROVIDER_REGISTRY[providerId];
     if (!handler) {
       throw new Error(`Unsupported reasoning provider: ${providerId}`);
+    }
+
+    // A route that cannot carry images gets the text alone.
+    if (dispatchConfig.screenContext?.length && !managed.isManaged && !handler.supportsImages) {
+      dispatchConfig = { ...dispatchConfig, screenContext: undefined };
     }
 
     const startTime = Date.now();

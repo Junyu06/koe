@@ -8,8 +8,7 @@
 // locally. A scope that is switched off never runs, so it needs no server.
 // Modes and models must be the resolved, policy-effective ones (see
 // selectLocalServerPrefs), since those are what the request path runs on.
-// dictationAgentVision and dictationCleanupVision are absent because they can
-// never be local.
+// dictationAgentVision is absent because it can never be local.
 const localModelOf = (enabled, mode, model) =>
   enabled && mode === "local" ? model?.trim() || "" : "";
 

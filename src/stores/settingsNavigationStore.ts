@@ -13,7 +13,6 @@ const SECTION_SET: Record<SettingsSectionType, true> = {
   hotkeys: true,
   speechToText: true,
   llms: true,
-  visionModel: true,
   privacyData: true,
   system: true,
 };

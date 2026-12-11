@@ -1749,10 +1749,6 @@
         "description": "用於清理、筆記格式化和聊天的模型",
         "label": "語言模型"
       },
-      "visionModel": {
-        "label": "視覺模型",
-        "description": "用於讀取螢幕截圖"
-      },
       "privacyData": {
         "description": "隱私、權限與資料分析",
         "label": "隱私與資料"
@@ -2375,28 +2371,26 @@
       "recentContext": {
         "label": "Recent activity",
         "description": "Last few dictations and window switches"
-      }
-    },
-    "visionModel": {
-      "separate": "獨立的視覺模型",
-      "scope": "截圖範圍",
-      "scopes": {
-        "window": "目前視窗",
-        "cursor": "滑鼠所在的顯示器",
-        "all": "所有顯示器"
       },
-      "previous": "包含上一個視窗",
-      "permissionTitle": "螢幕錄製",
-      "relaunchHint": "螢幕錄製權限是在 Koe 執行期間授予的。請結束並重新開啟 Koe 以開始擷取螢幕截圖。",
-      "screen": "Screen context",
-      "screenDescription": "Spells names and terms on screen right",
-      "help": "About screen context",
-      "helpScreen": "While you dictate, Koe takes a screenshot so the model can read names, file names and terms on screen and spell them right. The screenshot goes only to the model you chose and is not saved.",
-      "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
-      "previousDescription": "Even if it's covered",
-      "sameAsLanguageModel": "Same as language model",
-      "noImageSupport": "The current language model can't read images. Turn on Separate vision model.",
-      "permissionDescription": "Needed to take screenshots"
+      "screenContext": {
+        "label": "Screen context",
+        "description": "Spells names, terms and words on screen right",
+        "help": "About screen context",
+        "helpScreen": "Koe takes a screenshot when you start and when you stop talking and sends it with your words to the language model, so names, terms and misheard words come out the way the screen shows them. Screenshots go only to that model and are not saved on this Mac unless debug logging is on.",
+        "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
+        "scope": "截圖範圍",
+        "scopes": {
+          "window": "目前視窗",
+          "cursor": "滑鼠所在的顯示器",
+          "all": "所有顯示器"
+        },
+        "previous": "包含上一個視窗",
+        "previousDescription": "Even if it's covered",
+        "noImageSupport": "The current language model can't read images, so the screen isn't used.",
+        "permissionTitle": "螢幕錄製",
+        "permissionDescription": "Needed to take screenshots",
+        "relaunchHint": "螢幕錄製權限是在 Koe 執行期間授予的。請結束並重新開啟 Koe 以開始擷取螢幕截圖。"
+      }
     },
     "noteFormatting": {
       "autoGenerateTitle": "自動產生筆記標題",

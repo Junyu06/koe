@@ -1,36 +1,46 @@
-// Gathers the context one dictation brings to cleanup. Started when recording
-// starts, so the screenshots and the vision model's brief run while the user
-// is still speaking; cleanup then waits for the brief only a bounded time.
+// Gathers the context one dictation brings to cleanup: a screenshot when the
+// recording starts and another when it stops (the main process drops the
+// second when nothing changed), the windows the user went through, and their
+// last few dictations. Cleanup gets the screenshots as images beside the
+// transcript, so the cleanup model itself matches what was said against what
+// is on screen.
 
-import ReasoningService from "./ReasoningService";
 import logger from "../utils/logger";
 import { providerSupportsImages } from "./ai/inferenceProviders";
 import {
   getSettings,
   getEffectiveCleanupModel,
   isCloudCleanupMode,
-  selectScreenBriefLLMConfig,
-  type ResolvedLLMConfig,
+  selectResolvedLLMConfig,
 } from "../stores/settingsStore";
-import {
-  SCREEN_BRIEF_SYSTEM_PROMPT,
-  buildScreenBriefRequest,
-  parseScreenBrief,
-  type DictationContextBlock,
-  type ScreenBrief,
-} from "../config/prompts/dictationContext";
-import type { DictationContextSnapshot } from "../types/electron";
+import type { DictationContextBlock } from "../config/prompts/dictationContext";
+import type { DictationContextSnapshot, ScreenContextImage } from "../types/electron";
 
 const RECENT_KEEP_MS = 5 * 60_000;
 const RECENT_MAX = 3;
 const SWITCH_MINUTES = 5;
 const SWITCH_COUNT = 6;
 
+/** What the cleanup model is told each screenshot is. */
+export const SCREENSHOT_LABELS: Record<
+  DictationContextSnapshot["images"][number]["label"],
+  string
+> = {
+  start: "Screen when dictation started",
+  end: "Screen when dictation ended",
+  previous: "Previously focused window",
+};
+
 interface PendingContext {
-  id: number | null;
+  id: Promise<number | null>;
   startedAt: number;
-  snapshot: Promise<DictationContextSnapshot | null>;
-  briefs: Promise<{ current: ScreenBrief | null; previous: ScreenBrief | null }>;
+  ended: boolean;
+}
+
+export interface ConsumedDictationContext {
+  block: DictationContextBlock;
+  /** Screenshots for the cleanup request, labeled, in the order to send them. */
+  images: ScreenContextImage[];
 }
 
 const recentDictations: Array<{ text: string; app: string; at: number }> = [];
@@ -42,47 +52,17 @@ function cleanupWillRun(): boolean {
   return !!s.useCleanupModel && !isCloudCleanupMode() && !!getEffectiveCleanupModel();
 }
 
-/** Provider id a resolved model route dispatches to, for the image-support check. */
-function routeProviderId(cfg: ResolvedLLMConfig): string | undefined {
+/** Provider id dictation cleanup dispatches to, for the image-support check. */
+export function cleanupProviderId(state = getSettings()): string | undefined {
+  const cfg = selectResolvedLLMConfig(state, "dictationCleanup");
   if (cfg.mode === "providers") return cfg.provider || undefined;
   if (cfg.mode === "self-hosted") return "lan";
   return cfg.mode === "local" ? "local" : undefined;
 }
 
-/** Provider id the screen brief will dispatch to, for the image-support check. */
-export function screenBriefProviderId(state = getSettings()): string | undefined {
-  return routeProviderId(selectScreenBriefLLMConfig(state));
-}
-
-async function describeImage(
-  image: { mediaType: string; data: string },
-  window: { app: string; title: string } | null
-): Promise<ScreenBrief | null> {
-  const cfg = selectScreenBriefLLMConfig(getSettings());
-  const screenContext = [{ mediaType: image.mediaType, data: image.data }];
-  const request = buildScreenBriefRequest(window);
-  // No vision model picked: the brief runs on cleanup's own route, as before.
-  const selfHosted = cfg.mode === "self-hosted";
-  const reply =
-    cfg.scope === "dictationCleanupVision"
-      ? await ReasoningService.processText(request, cfg.model, null, {
-          systemPrompt: SCREEN_BRIEF_SYSTEM_PROMPT,
-          screenContext,
-          inferenceScope: "dictationCleanupVision",
-          provider: selfHosted ? "lan" : cfg.provider,
-          lanUrl: selfHosted ? cfg.remoteUrl : undefined,
-          baseUrl: !selfHosted && cfg.provider === "custom" ? cfg.cloudBaseUrl : undefined,
-          customApiKey: cfg.customApiKey,
-          disableThinking: cfg.disableThinking,
-          reasoningEffort: cfg.reasoningEffort,
-        })
-      : await ReasoningService.processText(request, getEffectiveCleanupModel(), null, {
-          systemPrompt: SCREEN_BRIEF_SYSTEM_PROMPT,
-          screenContext,
-          disableThinking: true,
-          inferenceScope: "dictationCleanup",
-        });
-  return parseScreenBrief(reply);
+/** True when the cleanup model's route can carry screenshots. */
+export function cleanupReadsImages(state = getSettings()): boolean {
+  return providerSupportsImages(cleanupProviderId(state));
 }
 
 /**
@@ -91,116 +71,108 @@ async function describeImage(
  */
 export function beginDictationContext(): void {
   const api = window.electronAPI;
-  if (pending?.id != null) void api?.dictationContextDiscard?.(pending.id);
+  if (pending) {
+    const stale = pending.id;
+    void stale.then((id) => {
+      if (id != null) return api?.dictationContextDiscard?.(id);
+    });
+  }
   pending = null;
   if (!api?.dictationContextBegin || !cleanupWillRun()) return;
 
   const s = getSettings();
-  const wantScreen =
-    s.dictationContextScreenEnabled && providerSupportsImages(screenBriefProviderId(s));
-  const startedAt = Date.now();
-  const entry: PendingContext = {
-    id: null,
-    startedAt,
-    snapshot: Promise.resolve(null),
-    briefs: Promise.resolve({ current: null, previous: null }),
-  };
-  entry.snapshot = api
-    .dictationContextBegin({
-      screenshots: wantScreen
-        ? {
-            scope: s.dictationContextScreenScope,
-            includePrevious: s.dictationContextIncludePrevious,
-            maxEdge: s.dictationContextMaxEdge,
-          }
-        : null,
-    })
-    .then((id) => {
-      entry.id = id;
-      return (
-        api.dictationContextTake?.(id, {
-          switchMinutes: SWITCH_MINUTES,
-          switchCount: SWITCH_COUNT,
-          waitMs: 8000,
-        }) ?? null
-      );
-    })
-    .catch((error) => {
-      logger.warn("Dictation context unavailable", { error: error?.message });
-      return null;
-    });
-
-  entry.briefs = entry.snapshot.then(async (snapshot) => {
-    const images = snapshot?.images ?? [];
-    if (!images.length) return { current: null, previous: null };
-    const started = Date.now();
-    const main = images.find((i) => i.label !== "previous");
-    const prev = images.find((i) => i.label === "previous");
-    const settle = (p: Promise<ScreenBrief | null>) =>
-      p.catch((error) => {
-        logger.warn("Screen brief failed", { error: error?.message });
+  const wantScreen = s.dictationContextScreenEnabled && cleanupReadsImages(s);
+  pending = {
+    startedAt: Date.now(),
+    ended: false,
+    id: api
+      .dictationContextBegin({
+        screenshots: wantScreen
+          ? {
+              scope: s.dictationContextScreenScope,
+              includePrevious: s.dictationContextIncludePrevious,
+              maxEdge: s.dictationContextMaxEdge,
+            }
+          : null,
+      })
+      .catch((error) => {
+        logger.warn("Dictation context unavailable", { error: error?.message });
         return null;
-      });
-    const [current, previous] = await Promise.all([
-      main ? settle(describeImage(main, snapshot?.current ?? null)) : Promise.resolve(null),
-      prev ? settle(describeImage(prev, snapshot?.previous ?? null)) : Promise.resolve(null),
-    ]);
-    // Debug-level only: what the vision model read, to check against the
-    // screenshots debug logging keeps.
-    logger.logReasoning("SCREEN_BRIEF", {
-      images: images.length,
-      route: selectScreenBriefLLMConfig(getSettings()).scope,
-      current,
-      previous,
-      durationMs: Date.now() - started,
-      sinceStartMs: Date.now() - startedAt,
-    });
-    return { current, previous };
+      }),
+  };
+}
+
+/** The recording stopped: the main process takes the end screenshot now. */
+export function endDictationContext(): void {
+  const entry = pending;
+  if (!entry || entry.ended) return;
+  entry.ended = true;
+  void entry.id.then((id) => {
+    if (id != null) return window.electronAPI?.dictationContextEnd?.(id);
   });
-  pending = entry;
+}
+
+async function takeSnapshot(
+  id: number | null,
+  waitMs: number
+): Promise<DictationContextSnapshot | null> {
+  const take = window.electronAPI?.dictationContextTake;
+  if (id == null || !take) return null;
+  try {
+    return await take(id, { switchMinutes: SWITCH_MINUTES, switchCount: SWITCH_COUNT, waitMs });
+  } catch (error) {
+    logger.warn("Dictation context unavailable", { error: (error as Error)?.message });
+    return null;
+  }
 }
 
 /**
- * The context for the dictation being cleaned up, waiting for the screen brief
+ * The context for the dictation being cleaned up, waiting for the screenshots
  * at most the configured time. Each started dictation is consumed once.
  */
-export async function consumeDictationContext(): Promise<DictationContextBlock | null> {
+export async function consumeDictationContext(): Promise<ConsumedDictationContext | null> {
   const entry = pending;
   pending = null;
   if (!entry) return null;
   const s = getSettings();
   const timeoutMs = Math.max(0, Number(s.dictationContextTimeoutMs) || 0);
-  const timeout = <T>(value: T) => new Promise<T>((r) => setTimeout(() => r(value), timeoutMs));
 
   const waitStarted = Date.now();
-  let briefInTime = false;
-  const snapshot = await Promise.race([entry.snapshot, timeout(null)]);
-  const briefs = await Promise.race([
-    entry.briefs.then((b) => {
-      briefInTime = true;
-      return b;
-    }),
-    timeout({ current: null, previous: null }),
-  ]);
+  const snapshot = await takeSnapshot(await entry.id, timeoutMs);
+  const current = snapshot?.current ?? null;
+  lastTargetApp = current?.app ?? "";
+
+  const shots = snapshot?.images ?? [];
+  const images: ScreenContextImage[] = shots.map((image) => ({
+    mediaType: image.mediaType,
+    data: image.data,
+    label: SCREENSHOT_LABELS[image.label] ?? image.label,
+  }));
   logger.logReasoning("DICTATION_CONTEXT_USED", {
-    briefInTime,
     waitedMs: Date.now() - waitStarted,
     timeoutMs,
     sinceStartMs: Date.now() - entry.startedAt,
-    hasBrief: !!briefs.current,
+    screenshots: shots.map((image) => image.label),
   });
-  const current = snapshot?.current ?? null;
-  lastTargetApp = current?.app ?? "";
 
   const now = Date.now();
   const block: DictationContextBlock = {
     target: current ? { app: current.app, title: current.title } : null,
-    brief: briefs.current,
-    previousBrief:
-      briefs.previous && snapshot?.previous
-        ? { ...briefs.previous, app: snapshot.previous.app, title: snapshot.previous.title }
-        : null,
   };
+  if (images.length) {
+    block.screenshots = images.map((image) => image.label || "Screenshot");
+    if (shots.some((image) => image.label === "previous") && snapshot?.previous) {
+      block.previousWindow = { app: snapshot.previous.app, title: snapshot.previous.title };
+    }
+    const end = snapshot?.end;
+    if (shots.some((image) => image.label === "end") && end && current) {
+      const sameWindow =
+        end.windowId > 0 || current.windowId > 0
+          ? end.windowId === current.windowId
+          : end.pid === current.pid;
+      if (!sameWindow) block.endWindow = { app: end.app, title: end.title };
+    }
+  }
   if (s.dictationContextRecentEnabled && snapshot?.switches?.length) {
     block.switches = snapshot.switches.map((sw) => ({
       app: sw.app,
@@ -221,7 +193,7 @@ export async function consumeDictationContext(): Promise<DictationContextBlock |
       }));
     }
   }
-  return block;
+  return { block, images };
 }
 
 /** Remembers a pasted dictation so the next ones can refer back to it. */

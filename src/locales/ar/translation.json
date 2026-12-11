@@ -6224,28 +6224,26 @@
       "recentContext": {
         "label": "Recent activity",
         "description": "Last few dictations and window switches"
-      }
-    },
-    "visionModel": {
-      "separate": "نموذج رؤية منفصل",
-      "scope": "منطقة الالتقاط",
-      "scopes": {
-        "window": "النافذة النشطة",
-        "cursor": "الشاشة تحت المؤشر",
-        "all": "كل الشاشات"
       },
-      "previous": "تضمين النافذة السابقة",
-      "permissionTitle": "تسجيل الشاشة",
-      "relaunchHint": "تم منح إذن تسجيل الشاشة أثناء تشغيل Koe. قم بإنهاء Koe وإعادة فتحه لبدء التقاط لقطات الشاشة.",
-      "screen": "Screen context",
-      "screenDescription": "Spells names and terms on screen right",
-      "help": "About screen context",
-      "helpScreen": "While you dictate, Koe takes a screenshot so the model can read names, file names and terms on screen and spell them right. The screenshot goes only to the model you chose and is not saved.",
-      "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
-      "previousDescription": "Even if it's covered",
-      "sameAsLanguageModel": "Same as language model",
-      "noImageSupport": "The current language model can't read images. Turn on Separate vision model.",
-      "permissionDescription": "Needed to take screenshots"
+      "screenContext": {
+        "label": "Screen context",
+        "description": "Spells names, terms and words on screen right",
+        "help": "About screen context",
+        "helpScreen": "Koe takes a screenshot when you start and when you stop talking and sends it with your words to the language model, so names, terms and misheard words come out the way the screen shows them. Screenshots go only to that model and are not saved on this Mac unless debug logging is on.",
+        "helpPrevious": "Include previous window: when you dictate into an AI chat but the topic is in another app, that window is captured too, even if it's covered.",
+        "scope": "منطقة الالتقاط",
+        "scopes": {
+          "window": "النافذة النشطة",
+          "cursor": "الشاشة تحت المؤشر",
+          "all": "كل الشاشات"
+        },
+        "previous": "تضمين النافذة السابقة",
+        "previousDescription": "Even if it's covered",
+        "noImageSupport": "The current language model can't read images, so the screen isn't used.",
+        "permissionTitle": "تسجيل الشاشة",
+        "permissionDescription": "Needed to take screenshots",
+        "relaunchHint": "تم منح إذن تسجيل الشاشة أثناء تشغيل Koe. قم بإنهاء Koe وإعادة فتحه لبدء التقاط لقطات الشاشة."
+      }
     },
     "noteFormatting": {
       "autoGenerateTitle": "إنشاء عناوين الملاحظات تلقائيًا",
@@ -7406,10 +7404,6 @@
       "llms": {
         "description": "نماذج الدردشة والتنظيف والملخصات",
         "label": "النموذج اللغوي"
-      },
-      "visionModel": {
-        "label": "نموذج الرؤية",
-        "description": "لقراءة لقطات الشاشة"
       },
       "privacyData": {
         "description": "الخصوصية والأذونات والتحليلات",

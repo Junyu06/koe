@@ -29,7 +29,7 @@ export interface ReasoningConfig {
   screenContext?: ScreenContextImage[];
   /** Dictation cleanup only: the Tone & Style tone for the app being dictated into. */
   toneStyle?: DictationToneStyle | null;
-  /** Dictation cleanup only: screen brief, window switches and recent dictations. */
+  /** Dictation cleanup only: target window, screenshot labels, switches and recent dictations. */
   dictationContext?: DictationContextBlock | null;
   /** Suffix-free prompt used when a screenshot-carrying request is retried text-only. */
   textOnlySystemPrompt?: string;

@@ -15,6 +15,7 @@ import ReasoningService from "../services/ReasoningService";
 import {
   beginDictationContext,
   consumeDictationContext,
+  endDictationContext,
   noteDictationOutput,
 } from "../services/dictationContext";
 import {
@@ -1115,6 +1116,15 @@ class AudioManager {
     }
   }
 
+  // The recording stopped: the screen may have changed while the user spoke.
+  endDictationContext() {
+    try {
+      endDictationContext();
+    } catch {
+      // Context is best effort.
+    }
+  }
+
   // A pasted dictation, so the next ones can refer back to it.
   noteDictationOutput(text) {
     try {
@@ -2002,6 +2012,7 @@ class AudioManager {
 
   stopRecording() {
     if (this._batchStopRequested) return false;
+    this.endDictationContext();
     this.micRecovery.stop();
     if (this._rotatingBatchRecorder) {
       this._batchStopRequested = true;
@@ -3107,31 +3118,53 @@ class AudioManager {
       hasOverrides: !!config,
     });
 
-    const dictationContext =
+    const context =
       config?.inferenceScope === "dictationCleanup" && !config?.systemPrompt
         ? await consumeDictationContext().catch(() => null)
         : null;
     throwIfRecordingCancelled(wasCancelled);
 
     const startTime = Date.now();
-
-    try {
-      const result = await ReasoningService.processText(
+    const run = (withScreenshots) => {
+      const block =
+        context && !withScreenshots ? { ...context.block, screenshots: undefined } : context?.block;
+      return ReasoningService.processText(
         text,
         model,
         agentName,
         {
           ...config,
-          ...(dictationContext ? { dictationContext } : {}),
+          ...(block ? { dictationContext: block } : {}),
+          ...(withScreenshots ? { screenContext: context.images } : {}),
           busyWaitMs: DICTATION_MODEL_BUSY_WAIT_MS,
         },
         onScriptHandled
       );
+    };
+    const screenshots = context?.images?.length ?? 0;
+
+    try {
+      let result;
+      try {
+        result = await run(screenshots > 0);
+      } catch (error) {
+        // A model or endpoint that turns the images down must not cost the
+        // user their cleanup: try once more with text only.
+        if (!screenshots || wasCancelled()) throw error;
+        logger.logReasoning("CLEANUP_SCREENSHOTS_REJECTED", {
+          model,
+          screenshots,
+          error: error?.message,
+          elapsedMs: Date.now() - startTime,
+        });
+        result = await run(false);
+      }
 
       const processingTime = Date.now() - startTime;
 
       logger.logReasoning("REASONING_SERVICE_COMPLETE", {
         model,
+        screenshots,
         processingTimeMs: processingTime,
         resultLength: result.length,
         success: true,
@@ -5984,6 +6017,7 @@ class AudioManager {
   }
 
   async stopStreamingRecording({ batchFallback = false } = {}) {
+    this.endDictationContext();
     if (this.streamingStartInProgress) {
       if (this.stopStreamingCaptureDuringStart()) return true;
       this.stopRequestedDuringStreamingStart = true;

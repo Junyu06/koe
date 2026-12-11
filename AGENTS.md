@@ -12,7 +12,8 @@ Koe is a minimalist, open-source (MIT) fork of [OpenWhispr](https://github.com/O
 - **Strip down, do not rewrite.** Keep OpenWhispr's proven dictation pipeline intact (floating indicator, custom dictionary, cleanup prompt, auto-paste with clipboard restore, audio retention, microphone, media pause, audio cues, model selectors).
 - **Stay focused on dictation.** Do not reintroduce removed upstream features: notes, meeting recording/AEC, chat/assistant mode, file upload/import, mobile app, translation mode, accounts, billing, cloud sync, teams/workspaces, leaderboards, enterprise policy UI, auto-updater, or onboarding wizards.
 - **Keep upstream attribution.** Preserve OpenWhispr's git history, license, and source attribution in `README.md` and `LICENSE`, while using `Koe` in user-facing UI, menus, and permission prompts.
-- **Keep UI minimal.** Settings under AI Models are strictly three sections: Speech to Text, Language Model (cleanup + single "Recent activity" context toggle), and Vision Model (screen reference toggle, permission card, capture scope, previous-window toggle, optional separate vision model selector). Prefer short labels over prose.
+- **Keep UI minimal.** Settings under AI Models are strictly two sections: Speech to Text, and Language Model (cleanup model plus its context: a single "Recent activity" toggle and a "Screen context" toggle with permission card, capture scope and previous-window toggle). Prefer short labels over prose.
+- **Screen context goes straight to the cleanup model.** Screenshots taken when dictation starts and stops (the second dropped when nothing changed) ride as labeled images beside the transcript in one cleanup request. There is no separate vision model or intermediate screen summary. Screen content may only fix names, terms and misheard words; cleanup never answers it or adds it to the output.
 
 ## Repository Hygiene
 

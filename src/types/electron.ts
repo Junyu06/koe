@@ -2904,8 +2904,6 @@ declare global {
       saveDictationAgentCustomKey?: (key: string) => Promise<SecretSaveResult>;
       getDictationAgentVisionCustomKey?: () => Promise<string | null>;
       saveDictationAgentVisionCustomKey?: (key: string) => Promise<SecretSaveResult>;
-      getDictationCleanupVisionCustomKey?: () => Promise<string | null>;
-      saveDictationCleanupVisionCustomKey?: (key: string) => Promise<SecretSaveResult>;
       getChatAgentCustomKey?: () => Promise<string | null>;
       saveChatAgentCustomKey?: (key: string) => Promise<SecretSaveResult>;
 

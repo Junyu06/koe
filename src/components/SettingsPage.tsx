@@ -54,7 +54,6 @@ import { Toggle } from "./ui/toggle";
 import DeveloperSection from "./DeveloperSection";
 import GpuDeviceSelector from "./settings/GpuDeviceSelector";
 import LlmsKeepAlive from "./settings/LlmsSection";
-import VisionModelKeepAlive from "./settings/VisionModelSection";
 import SpeechToTextTabs from "./settings/SpeechToTextTabs";
 import { KeepAlive } from "./settings/KeepAlive";
 import LanguageSelector from "./ui/LanguageSelector";
@@ -1641,7 +1640,6 @@ EOF`,
       case "hotkeys":
       case "speechToText":
       case "llms":
-      case "visionModel":
         return null;
 
       case "privacyData":
@@ -2039,7 +2037,6 @@ EOF`,
         showAlertDialog={showAlertDialog}
       />
       <LlmsKeepAlive navigation={navigation} />
-      <VisionModelKeepAlive navigation={navigation} />
       {renderSectionContent()}
     </>
   );
