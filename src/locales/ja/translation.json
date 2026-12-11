@@ -1695,8 +1695,8 @@
     },
     "defaultTestInputTranslate": "今日はいい天気ですね、散歩に行きませんか？",
     "context": {
-      "title": "Context Prompt",
-      "description": "Used when Recent Activity or Screen Content is enabled."
+      "title": "コンテキストプロンプト",
+      "description": "「最近のアクティビティ」または「画面の内容」がオンのときに使用されます。"
     }
   },
   "settingsModal": {
@@ -1746,11 +1746,11 @@
         "description": "アプリごとの補正の書き方"
       },
       "speechToText": {
-        "description": "ディクテーションとノート録音用エンジン",
+        "description": "ディクテーションエンジン",
         "label": "音声認識"
       },
       "llms": {
-        "description": "クリーンアップ、ノートのフォーマット、チャット用のモデル",
+        "description": "ディクテーションのテキストをクリーンアップ",
         "label": "言語モデル"
       },
       "privacyData": {
@@ -2349,12 +2349,12 @@
       "saveDiscardedDescription": "Escape でディクテーションをキャンセルしたとき、音声を履歴に残して後で復元できるようにします。データと音声の保持を有効にする必要があります。"
     },
     "prompts": {
-      "description": "テキスト補正と指示検出を行う統合システムプロンプトの表示、カスタマイズ、テスト",
+      "description": "クリーンアッププロンプトの表示、カスタマイズ、テスト",
       "title": "プロンプトスタジオ"
     },
     "speechToText": {
       "title": "音声認識",
-      "description": "ディクテーションとノート録音用のエンジンを選択",
+      "description": "ディクテーション用のエンジンを選択",
       "tabs": {
         "dictation": "ディクテーション",
         "noteRecording": "ノート録音",
@@ -2364,7 +2364,7 @@
     },
     "llms": {
       "title": "言語モデル",
-      "description": "クリーンアップ、ノートのフォーマット、チャット用のモデルを設定",
+      "description": "ディクテーションのテキストをクリーンアップするモデル",
       "tabs": {
         "dictationCleanup": "ディクテーションのクリーンアップ",
         "dictationAgent": "音声アシスタント",
@@ -2373,28 +2373,28 @@
         "dictationTranslation": "翻訳"
       },
       "recentContext": {
-        "label": "Recent Activity",
-        "description": "Uses recent dictations and window info to improve cleanup accuracy.",
-        "help": "About Recent Activity",
-        "helpBody": "During cleanup, Koe sends your recent dictations and recently used app and window titles to your selected language model for context."
+        "label": "最近のアクティビティ",
+        "description": "最近のディクテーションとウインドウ情報を使って、クリーンアップの精度を高めます。",
+        "help": "最近のアクティビティについて",
+        "helpBody": "クリーンアップ時に、Koe は最近のディクテーション内容と、最近使用したアプリおよびウインドウのタイトルを、文脈として選択中の言語モデルに送信します。"
       },
       "screenContext": {
-        "label": "Screen Content",
-        "description": "Captures your screen to recognize names and on-screen text.",
-        "help": "About Screen Content",
-        "helpBody": "Koe captures your screen when dictation starts and ends, sending the screenshots with your transcript to your selected language model to fix names, terms, and misheard words.",
+        "label": "画面の内容",
+        "description": "ディクテーション中に画面を撮影し、画面上の名前やテキストを認識しやすくします。",
+        "help": "画面の内容について",
+        "helpBody": "ディクテーションの開始時と終了時に、Koe は画面を撮影し、書き起こしと一緒に選択中の言語モデルに送信して、人名、用語、聞き間違いを修正します。",
         "scope": "撮影範囲",
         "scopes": {
-          "window": "アクティブなウインドウ",
+          "window": "現在のウインドウ",
           "cursor": "ポインタのあるディスプレイ",
           "all": "すべてのディスプレイ"
         },
         "previous": "直前のウインドウを含める",
-        "previousDescription": "Also captures the window you switched from.",
-        "noImageSupport": "The selected language model does not support images, so Screen Content cannot be used.",
+        "previousDescription": "切り替える前に使っていたウインドウも撮影します。",
+        "noImageSupport": "選択中の言語モデルは画像に対応していないため、画面の内容は使用できません。",
         "permissionTitle": "画面収録",
-        "permissionDescription": "Required to capture screen content",
-        "relaunchHint": "画面収録の許可は Koe の実行中に付与されました。スクリーンショットのキャプチャを開始するには、Koe を終了して再度開いてください。"
+        "permissionDescription": "画面の内容を取得するために必要です",
+        "relaunchHint": "画面収録の許可を有効にするには、Koe を終了してから再度開いてください。"
       }
     },
     "noteFormatting": {

@@ -1695,8 +1695,8 @@
     },
     "defaultTestInputTranslate": "今天天氣真好，要不要出去走走？",
     "context": {
-      "title": "Context Prompt",
-      "description": "Used when Recent Activity or Screen Content is enabled."
+      "title": "上下文提示詞",
+      "description": "開啟「近期活動」或「螢幕內容」時生效。"
     }
   },
   "settingsModal": {
@@ -1746,11 +1746,11 @@
         "description": "整理在各個應用程式中的寫法"
       },
       "speechToText": {
-        "description": "聽寫與筆記錄音引擎",
+        "description": "聽寫引擎",
         "label": "語音轉文字"
       },
       "llms": {
-        "description": "用於清理、筆記格式化和聊天的模型",
+        "description": "整理聽寫文字",
         "label": "語言模型"
       },
       "privacyData": {
@@ -2349,12 +2349,12 @@
       "saveDiscardedDescription": "當你以 Escape 取消聽寫時，將其音訊保留在歷史記錄中以便復原。需要開啟資料與音訊保留。"
     },
     "prompts": {
-      "description": "檢視、自訂和測試用於文字整理和指令偵測的統一系統提示詞",
+      "description": "檢視、自訂和測試整理提示詞",
       "title": "提示詞工作室"
     },
     "speechToText": {
       "title": "語音轉文字",
-      "description": "為聽寫和筆記錄音選擇一個引擎",
+      "description": "選擇聽寫引擎",
       "tabs": {
         "dictation": "聽寫",
         "noteRecording": "筆記錄音",
@@ -2364,7 +2364,7 @@
     },
     "llms": {
       "title": "語言模型",
-      "description": "設定用於聽寫清理、筆記格式化和聊天的模型",
+      "description": "整理聽寫文字的模型",
       "tabs": {
         "dictationCleanup": "聽寫清理",
         "dictationAgent": "語音助理",
@@ -2373,28 +2373,28 @@
         "dictationTranslation": "翻譯"
       },
       "recentContext": {
-        "label": "Recent Activity",
-        "description": "Uses recent dictations and window info to improve cleanup accuracy.",
-        "help": "About Recent Activity",
-        "helpBody": "During cleanup, Koe sends your recent dictations and recently used app and window titles to your selected language model for context."
+        "label": "近期活動",
+        "description": "結合最近的聽寫內容和視窗資訊，提升整理準確度。",
+        "help": "關於近期活動",
+        "helpBody": "整理聽寫時，Koe 會向所選語言模型提供最近幾筆聽寫內容，以及你剛使用過的應用程式和視窗標題，幫助理解語境。"
       },
       "screenContext": {
-        "label": "Screen Content",
-        "description": "Captures your screen to recognize names and on-screen text.",
-        "help": "About Screen Content",
-        "helpBody": "Koe captures your screen when dictation starts and ends, sending the screenshots with your transcript to your selected language model to fix names, terms, and misheard words.",
-        "scope": "截圖範圍",
+        "label": "螢幕內容",
+        "description": "聽寫時擷取螢幕，幫助辨識螢幕上的名稱和文字。",
+        "help": "關於螢幕內容",
+        "helpBody": "開始和結束聽寫時，Koe 會擷取螢幕並隨轉寫文字一起傳送給所選語言模型，用於修正人名、術語和同音錯字。",
+        "scope": "擷取範圍",
         "scopes": {
           "window": "目前視窗",
-          "cursor": "滑鼠所在的顯示器",
+          "cursor": "指標所在顯示器",
           "all": "所有顯示器"
         },
         "previous": "包含上一個視窗",
-        "previousDescription": "Also captures the window you switched from.",
-        "noImageSupport": "The selected language model does not support images, so Screen Content cannot be used.",
+        "previousDescription": "同時擷取切換前所在的視窗。",
+        "noImageSupport": "目前的語言模型不支援辨識圖片，無法使用螢幕內容。",
         "permissionTitle": "螢幕錄製",
-        "permissionDescription": "Required to capture screen content",
-        "relaunchHint": "螢幕錄製權限是在 Koe 執行期間授予的。請結束並重新開啟 Koe 以開始擷取螢幕截圖。"
+        "permissionDescription": "取得螢幕內容需要此權限",
+        "relaunchHint": "授予螢幕錄製權限後，請重新開啟 Koe 以生效。"
       }
     },
     "noteFormatting": {

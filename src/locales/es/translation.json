@@ -1747,8 +1747,8 @@
     },
     "defaultTestInputTranslate": "Hace un día precioso hoy, ¿te apetece dar un paseo?",
     "context": {
-      "title": "Context Prompt",
-      "description": "Used when Recent Activity or Screen Content is enabled."
+      "title": "Prompt de contexto",
+      "description": "Se usa cuando Actividad reciente o Contenido de la pantalla está activado."
     }
   },
   "settingsModal": {
@@ -1798,11 +1798,11 @@
         "description": "Cómo escribe la corrección en cada app"
       },
       "speechToText": {
-        "description": "Motores para dictado y grabación de notas",
+        "description": "Motor de dictado",
         "label": "Conversión de voz a texto"
       },
       "llms": {
-        "description": "Modelos para chat, limpieza y resúmenes",
+        "description": "Limpia el texto dictado",
         "label": "Modelo de lenguaje"
       },
       "privacyData": {
@@ -2401,12 +2401,12 @@
       "clearAllAudioConfirm": "¿Eliminar todos los archivos de audio almacenados? Esta acción no se puede deshacer."
     },
     "prompts": {
-      "description": "Visualiza, personaliza y prueba el prompt de sistema unificado que impulsa la corrección de texto y la detección de instrucciones",
+      "description": "Visualiza, personaliza y prueba el prompt de limpieza",
       "title": "Estudio de prompts"
     },
     "speechToText": {
       "title": "Conversión de voz a texto",
-      "description": "Elige un motor para dictado y grabación de notas",
+      "description": "Elige un motor de dictado",
       "tabs": {
         "dictation": "Dictado",
         "noteRecording": "Grabación de notas",
@@ -2416,7 +2416,7 @@
     },
     "llms": {
       "title": "Modelo de lenguaje",
-      "description": "Configura modelos para limpieza, formato de notas y chat",
+      "description": "Modelo que limpia el texto dictado",
       "tabs": {
         "dictationCleanup": "Limpieza de dictado",
         "dictationAgent": "Asistente de voz",
@@ -2425,28 +2425,28 @@
         "dictationTranslation": "Traducción"
       },
       "recentContext": {
-        "label": "Recent Activity",
-        "description": "Uses recent dictations and window info to improve cleanup accuracy.",
-        "help": "About Recent Activity",
-        "helpBody": "During cleanup, Koe sends your recent dictations and recently used app and window titles to your selected language model for context."
+        "label": "Actividad reciente",
+        "description": "Usa los dictados recientes y la información de ventanas para mejorar la precisión de la limpieza.",
+        "help": "Acerca de Actividad reciente",
+        "helpBody": "Durante la limpieza, Koe envía tus dictados recientes y las apps y títulos de ventana que usaste hace poco al modelo de lenguaje seleccionado como contexto."
       },
       "screenContext": {
-        "label": "Screen Content",
-        "description": "Captures your screen to recognize names and on-screen text.",
-        "help": "About Screen Content",
-        "helpBody": "Koe captures your screen when dictation starts and ends, sending the screenshots with your transcript to your selected language model to fix names, terms, and misheard words.",
+        "label": "Contenido de la pantalla",
+        "description": "Captura tu pantalla para reconocer nombres y texto en pantalla.",
+        "help": "Acerca de Contenido de la pantalla",
+        "helpBody": "Koe captura tu pantalla al empezar y al terminar el dictado, y envía las capturas junto con la transcripción al modelo de lenguaje seleccionado para corregir nombres, términos y palabras mal reconocidas.",
         "scope": "Área de captura",
         "scopes": {
-          "window": "Ventana activa",
-          "cursor": "Pantalla bajo el puntero",
+          "window": "Ventana actual",
+          "cursor": "Pantalla con el puntero",
           "all": "Todas las pantallas"
         },
-        "previous": "Incluir la ventana anterior",
-        "previousDescription": "Also captures the window you switched from.",
-        "noImageSupport": "The selected language model does not support images, so Screen Content cannot be used.",
+        "previous": "Incluir ventana anterior",
+        "previousDescription": "También captura la ventana desde la que cambiaste.",
+        "noImageSupport": "El modelo de lenguaje seleccionado no admite imágenes, así que no se puede usar Contenido de la pantalla.",
         "permissionTitle": "Grabación de pantalla",
-        "permissionDescription": "Required to capture screen content",
-        "relaunchHint": "El permiso de grabación de pantalla se concedió mientras Koe estaba en ejecución. Cierra y vuelve a abrir Koe para empezar a capturar la pantalla."
+        "permissionDescription": "Necesario para capturar el contenido de la pantalla",
+        "relaunchHint": "Sal de Koe y vuelve a abrirlo para que el acceso a Grabación de pantalla surta efecto."
       }
     },
     "noteFormatting": {

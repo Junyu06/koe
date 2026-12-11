@@ -2739,8 +2739,8 @@
     },
     "defaultTestInputTranslate": "الطقس جميل اليوم، هل ترغب في الذهاب للتمشي؟",
     "context": {
-      "title": "Context Prompt",
-      "description": "Used when Recent Activity or Screen Content is enabled."
+      "title": "موجه السياق",
+      "description": "يُستخدم عند تفعيل النشاط الأخير أو محتوى الشاشة."
     }
   },
   "developerSection": {
@@ -6202,12 +6202,12 @@
       "leaderboardRequiresHistory": "فعّل الاحتفاظ بالبيانات قبل الانضمام إلى لوائح المتصدرين."
     },
     "prompts": {
-      "description": "عرض وتخصيص واختبار موجه النظام الموحد الذي يشغل تنظيف النص واكتشاف التعليمات",
+      "description": "عرض موجه التنظيف وتخصيصه واختباره",
       "title": "استوديو الموجهات"
     },
     "speechToText": {
       "title": "تحويل الكلام إلى نص",
-      "description": "اختر محركًا للإملاء وتسجيل الملاحظات",
+      "description": "اختر محركًا للإملاء",
       "tabs": {
         "dictation": "الإملاء",
         "noteRecording": "تسجيل الملاحظات",
@@ -6217,7 +6217,7 @@
     },
     "llms": {
       "title": "النموذج اللغوي",
-      "description": "تكوين النماذج للتنظيف وتنسيق الملاحظات والدردشة",
+      "description": "النموذج الذي ينظّف النص المُملى",
       "tabs": {
         "dictationCleanup": "تنظيف الإملاء",
         "dictationAgent": "المساعد الصوتي",
@@ -6226,28 +6226,28 @@
         "dictationTranslation": "الترجمة"
       },
       "recentContext": {
-        "label": "Recent Activity",
-        "description": "Uses recent dictations and window info to improve cleanup accuracy.",
-        "help": "About Recent Activity",
-        "helpBody": "During cleanup, Koe sends your recent dictations and recently used app and window titles to your selected language model for context."
+        "label": "النشاط الأخير",
+        "description": "يستخدم الإملاءات الأخيرة ومعلومات النوافذ لتحسين دقة التنظيف.",
+        "help": "حول النشاط الأخير",
+        "helpBody": "أثناء التنظيف، يرسل Koe إملاءاتك الأخيرة وأسماء التطبيقات وعناوين النوافذ التي استخدمتها مؤخرًا إلى النموذج اللغوي المحدد كسياق."
       },
       "screenContext": {
-        "label": "Screen Content",
-        "description": "Captures your screen to recognize names and on-screen text.",
-        "help": "About Screen Content",
-        "helpBody": "Koe captures your screen when dictation starts and ends, sending the screenshots with your transcript to your selected language model to fix names, terms, and misheard words.",
-        "scope": "منطقة الالتقاط",
+        "label": "محتوى الشاشة",
+        "description": "يلتقط شاشتك للتعرّف على الأسماء والنصوص المعروضة عليها.",
+        "help": "حول محتوى الشاشة",
+        "helpBody": "يلتقط Koe شاشتك عند بدء الإملاء وانتهائه، ويرسل اللقطات مع النص المفرَّغ إلى النموذج اللغوي المحدد لتصحيح الأسماء والمصطلحات والكلمات التي أُسيء التعرّف عليها.",
+        "scope": "نطاق الالتقاط",
         "scopes": {
-          "window": "النافذة النشطة",
-          "cursor": "الشاشة تحت المؤشر",
+          "window": "النافذة الحالية",
+          "cursor": "الشاشة التي عليها المؤشر",
           "all": "كل الشاشات"
         },
         "previous": "تضمين النافذة السابقة",
-        "previousDescription": "Also captures the window you switched from.",
-        "noImageSupport": "The selected language model does not support images, so Screen Content cannot be used.",
+        "previousDescription": "يلتقط أيضًا النافذة التي انتقلت منها.",
+        "noImageSupport": "النموذج اللغوي المحدد لا يدعم الصور، لذا لا يمكن استخدام محتوى الشاشة.",
         "permissionTitle": "تسجيل الشاشة",
-        "permissionDescription": "Required to capture screen content",
-        "relaunchHint": "تم منح إذن تسجيل الشاشة أثناء تشغيل Koe. قم بإنهاء Koe وإعادة فتحه لبدء التقاط لقطات الشاشة."
+        "permissionDescription": "مطلوب لالتقاط محتوى الشاشة",
+        "relaunchHint": "أنهِ Koe ثم افتحه مجددًا ليسري إذن تسجيل الشاشة."
       }
     },
     "noteFormatting": {
@@ -7403,11 +7403,11 @@
         "description": "كيف يكتب التنظيف في كل تطبيق"
       },
       "speechToText": {
-        "description": "محركات الإملاء وتسجيل الملاحظات",
+        "description": "محرك الإملاء",
         "label": "تحويل الكلام إلى نص"
       },
       "llms": {
-        "description": "نماذج الدردشة والتنظيف والملخصات",
+        "description": "ينظّف النص المُملى",
         "label": "النموذج اللغوي"
       },
       "privacyData": {

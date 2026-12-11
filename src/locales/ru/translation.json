@@ -1697,8 +1697,8 @@
     },
     "defaultTestInputTranslate": "Сегодня прекрасная погода, хочешь прогуляться?",
     "context": {
-      "title": "Context Prompt",
-      "description": "Used when Recent Activity or Screen Content is enabled."
+      "title": "Промпт контекста",
+      "description": "Используется, когда включена «Недавняя активность» или «Содержимое экрана»."
     }
   },
   "settingsModal": {
@@ -1748,11 +1748,11 @@
         "description": "Как очистка пишет в каждом приложении"
       },
       "speechToText": {
-        "description": "Движки для диктовки и записи заметок",
+        "description": "Движок диктовки",
         "label": "Речь в текст"
       },
       "llms": {
-        "description": "Модели для чата, очистки и резюме",
+        "description": "Очищает надиктованный текст",
         "label": "Языковая модель"
       },
       "privacyData": {
@@ -2353,12 +2353,12 @@
       "saveDiscardedDescription": "При отмене диктовки клавишей Escape сохраняйте её аудио в истории, чтобы можно было восстановить. Требует включённого хранения данных и аудио."
     },
     "prompts": {
-      "description": "Просматривайте, настраивайте и тестируйте единый системный промпт, который управляет очисткой текста и обнаружением инструкций",
+      "description": "Просматривайте, настраивайте и тестируйте промпт очистки",
       "title": "Студия промптов"
     },
     "speechToText": {
       "title": "Речь в текст",
-      "description": "Выберите движок для диктовки и записи заметок",
+      "description": "Выберите движок для диктовки",
       "tabs": {
         "dictation": "Диктовка",
         "noteRecording": "Запись заметок",
@@ -2368,7 +2368,7 @@
     },
     "llms": {
       "title": "Языковая модель",
-      "description": "Настройка моделей для очистки, форматирования заметок и чата",
+      "description": "Модель, которая очищает надиктованный текст",
       "tabs": {
         "dictationCleanup": "Очистка диктовки",
         "dictationAgent": "Голосовой помощник",
@@ -2377,28 +2377,28 @@
         "dictationTranslation": "Перевод"
       },
       "recentContext": {
-        "label": "Recent Activity",
-        "description": "Uses recent dictations and window info to improve cleanup accuracy.",
-        "help": "About Recent Activity",
-        "helpBody": "During cleanup, Koe sends your recent dictations and recently used app and window titles to your selected language model for context."
+        "label": "Недавняя активность",
+        "description": "Учитывает недавние диктовки и сведения об окнах, чтобы точнее очищать текст.",
+        "help": "О недавней активности",
+        "helpBody": "При очистке текста Koe передаёт выбранной языковой модели ваши недавние диктовки, а также недавно использованные приложения и заголовки окон в качестве контекста."
       },
       "screenContext": {
-        "label": "Screen Content",
-        "description": "Captures your screen to recognize names and on-screen text.",
-        "help": "About Screen Content",
-        "helpBody": "Koe captures your screen when dictation starts and ends, sending the screenshots with your transcript to your selected language model to fix names, terms, and misheard words.",
+        "label": "Содержимое экрана",
+        "description": "Делает снимок экрана, чтобы распознавать имена и текст на экране.",
+        "help": "О содержимом экрана",
+        "helpBody": "Koe делает снимки экрана в начале и в конце диктовки и отправляет их вместе с расшифровкой выбранной языковой модели, чтобы исправить имена, термины и неверно распознанные слова.",
         "scope": "Область снимка",
         "scopes": {
-          "window": "Активное окно",
-          "cursor": "Дисплей под указателем",
+          "window": "Текущее окно",
+          "cursor": "Дисплей с указателем",
           "all": "Все дисплеи"
         },
         "previous": "Включать предыдущее окно",
-        "previousDescription": "Also captures the window you switched from.",
-        "noImageSupport": "The selected language model does not support images, so Screen Content cannot be used.",
+        "previousDescription": "Также снимает окно, из которого вы переключились.",
+        "noImageSupport": "Выбранная языковая модель не поддерживает изображения, поэтому «Содержимое экрана» недоступно.",
         "permissionTitle": "Запись экрана",
-        "permissionDescription": "Required to capture screen content",
-        "relaunchHint": "Доступ к записи экрана был предоставлен, пока Koe был запущен. Закройте и снова откройте Koe, чтобы начать делать снимки экрана."
+        "permissionDescription": "Нужно для получения содержимого экрана",
+        "relaunchHint": "Закройте и снова откройте Koe, чтобы доступ к записи экрана вступил в силу."
       }
     },
     "noteFormatting": {
