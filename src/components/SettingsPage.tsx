@@ -2029,9 +2029,7 @@ EOF`,
 
       {/* Mounted on first visit and kept alive so model-download progress and IPC listeners survive section switches. */}
       <KeepAlive active={activeSection === "speechToText"}>
-        <SpeechToTextTabs
-          dictation={<DictationPanel />}
-        />
+        <SpeechToTextTabs dictation={<DictationPanel />} />
       </KeepAlive>
       <HotkeysSection
         active={activeSection === "hotkeys"}

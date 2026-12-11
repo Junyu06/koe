@@ -25,12 +25,7 @@ interface Props {
 
 function HotkeysControls({ active, linuxPttAvailable, showAlertDialog }: Props) {
   const { t } = useTranslation();
-  const {
-    dictationKey,
-    setDictationKey,
-    activationMode,
-    setActivationMode,
-  } = useSettingsStore(
+  const { dictationKey, setDictationKey, activationMode, setActivationMode } = useSettingsStore(
     useShallow((settings) => ({
       dictationKey: settings.dictationKey,
       setDictationKey: settings.setDictationKey,

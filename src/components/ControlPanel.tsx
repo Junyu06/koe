@@ -21,10 +21,7 @@ import { getSettings, useSettingsStore } from "../stores/settingsStore";
 import { usePolicyStore } from "../stores/policyStore";
 import { getKeytermDictionaryWords, limitBatchKeyterms } from "../utils/snippets";
 import { providerCleanupStandsIn } from "../helpers/dictationRouting";
-import {
-  isTranscriptionContextAllowed,
-  transcriptionChoiceRefusal,
-} from "../stores/policyRules";
+import { isTranscriptionContextAllowed, transcriptionChoiceRefusal } from "../stores/policyRules";
 import {
   allowsPersonalDictationCleanup,
   canUseAssemblyAiRewrite,

@@ -8,15 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  ChevronDown,
-  Download,
-  NotebookPen,
-  PanelRight,
-  Plus,
-  Sparkles,
-  Upload,
-} from "./icons";
+import { ChevronDown, Download, NotebookPen, PanelRight, Plus, Sparkles, Upload } from "./icons";
 import { Textarea } from "./ui/textarea";
 import { Button } from "./ui/button";
 import { PAGE_CONTENT_WIDTH_CLASS } from "./ui/pageWidth";

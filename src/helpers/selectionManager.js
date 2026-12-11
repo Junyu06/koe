@@ -287,7 +287,6 @@ class SelectionManager {
   _targetSignature(target) {
     return `${target?.exeName || ""} ${target?.windowClass || ""} ${target?.appName || ""}`.trim();
   }
-
 }
 
 module.exports = SelectionManager;

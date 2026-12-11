@@ -153,13 +153,8 @@ export const useAudioRecording = (toast, options = {}) => {
   // This window has seen the weekly Cloud limit used up, so a batch dictation
   // checks before recording one the API would refuse.
   const cloudLimitSeenRef = useRef(false);
-  const {
-    onToggle,
-    dismissDictationError,
-    onDictationError,
-    onShowTranscript,
-    onDemoEvent,
-  } = options;
+  const { onToggle, dismissDictationError, onDictationError, onShowTranscript, onDemoEvent } =
+    options;
 
   useEffect(
     () => () => {
@@ -252,189 +247,193 @@ export const useAudioRecording = (toast, options = {}) => {
     [t, toast]
   );
 
-  const performStartRecording = useCallback(
-    async () => {
-      if (startLockRef.current) return false;
-      startLockRef.current = true;
-      stopRequestedDuringStartRef.current = false;
-      pushForceStoppedRef.current = false;
-      let recordingStarted = false;
-      const manager = audioManagerRef.current;
-      let attempt = null;
-      try {
-        if (!manager) return false;
-        let policyState = usePolicyStore.getState();
-        if (!isDictationRecordingAllowed(policyState)) {
-          const refusal = transcriptionChoiceRefusal(policyState, getSettings(), "dictation");
-          toast({
-            title: t(refusal?.messageKey ?? "common.managedByOrg"),
-            variant: "default",
-            ...(refusal ? { actions: providerErrorActions(refusal, t) } : {}),
-          });
-          return false;
-        }
-
-        if (!canStartDictation(manager.getState())) return false;
-
-        const preparationGeneration = ++preparationGenerationRef.current;
-        attempt = reserveRecording();
-        const current = () =>
-          recordingAttemptRef.current === attempt &&
-          audioManagerRef.current === manager &&
-          preparationGeneration === preparationGenerationRef.current &&
-          attempt.sameOwner() &&
-          !attempt.abandoned;
-        setIsStopping(false);
-        setIsPreparing(true);
-        if (!(await attempt.admission) || !current()) return false;
-        const refresh = refreshEnterpriseIdentityForUse();
-        if (refresh) {
-          try {
-            await refresh;
-          } catch (error) {
-            if (error?.name === "AbortError") return false;
-            throw error;
-          }
-          policyState = usePolicyStore.getState();
-          if (!current() || !isDictationRecordingAllowed(policyState)) return false;
-        }
-
-        // Both routes reuse the prepared mic. Batch dictation buffers pre-roll
-        // once audio arrives, and streaming starts collecting PCM in its worklet.
-        void Promise.resolve(manager.prepareMicCapture?.())
-          .catch((error) => logger.warn("Mic preparation failed", { error: error?.message }))
-          .finally(() => reportManagerLifecycle(manager, attempt));
-
-        // The floating dictation panel never takes focus, so the foreground app
-        // is still the user's actual editing target here. Refresh it for
-        // recordings started from the pill itself as well as from global
-        // hotkeys; otherwise paste can reactivate a stale target from the
-        // preceding dictation.
-        try {
-          await window.electronAPI.captureDictationTarget?.();
-        } catch (error) {
-          logger.warn("Failed to refresh dictation target", { error: error?.message });
-        }
-        if (!current()) return false;
-
-        demoKindRef.current = getOnboardingDemoKind(false);
-        audioManagerRef.current.resetRecordingCaptures();
-
-        // Tone & Style names the app being dictated into while the user speaks,
-        // for cleanup.
-        if (getSettings().toneStyleEnabled) {
-          audioManagerRef.current.beginToneStyleCapture();
-        }
-
-        // Retry STT config fetch if it wasn't loaded on mount (e.g. auth wasn't ready),
-        // and refresh a copy older than its TTL so a server-side rollout change
-        // reaches a long-running app. Await it only when it can change the start
-        // decision (no config yet, signed-in OpenWhispr-cloud streaming); for
-        // local STT or a signed-out session the fetch stalls on auth resolution
-        // and would delay the mic open (#1673). A stale-but-present copy is
-        // refreshed in the background and this recording keeps the old decision.
-        if (audioManagerRef.current.isSttConfigStale()) {
-          const hadConfig = Boolean(audioManagerRef.current.sttConfig);
-          const configFetch = loadSttConfig(audioManagerRef.current);
-          if (!hadConfig && needsSttConfigBeforeStart(getSettings())) {
-            await configFetch;
-          }
-        }
-        if (!current()) return false;
-
-        const usesStreaming = manager.shouldUseStreaming();
-        // At the weekly limit a streaming start is refused before the user speaks,
-        // a batch upload only after the whole dictation, so batch asks first.
-        if (cloudLimitSeenRef.current && !usesStreaming && usesOpenWhisprCloudTranscription()) {
-          const limit = await readCloudLimit();
-          if (!current()) return false;
-          if (limit === "reached") {
-            showCloudLimitPill(t("controlPanel.limit.weeklyDescription"));
-            return false;
-          }
-          if (limit === "clear") cloudLimitSeenRef.current = false;
-        }
-        const providerName = usesStreaming ? manager.getStreamingProviderName?.() : null;
-        if (providerName === "sarvam" && stopRequestedDuringStartRef.current) return false;
-        const settings = getSettings();
-        const streamRoute = {
-          providerName,
-          cloudTranscriptionMode: settings.cloudTranscriptionMode,
-          cloudTranscriptionModel: settings.cloudTranscriptionModel,
-        };
-        const connectsPerRecording =
-          usesStreaming &&
-          (holdsAudioUntilConnected(streamRoute) || isByokAssemblyAiStream(streamRoute));
-        startEffectsOnReportRef.current = connectsPerRecording;
-        startCuePendingRef.current = connectsPerRecording;
-        const didStart = usesStreaming
-          ? await manager.startStreamingRecording(false, attempt.sameOwner)
-          : await manager.startRecording(false, attempt.sameOwner);
-        if (!current()) {
-          if (manager.getState().isStreaming || manager.getState().isStreamingStartInProgress) {
-            await manager.cancelStreamingRecording();
-          } else {
-            manager.cancelRecording();
-          }
-          return false;
-        }
-        recordingStarted = didStart;
-        // A stop during the connect can finish the dictation inside the start;
-        // its result pill stays.
-        if (didStart && (manager.getState().isRecording || !stopRequestedDuringStartRef.current)) {
-          dictationErrorGenerationRef.current += 1;
-          dismissDictationError?.();
-        }
-
-        // A stop that landed while the start was still awaiting the mic open was
-        // dropped (isRecording was still false), leaving a runaway recording
-        // until the next hotkey press. Honor it now that we started.
-        if (didStart && stopRequestedDuringStartRef.current && manager.getState().isRecording) {
-          window.electronAPI?.unregisterCancelHotkey?.();
-          // Cue semantics mirror performStopRecording: unconditional for
-          // streaming, gated on the stop landing for batch.
-          if (audioManagerRef.current.getState().isStreaming) {
-            void playStopCue();
-            await audioManagerRef.current.stopStreamingRecording();
-          } else if (audioManagerRef.current.stopRecording()) {
-            void playStopCue();
-          }
-          return didStart;
-        }
-
-        // A quick tap can end the recording inside the start call itself (deferred
-        // streaming stop) — don't pause media for a recording that already ended. See #1060.
-        if (
-          !startEffectsOnReportRef.current &&
-          didStart &&
-          audioManagerRef.current.getState().isRecording
-        ) {
-          if (getSettings().pauseMediaOnDictation) {
-            window.electronAPI?.pauseMediaPlayback?.();
-          }
-          window.electronAPI?.registerCancelHotkey?.("Escape");
-          void playStartCue();
-        }
-
-        return didStart;
-      } finally {
-        startLockRef.current = false;
-        startEffectsOnReportRef.current = false;
-        startCuePendingRef.current = false;
-        // A stop that landed mid-start set isStopping expecting the started
-        // recording's state change to clear it; if the recording never began,
-        // no state change will ever arrive.
-        if (stopRequestedDuringStartRef.current && !recordingStarted) setIsStopping(false);
-        stopRequestedDuringStartRef.current = false;
-        if (!recordingStarted) {
-          setIsPreparing(false);
-          manager?.cancelPreparedMicCapture?.();
-        }
-        if (manager) reportManagerLifecycle(manager, attempt ?? recordingAttemptRef.current);
+  const performStartRecording = useCallback(async () => {
+    if (startLockRef.current) return false;
+    startLockRef.current = true;
+    stopRequestedDuringStartRef.current = false;
+    pushForceStoppedRef.current = false;
+    let recordingStarted = false;
+    const manager = audioManagerRef.current;
+    let attempt = null;
+    try {
+      if (!manager) return false;
+      let policyState = usePolicyStore.getState();
+      if (!isDictationRecordingAllowed(policyState)) {
+        const refusal = transcriptionChoiceRefusal(policyState, getSettings(), "dictation");
+        toast({
+          title: t(refusal?.messageKey ?? "common.managedByOrg"),
+          variant: "default",
+          ...(refusal ? { actions: providerErrorActions(refusal, t) } : {}),
+        });
+        return false;
       }
-    },
-    [t, toast, dismissDictationError, reserveRecording, reportManagerLifecycle, showCloudLimitPill]
-  );
+
+      if (!canStartDictation(manager.getState())) return false;
+
+      const preparationGeneration = ++preparationGenerationRef.current;
+      attempt = reserveRecording();
+      const current = () =>
+        recordingAttemptRef.current === attempt &&
+        audioManagerRef.current === manager &&
+        preparationGeneration === preparationGenerationRef.current &&
+        attempt.sameOwner() &&
+        !attempt.abandoned;
+      setIsStopping(false);
+      setIsPreparing(true);
+      if (!(await attempt.admission) || !current()) return false;
+      const refresh = refreshEnterpriseIdentityForUse();
+      if (refresh) {
+        try {
+          await refresh;
+        } catch (error) {
+          if (error?.name === "AbortError") return false;
+          throw error;
+        }
+        policyState = usePolicyStore.getState();
+        if (!current() || !isDictationRecordingAllowed(policyState)) return false;
+      }
+
+      // Both routes reuse the prepared mic. Batch dictation buffers pre-roll
+      // once audio arrives, and streaming starts collecting PCM in its worklet.
+      void Promise.resolve(manager.prepareMicCapture?.())
+        .catch((error) => logger.warn("Mic preparation failed", { error: error?.message }))
+        .finally(() => reportManagerLifecycle(manager, attempt));
+
+      // The floating dictation panel never takes focus, so the foreground app
+      // is still the user's actual editing target here. Refresh it for
+      // recordings started from the pill itself as well as from global
+      // hotkeys; otherwise paste can reactivate a stale target from the
+      // preceding dictation.
+      try {
+        await window.electronAPI.captureDictationTarget?.();
+      } catch (error) {
+        logger.warn("Failed to refresh dictation target", { error: error?.message });
+      }
+      if (!current()) return false;
+
+      demoKindRef.current = getOnboardingDemoKind(false);
+      audioManagerRef.current.resetRecordingCaptures();
+
+      // Tone & Style names the app being dictated into while the user speaks,
+      // for cleanup.
+      if (getSettings().toneStyleEnabled) {
+        audioManagerRef.current.beginToneStyleCapture();
+      }
+
+      // Retry STT config fetch if it wasn't loaded on mount (e.g. auth wasn't ready),
+      // and refresh a copy older than its TTL so a server-side rollout change
+      // reaches a long-running app. Await it only when it can change the start
+      // decision (no config yet, signed-in OpenWhispr-cloud streaming); for
+      // local STT or a signed-out session the fetch stalls on auth resolution
+      // and would delay the mic open (#1673). A stale-but-present copy is
+      // refreshed in the background and this recording keeps the old decision.
+      if (audioManagerRef.current.isSttConfigStale()) {
+        const hadConfig = Boolean(audioManagerRef.current.sttConfig);
+        const configFetch = loadSttConfig(audioManagerRef.current);
+        if (!hadConfig && needsSttConfigBeforeStart(getSettings())) {
+          await configFetch;
+        }
+      }
+      if (!current()) return false;
+
+      const usesStreaming = manager.shouldUseStreaming();
+      // At the weekly limit a streaming start is refused before the user speaks,
+      // a batch upload only after the whole dictation, so batch asks first.
+      if (cloudLimitSeenRef.current && !usesStreaming && usesOpenWhisprCloudTranscription()) {
+        const limit = await readCloudLimit();
+        if (!current()) return false;
+        if (limit === "reached") {
+          showCloudLimitPill(t("controlPanel.limit.weeklyDescription"));
+          return false;
+        }
+        if (limit === "clear") cloudLimitSeenRef.current = false;
+      }
+      const providerName = usesStreaming ? manager.getStreamingProviderName?.() : null;
+      if (providerName === "sarvam" && stopRequestedDuringStartRef.current) return false;
+      const settings = getSettings();
+      const streamRoute = {
+        providerName,
+        cloudTranscriptionMode: settings.cloudTranscriptionMode,
+        cloudTranscriptionModel: settings.cloudTranscriptionModel,
+      };
+      const connectsPerRecording =
+        usesStreaming &&
+        (holdsAudioUntilConnected(streamRoute) || isByokAssemblyAiStream(streamRoute));
+      startEffectsOnReportRef.current = connectsPerRecording;
+      startCuePendingRef.current = connectsPerRecording;
+      const didStart = usesStreaming
+        ? await manager.startStreamingRecording(false, attempt.sameOwner)
+        : await manager.startRecording(false, attempt.sameOwner);
+      if (!current()) {
+        if (manager.getState().isStreaming || manager.getState().isStreamingStartInProgress) {
+          await manager.cancelStreamingRecording();
+        } else {
+          manager.cancelRecording();
+        }
+        return false;
+      }
+      recordingStarted = didStart;
+      // A stop during the connect can finish the dictation inside the start;
+      // its result pill stays.
+      if (didStart && (manager.getState().isRecording || !stopRequestedDuringStartRef.current)) {
+        dictationErrorGenerationRef.current += 1;
+        dismissDictationError?.();
+      }
+
+      // A stop that landed while the start was still awaiting the mic open was
+      // dropped (isRecording was still false), leaving a runaway recording
+      // until the next hotkey press. Honor it now that we started.
+      if (didStart && stopRequestedDuringStartRef.current && manager.getState().isRecording) {
+        window.electronAPI?.unregisterCancelHotkey?.();
+        // Cue semantics mirror performStopRecording: unconditional for
+        // streaming, gated on the stop landing for batch.
+        if (audioManagerRef.current.getState().isStreaming) {
+          void playStopCue();
+          await audioManagerRef.current.stopStreamingRecording();
+        } else if (audioManagerRef.current.stopRecording()) {
+          void playStopCue();
+        }
+        return didStart;
+      }
+
+      // A quick tap can end the recording inside the start call itself (deferred
+      // streaming stop) — don't pause media for a recording that already ended. See #1060.
+      if (
+        !startEffectsOnReportRef.current &&
+        didStart &&
+        audioManagerRef.current.getState().isRecording
+      ) {
+        if (getSettings().pauseMediaOnDictation) {
+          window.electronAPI?.pauseMediaPlayback?.();
+        }
+        window.electronAPI?.registerCancelHotkey?.("Escape");
+        void playStartCue();
+      }
+
+      return didStart;
+    } finally {
+      startLockRef.current = false;
+      startEffectsOnReportRef.current = false;
+      startCuePendingRef.current = false;
+      // A stop that landed mid-start set isStopping expecting the started
+      // recording's state change to clear it; if the recording never began,
+      // no state change will ever arrive.
+      if (stopRequestedDuringStartRef.current && !recordingStarted) setIsStopping(false);
+      stopRequestedDuringStartRef.current = false;
+      if (!recordingStarted) {
+        setIsPreparing(false);
+        manager?.cancelPreparedMicCapture?.();
+      }
+      if (manager) reportManagerLifecycle(manager, attempt ?? recordingAttemptRef.current);
+    }
+  }, [
+    t,
+    toast,
+    dismissDictationError,
+    reserveRecording,
+    reportManagerLifecycle,
+    showCloudLimitPill,
+  ]);
 
   const performStopRecording = useCallback(async () => {
     if (startLockRef.current) {
