@@ -31,8 +31,8 @@ function getAsciiSafeFallbackRoot() {
 }
 
 function getPreferredCacheRoot(homeCache) {
-  if (process.env.OPENWHISPR_CACHE_ROOT) {
-    return process.env.OPENWHISPR_CACHE_ROOT;
+  if (process.env.KOE_CACHE_ROOT) {
+    return process.env.KOE_CACHE_ROOT;
   }
 
   if (process.platform === "win32") {

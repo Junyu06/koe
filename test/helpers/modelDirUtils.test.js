@@ -66,7 +66,7 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
   beforeEach(() => {
     tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ow-cache-test-"));
     process.env = { ...originalEnv };
-    delete process.env.OPENWHISPR_CACHE_ROOT;
+    delete process.env.KOE_CACHE_ROOT;
     delete process.env.USERPROFILE;
     delete process.env.XDG_CACHE_HOME;
   });
@@ -88,20 +88,20 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
     assert.strictEqual(pathHasProblematicChars("C:\\Users\\Stan Shih\\.cache\\koe"), true);
   });
 
-  it("honors OPENWHISPR_CACHE_ROOT when ASCII-safe", () => {
+  it("honors KOE_CACHE_ROOT when ASCII-safe", () => {
     setPlatform("win32");
     const override = path.join(tempRoot, "ascii-cache");
-    process.env.OPENWHISPR_CACHE_ROOT = override;
+    process.env.KOE_CACHE_ROOT = override;
     const { getCacheRoot } = loadFresh(path.join(tempRoot, "使用者", "詩涵"));
     assert.strictEqual(getCacheRoot(), override);
     assert.ok(fs.existsSync(override));
   });
 
-  it("gives OPENWHISPR_CACHE_ROOT precedence over an ASCII-safe Windows home", () => {
+  it("gives KOE_CACHE_ROOT precedence over an ASCII-safe Windows home", () => {
     setPlatform("win32");
     const home = path.join(tempRoot, "Users", "stan");
     const override = path.join(tempRoot, "custom-cache");
-    process.env.OPENWHISPR_CACHE_ROOT = override;
+    process.env.KOE_CACHE_ROOT = override;
 
     const { getCacheRoot } = loadFresh(home);
 
@@ -127,11 +127,11 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
     assert.strictEqual(getCacheRoot(), path.join(xdgCacheHome, "koe"));
   });
 
-  it("gives OPENWHISPR_CACHE_ROOT precedence over XDG_CACHE_HOME", () => {
+  it("gives KOE_CACHE_ROOT precedence over XDG_CACHE_HOME", () => {
     setPlatform("linux");
     const home = path.join(tempRoot, "home", "stan");
     const override = path.join(tempRoot, "custom-cache");
-    process.env.OPENWHISPR_CACHE_ROOT = override;
+    process.env.KOE_CACHE_ROOT = override;
     process.env.XDG_CACHE_HOME = path.join(tempRoot, "xdg-cache");
 
     const { getCacheRoot } = loadFresh(home);
@@ -158,15 +158,26 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
     assert.strictEqual(getCacheRoot(), path.join(home, ".cache", "koe"));
   });
 
-  it("honors OPENWHISPR_CACHE_ROOT on macOS", () => {
+  it("honors KOE_CACHE_ROOT on macOS", () => {
     setPlatform("darwin");
     const home = path.join(tempRoot, "Users", "stan");
     const override = path.join(tempRoot, "custom-cache");
-    process.env.OPENWHISPR_CACHE_ROOT = override;
+    process.env.KOE_CACHE_ROOT = override;
 
     const { getCacheRoot } = loadFresh(home);
 
     assert.strictEqual(getCacheRoot(), override);
+  });
+
+  it("ignores OPENWHISPR_CACHE_ROOT so Koe never manages OpenWhispr's cache", () => {
+    setPlatform("darwin");
+    const home = path.join(tempRoot, "Users", "stan");
+    process.env.OPENWHISPR_CACHE_ROOT = path.join(tempRoot, "openwhispr-cache");
+
+    const { getCacheRoot } = loadFresh(home);
+
+    assert.strictEqual(getCacheRoot(), path.join(home, ".cache", "koe"));
+    assert.ok(!fs.existsSync(path.join(tempRoot, "openwhispr-cache")));
   });
 
   it("falls back to ProgramData when redirected USERPROFILE is unsafe", () => {
@@ -198,7 +209,7 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
     setPlatform("win32");
     const home = path.join(tempRoot, "Users", "stan");
     const override = path.join(tempRoot, "custom-cache");
-    process.env.OPENWHISPR_CACHE_ROOT = override;
+    process.env.KOE_CACHE_ROOT = override;
 
     const { getCacheRoot, getModelsDirForService } = loadFresh(home);
 
