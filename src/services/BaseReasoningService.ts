@@ -25,8 +25,8 @@ export interface ReasoningConfig {
   provider?: string;
   disableThinking?: boolean;
   reasoningEffort?: string;
-  /** Screenshot attached to voice-agent requests when screen context is on. */
-  screenContext?: ScreenContextImage;
+  /** Screenshots sent beside the text, in order, each with a short label. */
+  screenContext?: ScreenContextImage[];
   /** Dictation cleanup only: the Tone & Style tone for the app being dictated into. */
   toneStyle?: DictationToneStyle | null;
   /** Dictation cleanup only: screen brief, window switches and recent dictations. */

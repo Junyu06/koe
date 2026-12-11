@@ -59,7 +59,7 @@ async function describeImage(
   window: { app: string; title: string } | null
 ): Promise<ScreenBrief | null> {
   const cfg = selectScreenBriefLLMConfig(getSettings());
-  const screenContext = { mediaType: image.mediaType as "image/jpeg", data: image.data };
+  const screenContext = [{ mediaType: image.mediaType, data: image.data }];
   const request = buildScreenBriefRequest(window);
   // No vision model picked: the brief runs on cleanup's own route, as before.
   const selfHosted = cfg.mode === "self-hosted";

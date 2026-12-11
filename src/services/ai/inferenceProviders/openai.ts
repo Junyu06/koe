@@ -29,6 +29,7 @@ import {
 } from "../../../helpers/llmRequestTimeout.js";
 import { extractApiErrorMessage } from "../apiErrorMessage";
 import { wrapCleanupTranscript } from "../../../config/prompts";
+import { imageDataUrl, screenParts } from "../screenImages";
 import { openCodeSessionHeaders } from "../openCodeSession";
 import {
   asProviderError,
@@ -197,23 +198,25 @@ export const openaiProvider: InferenceProvider = {
 
     const systemPrompt = config.systemPrompt || ctx.getSystemPrompt(agentName, config);
     const userContent = config.systemPrompt ? text : wrapCleanupTranscript(text);
-    const imageDataUrl = config.screenContext
-      ? `data:${config.screenContext.mediaType};base64,${config.screenContext.data}`
-      : null;
-    // The Responses and Chat Completions APIs name image content parts differently.
+    const imageParts = screenParts(config.screenContext);
+    // The Responses and Chat Completions APIs name content parts differently.
+    const textPart = (type: "responses" | "chat", value: string) =>
+      type === "responses" ? { type: "input_text", text: value } : { type: "text", text: value };
     const buildMessages = (type: "responses" | "chat") =>
-      imageDataUrl
+      imageParts.length
         ? [
             { role: "system", content: systemPrompt },
             {
               role: "user",
               content: [
-                type === "responses"
-                  ? { type: "input_text", text: userContent }
-                  : { type: "text", text: userContent },
-                type === "responses"
-                  ? { type: "input_image", image_url: imageDataUrl }
-                  : { type: "image_url", image_url: { url: imageDataUrl } },
+                textPart(type, userContent),
+                ...imageParts.map((part) =>
+                  part.kind === "text"
+                    ? textPart(type, part.text)
+                    : type === "responses"
+                      ? { type: "input_image", image_url: imageDataUrl(part) }
+                      : { type: "image_url", image_url: { url: imageDataUrl(part) } }
+                ),
               ],
             },
           ]

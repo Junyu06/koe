@@ -147,10 +147,19 @@ test("cleanup rejects incomplete responses without retrying", async (t) => {
 
 test("screenshots remain attached but are never included in request logs", async (t) => {
   const { call, requests, logs } = await setup(t);
-  await call({ config: { screenContext: { mediaType: "image/jpeg", data: "private-base64" } } });
-  assert.deepEqual(requests[0].contents[0].parts[1], {
-    inlineData: { mimeType: "image/jpeg", data: "private-base64" },
+  await call({
+    config: {
+      screenContext: [
+        { mediaType: "image/jpeg", data: "private-base64", label: "Screen when dictation ended" },
+        { mediaType: "image/jpeg", data: "private-base64-2" },
+      ],
+    },
   });
+  assert.deepEqual(requests[0].contents[0].parts.slice(1), [
+    { text: "[Screen when dictation ended]" },
+    { inlineData: { mimeType: "image/jpeg", data: "private-base64" } },
+    { inlineData: { mimeType: "image/jpeg", data: "private-base64-2" } },
+  ]);
   assert.equal(JSON.stringify(logs).includes("private-base64"), false);
 });
 

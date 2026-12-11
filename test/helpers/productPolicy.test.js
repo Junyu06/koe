@@ -256,6 +256,11 @@ test("an Anthropic-only workspace blocks platform web search and gates screensho
     },
   ];
   assert.equal(allowed("process-enterprise-reasoning", single), false);
+  const several = [
+    ...single.slice(0, 3),
+    { provider: "anthropic", screenContext: [single[3].screenContext] },
+  ];
+  assert.equal(allowed("process-enterprise-reasoning", several), false);
   assert.equal(allowed("enterprise-stream-start", stream), false);
   policy.features.screenContextEnabled = true;
   assert.equal(allowed("process-enterprise-reasoning", single), true);

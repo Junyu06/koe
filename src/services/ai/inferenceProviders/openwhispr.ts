@@ -12,8 +12,10 @@ export const openwhisprProvider: InferenceProvider = {
     logger.logReasoning("OPENWHISPR_START", {
       model,
       agentName,
-      hasScreenContext: !!config.screenContext,
+      screenImages: config.screenContext?.length ?? 0,
     });
+    // The hosted API takes one screenshot: the first one.
+    const screenshot = config.screenContext?.[0];
 
     const customPrompt = config.systemPrompt
       ? undefined
@@ -24,11 +26,7 @@ export const openwhisprProvider: InferenceProvider = {
     // requests omit it. Explicit "cleanup" stops the server flipping to the
     // action prompt on an agent-name mention. Distinct from requestPurpose
     // (org-policy enforcement) and purpose (the server's model chain).
-    const promptMode = config.systemPrompt
-      ? config.screenContext
-        ? "agent"
-        : undefined
-      : "cleanup";
+    const promptMode = config.systemPrompt ? (screenshot ? "agent" : undefined) : "cleanup";
 
     const result = await withSessionRefresh(async () => {
       const res = await window.electronAPI?.cloudReason?.(text, {
@@ -41,7 +39,7 @@ export const openwhisprProvider: InferenceProvider = {
         purpose: config.inferenceScope
           ? INFERENCE_SCOPES[config.inferenceScope].cloudPurpose
           : undefined,
-        screenContext: config.screenContext,
+        screenContext: screenshot,
         ...config.toneStyle,
         language: config.language || ctx.getPreferredLanguage(),
         cleanupScript: config.cleanupScript,

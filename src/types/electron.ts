@@ -1462,6 +1462,8 @@ export interface ScreenContextImage {
   mediaType: string;
   /** Base64 image bytes, no data-URL prefix. */
   data: string;
+  /** Short label sent beside the image, such as "Screen when dictation started". */
+  label?: string;
   activeWindow?: ScreenContextActiveWindow;
 }
 

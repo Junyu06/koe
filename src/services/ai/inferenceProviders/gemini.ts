@@ -8,6 +8,7 @@ import {
 } from "../../../helpers/llmRequestTimeout.js";
 import { extractGeminiText } from "../../../helpers/geminiResponse.js";
 import { wrapCleanupTranscript } from "../../../config/prompts";
+import { screenParts } from "../screenImages";
 import { chosenReasoningEffort, emptyOutputError, truncatedOutputError } from "../chatRequestBody";
 import logger from "../../../utils/logger";
 import { geminiCatalogThinkingFloor } from "../thinkingSuppressionDialects";
@@ -97,13 +98,12 @@ export const geminiProvider: InferenceProvider = {
       // Keep the existing inline instructions for non-Gemini models (e.g. Gemma).
       { text: isGemini ? userContent : `${systemPrompt}\n\n${userContent}` },
     ];
-    if (config.screenContext) {
-      parts.push({
-        inlineData: {
-          mimeType: config.screenContext.mediaType,
-          data: config.screenContext.data,
-        },
-      });
+    for (const part of screenParts(config.screenContext)) {
+      parts.push(
+        part.kind === "text"
+          ? { text: part.text }
+          : { inlineData: { mimeType: part.mediaType, data: part.data } }
+      );
     }
     const requestBody = {
       ...(isGemini ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
@@ -118,7 +118,7 @@ export const geminiProvider: InferenceProvider = {
         endpoint: `${API_ENDPOINTS.GEMINI}/models/${model}:generateContent`,
         model,
         hasApiKey: !!apiKey,
-        hasScreenContext: !!config.screenContext,
+        screenImages: config.screenContext?.length ?? 0,
         generationConfig,
         textLength: text.length,
       });

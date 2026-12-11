@@ -522,3 +522,32 @@ test("an empty but complete response still falls back to the input for cleanup",
 
   assert.equal(result, "raw dictation");
 });
+
+test("every screenshot rides as a labeled image part on the Responses API", async (t) => {
+  const bodies = installFetch(t, () => completeMessage("ok"));
+  const { openaiProvider } = await load();
+
+  await openaiProvider.call({
+    text: "hello",
+    model: "gpt-4.1",
+    agentName: null,
+    config: {
+      provider: "openai",
+      systemPrompt: "Clean",
+      screenContext: [
+        { mediaType: "image/jpeg", data: "AAAA", label: "Screen when dictation started" },
+        { mediaType: "image/jpeg", data: "BBBB", label: "Screen when dictation ended" },
+      ],
+    },
+    ctx: makeCtx(),
+  });
+
+  const content = bodies[0].input.find((m) => m.role === "user").content;
+  assert.deepEqual(content, [
+    { type: "input_text", text: "hello" },
+    { type: "input_text", text: "[Screen when dictation started]" },
+    { type: "input_image", image_url: "data:image/jpeg;base64,AAAA" },
+    { type: "input_text", text: "[Screen when dictation ended]" },
+    { type: "input_image", image_url: "data:image/jpeg;base64,BBBB" },
+  ]);
+});

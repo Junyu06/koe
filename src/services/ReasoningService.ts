@@ -11,6 +11,7 @@ import logger from "../utils/logger";
 import { assertValidCleanupOutput } from "../utils/cleanupOutput";
 import { getSettings, isCloudCleanupMode, waitForSecretPublication } from "../stores/settingsStore";
 import { wrapCleanupTranscript } from "../config/prompts";
+import { imageDataUrl, screenParts } from "./ai/screenImages";
 import { stripThinkingTags } from "../helpers/stripThinking.js";
 import {
   getLlmRequestTimeoutSeconds,
@@ -232,17 +233,17 @@ class ReasoningService extends BaseReasoningService {
     const systemPrompt = config.systemPrompt || this.getSystemPrompt(agentName, config);
     const userPrompt = isCleanup ? wrapCleanupTranscript(text) : text;
 
-    // OpenAI-compatible servers (self-hosted vision models) take the screenshot
-    // as an image_url part beside the text.
-    const userContent = config.screenContext
+    // OpenAI-compatible servers (self-hosted vision models) take screenshots
+    // as image_url parts beside the text.
+    const imageParts = screenParts(config.screenContext);
+    const userContent = imageParts.length
       ? [
           { type: "text", text: userPrompt },
-          {
-            type: "image_url",
-            image_url: {
-              url: `data:${config.screenContext.mediaType};base64,${config.screenContext.data}`,
-            },
-          },
+          ...imageParts.map((part) =>
+            part.kind === "text"
+              ? { type: "text", text: part.text }
+              : { type: "image_url", image_url: { url: imageDataUrl(part) } }
+          ),
         ]
       : userPrompt;
     const messages = [

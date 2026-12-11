@@ -192,7 +192,9 @@ function productOperationAllowed(snapshot, appVersion, channel, args = []) {
     const config = args[3];
     if (
       config?.provider === "anthropic" &&
-      config.screenContext &&
+      (Array.isArray(config.screenContext)
+        ? config.screenContext.length > 0
+        : !!config.screenContext) &&
       !rules.isScreenContextAllowed(state)
     )
       return false;

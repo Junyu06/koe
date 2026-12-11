@@ -145,12 +145,17 @@ test("a self-hosted vision request carries the screenshot as an image_url part",
     provider: "lan",
     lanUrl: "http://127.0.0.1:8080/v1",
     systemPrompt: "Brief",
-    screenContext: { mediaType: "image/jpeg", data: "AAAA" },
+    screenContext: [
+      { mediaType: "image/jpeg", data: "AAAA", label: "Screen when dictation started" },
+      { mediaType: "image/png", data: "BBBB" },
+    ],
   });
 
   assert.equal(providerSupportsImages("lan"), true);
   assert.deepEqual(bodies[0].messages[1].content, [
     { type: "text", text: "Describe the window" },
+    { type: "text", text: "[Screen when dictation started]" },
     { type: "image_url", image_url: { url: "data:image/jpeg;base64,AAAA" } },
+    { type: "image_url", image_url: { url: "data:image/png;base64,BBBB" } },
   ]);
 });

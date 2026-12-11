@@ -294,6 +294,14 @@ const {
 } = require("./retentionSettings");
 const { pcm16ToWav } = require("../utils/audioUtils");
 const screenContextCapture = require("./screenContextCapture");
+
+// Screenshots a reasoning request carries, each { mediaType, data, label? }.
+function screenImagesOf(config) {
+  const images = config?.screenContext;
+  return Array.isArray(images)
+    ? images.filter((image) => image && image.data && image.mediaType)
+    : [];
+}
 const { classifyToneAppCategory } = require("./toneAppCategories");
 const {
   DEFAULT_WHISPER_VAD_CONFIG,
@@ -6035,18 +6043,21 @@ class IPCHandlers {
             return generateText({
               model,
               system: config?.systemPrompt || "",
-              ...(provider === "anthropic" && config.screenContext
+              ...(provider === "anthropic" && screenImagesOf(config).length
                 ? {
                     messages: [
                       {
                         role: "user",
                         content: [
                           { type: "text", text },
-                          {
-                            type: "image",
-                            image: Buffer.from(config.screenContext.data, "base64"),
-                            mediaType: config.screenContext.mediaType,
-                          },
+                          ...screenImagesOf(config).flatMap((image) => [
+                            ...(image.label ? [{ type: "text", text: `[${image.label}]` }] : []),
+                            {
+                              type: "image",
+                              image: Buffer.from(image.data, "base64"),
+                              mediaType: image.mediaType,
+                            },
+                          ]),
                         ],
                       },
                     ],
@@ -6625,18 +6636,17 @@ class IPCHandlers {
             throw new Error("No model specified for Anthropic API call");
           }
 
-          const screenContext = config?.screenContext;
-          const userContent = screenContext
+          const screenImages = screenImagesOf(config);
+          const userContent = screenImages.length
             ? [
                 { type: "text", text: userPrompt },
-                {
-                  type: "image",
-                  source: {
-                    type: "base64",
-                    media_type: screenContext.mediaType,
-                    data: screenContext.data,
+                ...screenImages.flatMap((image) => [
+                  ...(image.label ? [{ type: "text", text: `[${image.label}]` }] : []),
+                  {
+                    type: "image",
+                    source: { type: "base64", media_type: image.mediaType, data: image.data },
                   },
-                },
+                ]),
               ]
             : userPrompt;
 
