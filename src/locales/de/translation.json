@@ -3053,30 +3053,30 @@
         "description": "Diktiere in beliebiger Sprache — der eingefügte Text kommt übersetzt heraus"
       },
       "dictationContext": {
-        "title": "Context for cleanup",
-        "description": "What the cleanup model may look at, besides what you said, to spell names and terms right. It never adds this text to your dictation.",
-        "screen": "Look at the screen",
-        "screenDescription": "When you start dictating, a screenshot goes to your cleanup provider, which notes what you are doing and the names and terms on screen. Needs Screen Recording permission and a model that reads images.",
+        "title": "Kontext für die Bereinigung",
+        "description": "Was das Bereinigungsmodell neben deinen Worten berücksichtigen darf, um Namen und Begriffe richtig zu schreiben. Diese Inhalte werden nie in dein Diktat eingefügt.",
+        "screen": "Bildschirm ansehen",
+        "screenDescription": "Beim Start des Diktats geht ein Screenshot an deinen Bereinigungsanbieter, der notiert, was du gerade tust und welche Namen und Begriffe zu sehen sind. Erfordert die Berechtigung „Bildschirmaufnahme“ und ein Modell, das Bilder liest.",
         "scope": "Screenshot",
-        "scopeDescription": "Which part of the screen to capture",
+        "scopeDescription": "Welcher Teil des Bildschirms aufgenommen wird",
         "scopes": {
-          "window": "Focused window",
-          "cursor": "Screen under the cursor",
-          "all": "All screens"
+          "window": "Aktives Fenster",
+          "cursor": "Bildschirm unter dem Mauszeiger",
+          "all": "Alle Bildschirme"
         },
-        "previous": "Also the previous window",
-        "previousDescription": "Capture the window you used just before, even if it is covered now, such as the chat you are replying to",
-        "visionModel": "Screen model",
-        "visionModelDescription": "Model that reads the screenshot, from your cleanup provider. Leave blank to use the cleanup model.",
-        "visionModelPlaceholder": "Same as cleanup",
-        "maxEdge": "Screenshot size",
-        "maxEdgeDescription": "Longest edge in pixels; screenshots are scaled down to this before sending",
-        "timeout": "Wait for screen (ms)",
-        "timeoutDescription": "How long cleanup waits for the screen notes before going on with your words alone",
-        "switches": "Recent app switches",
-        "switchesDescription": "Send the apps and window titles you used in the last 5 minutes",
-        "recent": "Recent dictations",
-        "recentDescription": "Send your last few dictations from the past 5 minutes"
+        "previous": "Auch das vorherige Fenster",
+        "previousDescription": "Nimmt auch das zuletzt benutzte Fenster auf, selbst wenn es verdeckt ist, etwa den Chat, auf den du antwortest",
+        "visionModel": "Bildschirmmodell",
+        "visionModelDescription": "Modell deines Bereinigungsanbieters, das den Screenshot liest. Leer lassen, um das Bereinigungsmodell zu verwenden.",
+        "visionModelPlaceholder": "Wie Bereinigung",
+        "maxEdge": "Screenshot-Größe",
+        "maxEdgeDescription": "Längste Kante in Pixeln; Screenshots werden vor dem Senden darauf verkleinert",
+        "timeout": "Auf Bildschirm warten (ms)",
+        "timeoutDescription": "Wie lange die Bereinigung auf die Bildschirmnotizen wartet, bevor sie nur mit deinen Worten weitermacht",
+        "switches": "Zuletzt gewechselte Apps",
+        "switchesDescription": "Sendet die Apps und Fenstertitel der letzten 5 Minuten",
+        "recent": "Letzte Diktate",
+        "recentDescription": "Sendet deine letzten Diktate aus den vergangenen 5 Minuten"
       }
     },
     "permissions": {

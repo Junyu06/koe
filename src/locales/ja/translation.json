@@ -2281,30 +2281,30 @@
         "description": "どの言語で話しても、貼り付けられるテキストは翻訳済みになります"
       },
       "dictationContext": {
-        "title": "Context for cleanup",
-        "description": "What the cleanup model may look at, besides what you said, to spell names and terms right. It never adds this text to your dictation.",
-        "screen": "Look at the screen",
-        "screenDescription": "When you start dictating, a screenshot goes to your cleanup provider, which notes what you are doing and the names and terms on screen. Needs Screen Recording permission and a model that reads images.",
-        "scope": "Screenshot",
-        "scopeDescription": "Which part of the screen to capture",
+        "title": "整形時に参照するコンテキスト",
+        "description": "話した内容に加えて、整形モデルが名前や用語を正しく書くために参照できる情報です。これらの内容がディクテーションに追加されることはありません。",
+        "screen": "画面を見る",
+        "screenDescription": "ディクテーション開始時にスクリーンショットを整形プロバイダーに送り、何をしているかと画面上の名前や用語を記録させます。画面収録の許可と、画像を読めるモデルが必要です。",
+        "scope": "スクリーンショット",
+        "scopeDescription": "画面のどの部分を撮るか",
         "scopes": {
-          "window": "Focused window",
-          "cursor": "Screen under the cursor",
-          "all": "All screens"
+          "window": "アクティブなウインドウ",
+          "cursor": "カーソルのある画面",
+          "all": "すべての画面"
         },
-        "previous": "Also the previous window",
-        "previousDescription": "Capture the window you used just before, even if it is covered now, such as the chat you are replying to",
-        "visionModel": "Screen model",
-        "visionModelDescription": "Model that reads the screenshot, from your cleanup provider. Leave blank to use the cleanup model.",
-        "visionModelPlaceholder": "Same as cleanup",
-        "maxEdge": "Screenshot size",
-        "maxEdgeDescription": "Longest edge in pixels; screenshots are scaled down to this before sending",
-        "timeout": "Wait for screen (ms)",
-        "timeoutDescription": "How long cleanup waits for the screen notes before going on with your words alone",
-        "switches": "Recent app switches",
-        "switchesDescription": "Send the apps and window titles you used in the last 5 minutes",
-        "recent": "Recent dictations",
-        "recentDescription": "Send your last few dictations from the past 5 minutes"
+        "previous": "直前のウインドウも撮る",
+        "previousDescription": "直前に使っていたウインドウも、今は隠れていても撮ります（返信中のチャットなど）",
+        "visionModel": "画面を読むモデル",
+        "visionModelDescription": "整形プロバイダーのうちスクリーンショットを読むモデル。空欄なら整形モデルを使います。",
+        "visionModelPlaceholder": "整形モデルと同じ",
+        "maxEdge": "スクリーンショットのサイズ",
+        "maxEdgeDescription": "長辺のピクセル数。送信前にこのサイズまで縮小します",
+        "timeout": "画面の結果を待つ時間（ミリ秒）",
+        "timeoutDescription": "整形が画面の結果を待つ最大時間。過ぎたら話した内容だけで続けます",
+        "switches": "最近切り替えたアプリ",
+        "switchesDescription": "直近5分間に使ったアプリとウインドウのタイトルを送ります",
+        "recent": "最近のディクテーション",
+        "recentDescription": "直近5分間の最後の数件のディクテーションを送ります"
       }
     },
     "permissions": {
