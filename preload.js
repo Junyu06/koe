@@ -483,7 +483,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   getAppVersion: () => ipcRenderer.invoke("get-app-version"),
 
-
   // Audio event listeners
   onCancelHotkeyPressed: registerListener("cancel-hotkey-pressed", (cb) => () => cb()),
   registerCancelHotkey: (key) => ipcRenderer.invoke("register-cancel-hotkey", key),
@@ -682,6 +681,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
       ? ipcRenderer.invoke("capture-screen-context")
       : ipcRenderer.invoke("capture-screen-context", options),
   setScreenContextEnabled: (enabled) => ipcRenderer.invoke("screen-context-set-enabled", enabled),
+  dictationContextBegin: (options) => ipcRenderer.invoke("dictation-context-begin", options),
+  dictationContextTake: (id, options) => ipcRenderer.invoke("dictation-context-take", id, options),
+  dictationContextDiscard: (id) => ipcRenderer.invoke("dictation-context-discard", id),
   toggleMediaPlayback: () => ipcRenderer.invoke("toggle-media-playback"),
   pauseMediaPlayback: () => ipcRenderer.invoke("pause-media-playback"),
   resumeMediaPlayback: () => ipcRenderer.invoke("resume-media-playback"),
@@ -715,7 +717,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   // Cloud audio file transcription
   getSarvamKeyGeneration: () => ipcRenderer.invoke("get-sarvam-key-generation"),
-
 
   // Assembly AI Streaming
   assemblyAiStreamingWarmup: (options) =>
@@ -840,8 +841,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
     "dictation-realtime-session-end",
     (callback) => (_event, data) => callback(data)
   ),
-
-
 
   // Globe key listener for hotkey capture (macOS only)
   onGlobeKeyPressed: registerListener("globe-key-pressed", (callback) => () => callback()),

@@ -183,6 +183,9 @@ const registryTrustedKeys = require("./src/models/registryTrustedKeys.json");
 let registryLoader = null;
 let disposeRegistryIpc = null;
 const GlobeKeyManager = require("./src/helpers/globeKeyManager");
+const { DictationContext, registerDictationContextIpc } = require("./src/helpers/dictationContext");
+const dictationContext = new DictationContext();
+registerDictationContextIpc(ipcMain, dictationContext);
 const WindowsKeyManager = require("./src/helpers/windowsKeyManager");
 const LinuxKeyManager = require("./src/helpers/linuxKeyManager");
 const TextEditMonitor = require("./src/helpers/textEditMonitor");
@@ -462,6 +465,8 @@ function initializeDeferredManagers() {
     // Lets the listener put the user's macOS Globe action back after a crash.
     preferenceStatePath: path.join(app.getPath("userData"), "globe-preference-state.json"),
   });
+  // Window switches feed the context cleanup gets with each dictation.
+  globeKeyManager.on("focus-changed", (front) => dictationContext.noteFocus(front));
 
   if (process.platform === "darwin") {
     globeKeyManager.on("error", (error) => {
@@ -1281,7 +1286,6 @@ if (gotSingleInstanceLock) {
     } else {
       windowManager.createMainWindow();
     }
-
   });
 
   app

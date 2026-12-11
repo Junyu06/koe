@@ -319,6 +319,8 @@ export const useAudioRecording = (toast, options = {}) => {
       if (getSettings().toneStyleEnabled) {
         audioManagerRef.current.beginToneStyleCapture();
       }
+      // Screen brief, window switches and recent dictations for cleanup.
+      audioManagerRef.current.beginDictationContext?.();
 
       // Retry STT config fetch if it wasn't loaded on mount (e.g. auth wasn't ready),
       // and refresh a copy older than its TTL so a server-side rollout change
@@ -1055,6 +1057,7 @@ export const useAudioRecording = (toast, options = {}) => {
                 ...pasteOptions,
               })
             );
+            audioManagerRef.current.noteDictationOutput?.(result.text);
             if (
               pasteOutcome.reason === "accessibility-missing" &&
               generation === dictationErrorGenerationRef.current &&

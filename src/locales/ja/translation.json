@@ -2279,6 +2279,32 @@
       "translationHotkey": {
         "title": "翻訳ホットキー",
         "description": "どの言語で話しても、貼り付けられるテキストは翻訳済みになります"
+      },
+      "dictationContext": {
+        "title": "Context for cleanup",
+        "description": "What the cleanup model may look at, besides what you said, to spell names and terms right. It never adds this text to your dictation.",
+        "screen": "Look at the screen",
+        "screenDescription": "When you start dictating, a screenshot goes to your cleanup provider, which notes what you are doing and the names and terms on screen. Needs Screen Recording permission and a model that reads images.",
+        "scope": "Screenshot",
+        "scopeDescription": "Which part of the screen to capture",
+        "scopes": {
+          "window": "Focused window",
+          "cursor": "Screen under the cursor",
+          "all": "All screens"
+        },
+        "previous": "Also the previous window",
+        "previousDescription": "Capture the window you used just before, even if it is covered now, such as the chat you are replying to",
+        "visionModel": "Screen model",
+        "visionModelDescription": "Model that reads the screenshot, from your cleanup provider. Leave blank to use the cleanup model.",
+        "visionModelPlaceholder": "Same as cleanup",
+        "maxEdge": "Screenshot size",
+        "maxEdgeDescription": "Longest edge in pixels; screenshots are scaled down to this before sending",
+        "timeout": "Wait for screen (ms)",
+        "timeoutDescription": "How long cleanup waits for the screen notes before going on with your words alone",
+        "switches": "Recent app switches",
+        "switchesDescription": "Send the apps and window titles you used in the last 5 minutes",
+        "recent": "Recent dictations",
+        "recentDescription": "Send your last few dictations from the past 5 minutes"
       }
     },
     "permissions": {

@@ -1,4 +1,8 @@
 import { getCleanupSystemPrompt } from "../config/prompts";
+import {
+  appendDictationContextSuffix,
+  type DictationContextBlock,
+} from "../config/prompts/dictationContext";
 import { getSettings } from "../stores/settingsStore";
 import { resolveCleanupLanguage, type ChineseScriptTarget } from "../utils/chineseScript";
 import { getLlmDictionaryWords } from "../utils/snippets";
@@ -25,6 +29,8 @@ export interface ReasoningConfig {
   screenContext?: ScreenContextImage;
   /** Dictation cleanup only: the Tone & Style tone for the app being dictated into. */
   toneStyle?: DictationToneStyle | null;
+  /** Dictation cleanup only: screen brief, window switches and recent dictations. */
+  dictationContext?: DictationContextBlock | null;
   /** Suffix-free prompt used when a screenshot-carrying request is retried text-only. */
   textOnlySystemPrompt?: string;
   language?: string;
@@ -66,7 +72,7 @@ export abstract class BaseReasoningService {
   }
 
   protected getSystemPrompt(agentName: string | null, config: ReasoningConfig): string {
-    return getCleanupSystemPrompt(
+    const prompt = getCleanupSystemPrompt(
       agentName,
       this.getCustomDictionary(),
       config.language ?? this.getPreferredLanguage(),
@@ -75,6 +81,7 @@ export abstract class BaseReasoningService {
       config.cleanupScript,
       config.cleanupPrompt
     );
+    return appendDictationContextSuffix(prompt, config.dictationContext);
   }
 
   protected calculateMaxTokens(

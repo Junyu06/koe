@@ -2279,6 +2279,32 @@
       "translationHotkey": {
         "title": "翻译快捷键",
         "description": "用任何语言听写——粘贴的文本会自动翻译"
+      },
+      "dictationContext": {
+        "title": "整理时参考的上下文",
+        "description": "除了你说的话，整理模型还能参考这些，用来把人名和术语写对。它不会把这些内容加进你的听写。",
+        "screen": "看屏幕",
+        "screenDescription": "开始听写时截一张图发给你的整理服务，让它记下你在做什么、屏幕上有哪些名字和术语。需要「屏幕录制」权限，模型要能看图。",
+        "scope": "截图范围",
+        "scopeDescription": "截屏幕的哪一部分",
+        "scopes": {
+          "window": "当前窗口",
+          "cursor": "鼠标所在的屏幕",
+          "all": "所有屏幕"
+        },
+        "previous": "同时截上一个窗口",
+        "previousDescription": "把你刚才用过的那个窗口也截下来，被挡住也行，比如你正在回复的聊天",
+        "visionModel": "看屏幕的模型",
+        "visionModelDescription": "用整理服务里的哪个模型看截图，留空就用整理模型",
+        "visionModelPlaceholder": "同整理模型",
+        "maxEdge": "截图尺寸",
+        "maxEdgeDescription": "最长边的像素数，发送前缩到这个大小",
+        "timeout": "等屏幕结果（毫秒）",
+        "timeoutDescription": "整理最多等屏幕结果多久，超时就只用你说的话",
+        "switches": "最近切换的应用",
+        "switchesDescription": "把最近 5 分钟用过的应用和窗口标题一起发过去",
+        "recent": "最近的听写",
+        "recentDescription": "把最近 5 分钟里的最后几条听写一起发过去"
       }
     },
     "permissions": {

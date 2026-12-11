@@ -1383,6 +1383,27 @@ export interface SystemAudioAccessResult {
   error?: string;
 }
 
+export interface DictationContextWindow {
+  app: string;
+  title: string;
+  windowId: number;
+  pid: number;
+}
+
+export interface DictationContextSnapshot {
+  startedAt: number;
+  current: DictationContextWindow | null;
+  previous: DictationContextWindow | null;
+  switches: Array<{ app: string; title: string; windowId: number; agoMs: number }>;
+  images: Array<{
+    label: string;
+    mediaType: string;
+    data: string;
+    width?: number;
+    height?: number;
+  }>;
+}
+
 export interface ScreenRecordingAccessResult {
   granted: boolean;
   status: "granted" | "denied" | "not-determined" | "restricted" | "unknown" | "unsupported";
@@ -3062,6 +3083,18 @@ declare global {
         preuploadCloud?: boolean;
       }) => Promise<ScreenContextImage | null>;
       setScreenContextEnabled?: (enabled: boolean) => Promise<{ success: boolean }>;
+      dictationContextBegin?: (options: {
+        screenshots: {
+          scope: "window" | "cursor" | "all";
+          includePrevious: boolean;
+          maxEdge: number;
+        } | null;
+      }) => Promise<number>;
+      dictationContextTake?: (
+        id: number,
+        options?: { switchMinutes?: number; switchCount?: number; waitMs?: number }
+      ) => Promise<DictationContextSnapshot | null>;
+      dictationContextDiscard?: (id: number) => Promise<void>;
       toggleMediaPlayback?: () => Promise<boolean>;
       pauseMediaPlayback?: () => Promise<boolean>;
       resumeMediaPlayback?: () => Promise<boolean>;

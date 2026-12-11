@@ -321,6 +321,23 @@ function readBoolean(key: string, fallback: boolean): boolean {
   return stored === "true";
 }
 
+// macOS defaults to holding the hotkey (Right Option) to talk.
+function defaultActivationMode(): "push" | "tap" {
+  if (typeof window === "undefined") return "tap";
+  try {
+    return window.electronAPI?.getPlatform?.() === "darwin" ? "push" : "tap";
+  } catch {
+    return "tap";
+  }
+}
+
+export type DictationContextScreenScope = "window" | "cursor" | "all";
+
+function readScreenScope(): DictationContextScreenScope {
+  const value = readString("dictationContextScreenScope", "window");
+  return value === "cursor" || value === "all" ? value : "window";
+}
+
 function readNumber(key: string, fallback: number): number {
   if (!isBrowser) return fallback;
   const parsed = parseInt(localStorage.getItem(key) ?? "", 10);
@@ -584,6 +601,10 @@ const BOOLEAN_SETTINGS = new Set([
   "telemetryEnabled",
   "audioCuesEnabled",
   "pauseMediaOnDictation",
+  "dictationContextScreenEnabled",
+  "dictationContextIncludePrevious",
+  "dictationContextSwitchesEnabled",
+  "dictationContextRecentEnabled",
   "floatingIconAutoHide",
   "startMinimized",
   "meetingProcessDetection",
@@ -1217,6 +1238,20 @@ export interface SettingsState
   isSignedIn: boolean;
   audioCuesEnabled: boolean;
   pauseMediaOnDictation: boolean;
+  /** Cleanup context: a vision model describes the screen when dictation starts. */
+  dictationContextScreenEnabled: boolean;
+  /** "window" (focused window), "cursor" (display under the cursor) or "all" displays. */
+  dictationContextScreenScope: DictationContextScreenScope;
+  /** Also capture the window focused before the current one, even when covered. */
+  dictationContextIncludePrevious: boolean;
+  /** Longest edge, in pixels, screenshots are scaled down to. */
+  dictationContextMaxEdge: number;
+  /** Model for the screen brief; blank uses the cleanup model. Same provider as cleanup. */
+  dictationContextVisionModel: string;
+  /** How long cleanup waits for the screen brief before going on without it. */
+  dictationContextTimeoutMs: number;
+  dictationContextSwitchesEnabled: boolean;
+  dictationContextRecentEnabled: boolean;
   floatingIconAutoHide: boolean;
   startMinimized: boolean;
   gcalAccounts: CalendarAccount[];
@@ -1560,6 +1595,14 @@ export interface SettingsState
   setSaveDiscardedTranscriptions: (value: boolean) => void;
   setAudioCuesEnabled: (value: boolean) => void;
   setPauseMediaOnDictation: (value: boolean) => void;
+  setDictationContextScreenEnabled: (value: boolean) => void;
+  setDictationContextScreenScope: (value: DictationContextScreenScope) => void;
+  setDictationContextIncludePrevious: (value: boolean) => void;
+  setDictationContextMaxEdge: (value: number) => void;
+  setDictationContextVisionModel: (value: string) => void;
+  setDictationContextTimeoutMs: (value: number) => void;
+  setDictationContextSwitchesEnabled: (value: boolean) => void;
+  setDictationContextRecentEnabled: (value: boolean) => void;
   setFloatingIconAutoHide: (enabled: boolean) => void;
   setStartMinimized: (enabled: boolean) => void;
   setGcalAccounts: (accounts: CalendarAccount[]) => void;
@@ -2001,8 +2044,9 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   meetingHotkeyLayoutMode: (readString("meetingHotkeyLayoutMode", "full-width") === "side-panel"
     ? "side-panel"
     : "full-width") as "side-panel" | "full-width",
-  activationMode: (readString("activationMode", "tap") === "push" ? "push" : "tap") as
-    "tap" | "push",
+  activationMode: (readString("activationMode", defaultActivationMode()) === "push"
+    ? "push"
+    : "tap") as "tap" | "push",
 
   microphoneSelectionMode: (() => {
     const mode = readString("microphoneSelectionMode", "system");
@@ -2029,6 +2073,14 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   saveDiscardedTranscriptions: readBoolean("saveDiscardedTranscriptions", false),
   audioCuesEnabled: readBoolean("audioCuesEnabled", true),
   pauseMediaOnDictation: readBoolean("pauseMediaOnDictation", false),
+  dictationContextScreenEnabled: readBoolean("dictationContextScreenEnabled", true),
+  dictationContextScreenScope: readScreenScope(),
+  dictationContextIncludePrevious: readBoolean("dictationContextIncludePrevious", true),
+  dictationContextMaxEdge: readNumber("dictationContextMaxEdge", 1280),
+  dictationContextVisionModel: readString("dictationContextVisionModel", ""),
+  dictationContextTimeoutMs: readNumber("dictationContextTimeoutMs", 4000),
+  dictationContextSwitchesEnabled: readBoolean("dictationContextSwitchesEnabled", true),
+  dictationContextRecentEnabled: readBoolean("dictationContextRecentEnabled", true),
   floatingIconAutoHide: readBoolean("floatingIconAutoHide", false),
   startMinimized: readBoolean("startMinimized", false),
   notificationsEnabled: readBoolean("notificationsEnabled", true),
@@ -2789,6 +2841,16 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   setSaveDiscardedTranscriptions: createBooleanSetter("saveDiscardedTranscriptions"),
   setAudioCuesEnabled: createBooleanSetter("audioCuesEnabled"),
   setPauseMediaOnDictation: createBooleanSetter("pauseMediaOnDictation"),
+  setDictationContextScreenEnabled: createBooleanSetter("dictationContextScreenEnabled"),
+  setDictationContextScreenScope: createStringSetter("dictationContextScreenScope") as (
+    value: DictationContextScreenScope
+  ) => void,
+  setDictationContextIncludePrevious: createBooleanSetter("dictationContextIncludePrevious"),
+  setDictationContextMaxEdge: createNumberSetter("dictationContextMaxEdge"),
+  setDictationContextVisionModel: createStringSetter("dictationContextVisionModel"),
+  setDictationContextTimeoutMs: createNumberSetter("dictationContextTimeoutMs"),
+  setDictationContextSwitchesEnabled: createBooleanSetter("dictationContextSwitchesEnabled"),
+  setDictationContextRecentEnabled: createBooleanSetter("dictationContextRecentEnabled"),
 
   setFloatingIconAutoHide: (enabled: boolean) => {
     if (get().floatingIconAutoHide === enabled) return;

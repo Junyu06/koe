@@ -13,6 +13,11 @@ import { selfHostedSttRequest } from "./selfHostedSttHeaders.js";
 import i18n from "../i18n";
 import ReasoningService from "../services/ReasoningService";
 import {
+  beginDictationContext,
+  consumeDictationContext,
+  noteDictationOutput,
+} from "../services/dictationContext";
+import {
   EMPTY_OUTPUT_MESSAGE_KEY,
   TRUNCATED_OUTPUT_MESSAGE_KEY,
 } from "../services/ai/chatRequestBody";
@@ -1098,6 +1103,25 @@ class AudioManager {
     // An Orukeet start waits at most 250 ms from here for the app, so the wait
     // overlaps the mic opening instead of delaying the start cue after it.
     this.toneStyleStartDeadline = performance.now() + 250;
+  }
+
+  // Screenshots, window switches and recent dictations for cleanup, gathered
+  // while the user speaks.
+  beginDictationContext() {
+    try {
+      beginDictationContext();
+    } catch (error) {
+      logger.warn("Dictation context failed to start", { error: error?.message });
+    }
+  }
+
+  // A pasted dictation, so the next ones can refer back to it.
+  noteDictationOutput(text) {
+    try {
+      noteDictationOutput(text);
+    } catch {
+      // Context is best effort.
+    }
   }
 
   // Consumed by the cleanup route.
@@ -3083,6 +3107,12 @@ class AudioManager {
       hasOverrides: !!config,
     });
 
+    const dictationContext =
+      config?.inferenceScope === "dictationCleanup" && !config?.systemPrompt
+        ? await consumeDictationContext().catch(() => null)
+        : null;
+    throwIfRecordingCancelled(wasCancelled);
+
     const startTime = Date.now();
 
     try {
@@ -3092,6 +3122,7 @@ class AudioManager {
         agentName,
         {
           ...config,
+          ...(dictationContext ? { dictationContext } : {}),
           busyWaitMs: DICTATION_MODEL_BUSY_WAIT_MS,
         },
         onScriptHandled

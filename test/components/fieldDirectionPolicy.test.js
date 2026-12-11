@@ -64,6 +64,8 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   "src/components/dictionary/DictionaryWordList.tsx": ["auto"],
   "src/components/dictionary/SnippetsToolbar.tsx": ["auto"],
   // Names, emails and teams typed in one field: a name may be in any script.
+  // Model id and numbers.
+  "src/components/settings/DictationContextSettings.tsx": ["ltr", "ltr", "ltr"],
   "src/components/settings/WhisperVadSettings.tsx": ["ltr", "ltr", "ltr", "ltr", "ltr", "ltr"],
   "src/components/ui/ApiKeyInput.tsx": ["ltr"],
   "src/components/ui/CustomModelInput.tsx": ["ltr"],
