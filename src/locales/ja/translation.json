@@ -1984,6 +1984,25 @@
         "availableTitle": "組織の設定が利用できます",
         "availableDescription": "認証情報を管理せずに {{provider}} を使用できます。",
         "useManaged": "マネージドを使用"
+      },
+      "cleanupContext": {
+        "title": "コンテキスト",
+        "help": "コンテキストについて",
+        "screen": "スクリーンショット",
+        "screenDescription": "画面収録の許可が必要です",
+        "scope": "撮影範囲",
+        "scopes": {
+          "window": "アクティブなウインドウ",
+          "cursor": "ポインタのあるディスプレイ",
+          "all": "すべてのディスプレイ"
+        },
+        "previous": "直前のウインドウを含める",
+        "visionModel": "ビジョンモデル",
+        "visionModelPlaceholder": "整形モデルと同じ",
+        "switches": "最近切り替えたアプリ",
+        "recent": "最近のディクテーション",
+        "helpScreen": "右 Option を押すとスクリーンショットを撮り、画面上の名前・ファイル名・用語をモデルが読み取って、整形で正しく書けるようにします。スクリーンショットは設定した整形サービスにだけ送られ、保存されません。",
+        "helpPrevious": "直前のウインドウを含める：AI チャットに話しかけていて、話す内容が Telegram にあるとき、隠れていても Telegram のウインドウも撮ります。"
       }
     },
     "developer": {
@@ -2279,32 +2298,6 @@
       "translationHotkey": {
         "title": "翻訳ホットキー",
         "description": "どの言語で話しても、貼り付けられるテキストは翻訳済みになります"
-      },
-      "dictationContext": {
-        "title": "整形時に参照するコンテキスト",
-        "description": "話した内容に加えて、整形モデルが名前や用語を正しく書くために参照できる情報です。これらの内容がディクテーションに追加されることはありません。",
-        "screen": "画面を見る",
-        "screenDescription": "ディクテーション開始時にスクリーンショットを整形プロバイダーに送り、何をしているかと画面上の名前や用語を記録させます。画面収録の許可と、画像を読めるモデルが必要です。",
-        "scope": "スクリーンショット",
-        "scopeDescription": "画面のどの部分を撮るか",
-        "scopes": {
-          "window": "アクティブなウインドウ",
-          "cursor": "カーソルのある画面",
-          "all": "すべての画面"
-        },
-        "previous": "直前のウインドウも撮る",
-        "previousDescription": "直前に使っていたウインドウも、今は隠れていても撮ります（返信中のチャットなど）",
-        "visionModel": "画面を読むモデル",
-        "visionModelDescription": "整形プロバイダーのうちスクリーンショットを読むモデル。空欄なら整形モデルを使います。",
-        "visionModelPlaceholder": "整形モデルと同じ",
-        "maxEdge": "スクリーンショットのサイズ",
-        "maxEdgeDescription": "長辺のピクセル数。送信前にこのサイズまで縮小します",
-        "timeout": "画面の結果を待つ時間（ミリ秒）",
-        "timeoutDescription": "整形が画面の結果を待つ最大時間。過ぎたら話した内容だけで続けます",
-        "switches": "最近切り替えたアプリ",
-        "switchesDescription": "直近5分間に使ったアプリとウインドウのタイトルを送ります",
-        "recent": "最近のディクテーション",
-        "recentDescription": "直近5分間の最後の数件のディクテーションを送ります"
       }
     },
     "permissions": {

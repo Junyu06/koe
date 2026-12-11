@@ -2756,6 +2756,25 @@
         "availableTitle": "Einrichtung der Organisation verfügbar",
         "availableDescription": "{{provider}} ohne Verwaltung von Anmeldedaten nutzen.",
         "useManaged": "Verwaltet nutzen"
+      },
+      "cleanupContext": {
+        "title": "Kontext",
+        "help": "Über den Kontext",
+        "screen": "Screenshot",
+        "screenDescription": "Erfordert die Berechtigung „Bildschirmaufnahme“",
+        "scope": "Aufnahmebereich",
+        "scopes": {
+          "window": "Aktives Fenster",
+          "cursor": "Display unter dem Zeiger",
+          "all": "Alle Displays"
+        },
+        "previous": "Vorheriges Fenster einbeziehen",
+        "visionModel": "Vision-Modell",
+        "visionModelPlaceholder": "Wie Bereinigungsmodell",
+        "switches": "Zuletzt gewechselte Apps",
+        "recent": "Letzte Diktate",
+        "helpScreen": "Wenn du die rechte Wahltaste drückst, liest das Modell auf einem Screenshot Namen, Dateinamen und Begriffe, damit die Bereinigung sie richtig schreibt. Der Screenshot geht nur an deinen Bereinigungsanbieter und wird nicht gespeichert.",
+        "helpPrevious": "Vorheriges Fenster einbeziehen: Wenn du in einen KI-Chat diktierst, es aber um etwas in Telegram geht, wird auch das Telegram-Fenster aufgenommen, selbst wenn es verdeckt ist."
       }
     },
     "developer": {
@@ -3051,32 +3070,6 @@
       "translationHotkey": {
         "title": "Übersetzungs-Hotkey",
         "description": "Diktiere in beliebiger Sprache — der eingefügte Text kommt übersetzt heraus"
-      },
-      "dictationContext": {
-        "title": "Kontext für die Bereinigung",
-        "description": "Was das Bereinigungsmodell neben deinen Worten berücksichtigen darf, um Namen und Begriffe richtig zu schreiben. Diese Inhalte werden nie in dein Diktat eingefügt.",
-        "screen": "Bildschirm ansehen",
-        "screenDescription": "Beim Start des Diktats geht ein Screenshot an deinen Bereinigungsanbieter, der notiert, was du gerade tust und welche Namen und Begriffe zu sehen sind. Erfordert die Berechtigung „Bildschirmaufnahme“ und ein Modell, das Bilder liest.",
-        "scope": "Screenshot",
-        "scopeDescription": "Welcher Teil des Bildschirms aufgenommen wird",
-        "scopes": {
-          "window": "Aktives Fenster",
-          "cursor": "Bildschirm unter dem Mauszeiger",
-          "all": "Alle Bildschirme"
-        },
-        "previous": "Auch das vorherige Fenster",
-        "previousDescription": "Nimmt auch das zuletzt benutzte Fenster auf, selbst wenn es verdeckt ist, etwa den Chat, auf den du antwortest",
-        "visionModel": "Bildschirmmodell",
-        "visionModelDescription": "Modell deines Bereinigungsanbieters, das den Screenshot liest. Leer lassen, um das Bereinigungsmodell zu verwenden.",
-        "visionModelPlaceholder": "Wie Bereinigung",
-        "maxEdge": "Screenshot-Größe",
-        "maxEdgeDescription": "Längste Kante in Pixeln; Screenshots werden vor dem Senden darauf verkleinert",
-        "timeout": "Auf Bildschirm warten (ms)",
-        "timeoutDescription": "Wie lange die Bereinigung auf die Bildschirmnotizen wartet, bevor sie nur mit deinen Worten weitermacht",
-        "switches": "Zuletzt gewechselte Apps",
-        "switchesDescription": "Sendet die Apps und Fenstertitel der letzten 5 Minuten",
-        "recent": "Letzte Diktate",
-        "recentDescription": "Sendet deine letzten Diktate aus den vergangenen 5 Minuten"
       }
     },
     "permissions": {

@@ -1,48 +1,56 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSettingsStore, type DictationContextScreenScope } from "../../stores/settingsStore";
+import { HelpCircle } from "../icons";
+import { Button } from "../ui/button";
 import { Toggle } from "../ui/toggle";
 import { Input } from "../ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { SettingsRow, SettingsPanel, SettingsPanelRow, SectionHeader } from "../ui/SettingsSection";
+import { SettingsRow, SettingsPanel, SettingsPanelRow } from "../ui/SettingsSection";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../ui/dialog";
 
 const SCOPES: DictationContextScreenScope[] = ["window", "cursor", "all"];
-
-function clampInt(value: string, min: number, max: number, fallback: number): number {
-  const n = Math.round(Number(value));
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, n));
-}
+const copy = "settingsPage.aiModels.cleanupContext";
 
 /** What cleanup may look at besides the transcript. */
 export default function DictationContextSettings() {
   const { t } = useTranslation();
   const s = useSettingsStore();
+  const [helpOpen, setHelpOpen] = useState(false);
   const screenOff = !s.dictationContextScreenEnabled;
 
   return (
     <div>
-      <SectionHeader
-        title={t("settingsPage.general.dictationContext.title")}
-        description={t("settingsPage.general.dictationContext.description")}
-      />
+      <div className="mb-3 flex items-center gap-1">
+        <h3 className="text-xs font-semibold text-primary tracking-tight">{t(`${copy}.title`)}</h3>
+        <button
+          type="button"
+          aria-label={t(`${copy}.help`)}
+          onClick={() => setHelpOpen(true)}
+          className="rounded text-secondary hover:text-primary"
+        >
+          <HelpCircle aria-hidden className="size-3.5" />
+        </button>
+      </div>
       <SettingsPanel>
         <SettingsPanelRow>
-          <SettingsRow
-            label={t("settingsPage.general.dictationContext.screen")}
-            description={t("settingsPage.general.dictationContext.screenDescription")}
-          >
+          <SettingsRow label={t(`${copy}.screen`)} description={t(`${copy}.screenDescription`)}>
             <Toggle
-              ariaLabel={t("settingsPage.general.dictationContext.screen")}
+              ariaLabel={t(`${copy}.screen`)}
               checked={s.dictationContextScreenEnabled}
               onChange={s.setDictationContextScreenEnabled}
             />
           </SettingsRow>
         </SettingsPanelRow>
         <SettingsPanelRow>
-          <SettingsRow
-            label={t("settingsPage.general.dictationContext.scope")}
-            description={t("settingsPage.general.dictationContext.scopeDescription")}
-          >
+          <SettingsRow label={t(`${copy}.scope`)}>
             <Select
               value={s.dictationContextScreenScope}
               onValueChange={(value) =>
@@ -50,13 +58,13 @@ export default function DictationContextSettings() {
               }
               disabled={screenOff}
             >
-              <SelectTrigger className="w-44">
+              <SelectTrigger className="w-44" aria-label={t(`${copy}.scope`)}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {SCOPES.map((scope) => (
                   <SelectItem key={scope} value={scope}>
-                    {t(`settingsPage.general.dictationContext.scopes.${scope}`)}
+                    {t(`${copy}.scopes.${scope}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -64,12 +72,9 @@ export default function DictationContextSettings() {
           </SettingsRow>
         </SettingsPanelRow>
         <SettingsPanelRow>
-          <SettingsRow
-            label={t("settingsPage.general.dictationContext.previous")}
-            description={t("settingsPage.general.dictationContext.previousDescription")}
-          >
+          <SettingsRow label={t(`${copy}.previous`)}>
             <Toggle
-              ariaLabel={t("settingsPage.general.dictationContext.previous")}
+              ariaLabel={t(`${copy}.previous`)}
               checked={s.dictationContextIncludePrevious}
               onChange={s.setDictationContextIncludePrevious}
               disabled={screenOff}
@@ -77,85 +82,52 @@ export default function DictationContextSettings() {
           </SettingsRow>
         </SettingsPanelRow>
         <SettingsPanelRow>
-          <SettingsRow
-            label={t("settingsPage.general.dictationContext.visionModel")}
-            description={t("settingsPage.general.dictationContext.visionModelDescription")}
-          >
+          <SettingsRow label={t(`${copy}.visionModel`)}>
             <Input
               dir="ltr"
               className="w-56"
+              aria-label={t(`${copy}.visionModel`)}
               value={s.dictationContextVisionModel}
-              placeholder={t("settingsPage.general.dictationContext.visionModelPlaceholder")}
+              placeholder={t(`${copy}.visionModelPlaceholder`)}
               onChange={(e) => s.setDictationContextVisionModel(e.target.value)}
               disabled={screenOff}
             />
           </SettingsRow>
         </SettingsPanelRow>
         <SettingsPanelRow>
-          <SettingsRow
-            label={t("settingsPage.general.dictationContext.maxEdge")}
-            description={t("settingsPage.general.dictationContext.maxEdgeDescription")}
-          >
-            <Input
-              dir="ltr"
-              className="w-28"
-              type="number"
-              min={512}
-              max={2048}
-              step={64}
-              value={s.dictationContextMaxEdge}
-              onChange={(e) =>
-                s.setDictationContextMaxEdge(clampInt(e.target.value, 512, 2048, 1280))
-              }
-              disabled={screenOff}
-            />
-          </SettingsRow>
-        </SettingsPanelRow>
-        <SettingsPanelRow>
-          <SettingsRow
-            label={t("settingsPage.general.dictationContext.timeout")}
-            description={t("settingsPage.general.dictationContext.timeoutDescription")}
-          >
-            <Input
-              dir="ltr"
-              className="w-28"
-              type="number"
-              min={0}
-              max={20000}
-              step={500}
-              value={s.dictationContextTimeoutMs}
-              onChange={(e) =>
-                s.setDictationContextTimeoutMs(clampInt(e.target.value, 0, 20000, 4000))
-              }
-              disabled={screenOff}
-            />
-          </SettingsRow>
-        </SettingsPanelRow>
-        <SettingsPanelRow>
-          <SettingsRow
-            label={t("settingsPage.general.dictationContext.switches")}
-            description={t("settingsPage.general.dictationContext.switchesDescription")}
-          >
+          <SettingsRow label={t(`${copy}.switches`)}>
             <Toggle
-              ariaLabel={t("settingsPage.general.dictationContext.switches")}
+              ariaLabel={t(`${copy}.switches`)}
               checked={s.dictationContextSwitchesEnabled}
               onChange={s.setDictationContextSwitchesEnabled}
             />
           </SettingsRow>
         </SettingsPanelRow>
         <SettingsPanelRow>
-          <SettingsRow
-            label={t("settingsPage.general.dictationContext.recent")}
-            description={t("settingsPage.general.dictationContext.recentDescription")}
-          >
+          <SettingsRow label={t(`${copy}.recent`)}>
             <Toggle
-              ariaLabel={t("settingsPage.general.dictationContext.recent")}
+              ariaLabel={t(`${copy}.recent`)}
               checked={s.dictationContextRecentEnabled}
               onChange={s.setDictationContextRecentEnabled}
             />
           </SettingsRow>
         </SettingsPanelRow>
       </SettingsPanel>
+
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t(`${copy}.title`)}</DialogTitle>
+            <DialogDescription>{t(`${copy}.helpScreen`)}</DialogDescription>
+          </DialogHeader>
+          <p className="text-sm text-secondary">{t(`${copy}.helpPrevious`)}</p>
+          <DialogFooter>
+            <Button type="button" onClick={() => setHelpOpen(false)}>
+              {t("common.close")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

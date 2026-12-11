@@ -2036,6 +2036,25 @@
         "availableTitle": "Configuración de la organización disponible",
         "availableDescription": "Usa {{provider}} sin gestionar credenciales.",
         "useManaged": "Usar gestionado"
+      },
+      "cleanupContext": {
+        "title": "Contexto",
+        "help": "Acerca del contexto",
+        "screen": "Captura de pantalla",
+        "screenDescription": "Requiere el permiso de grabación de pantalla",
+        "scope": "Área de captura",
+        "scopes": {
+          "window": "Ventana activa",
+          "cursor": "Pantalla bajo el puntero",
+          "all": "Todas las pantallas"
+        },
+        "previous": "Incluir la ventana anterior",
+        "visionModel": "Modelo de visión",
+        "visionModelPlaceholder": "Igual que el modelo de limpieza",
+        "switches": "Apps usadas recientemente",
+        "recent": "Dictados recientes",
+        "helpScreen": "Al pulsar Opción derecha, una captura permite al modelo reconocer nombres, nombres de archivo y términos en pantalla, para que la limpieza los escriba bien. La captura solo se envía a tu proveedor de limpieza y no se guarda.",
+        "helpPrevious": "Incluir la ventana anterior: si dictas en un chat de IA pero el tema está en Telegram, también se captura la ventana de Telegram, aunque esté tapada."
       }
     },
     "developer": {
@@ -2331,32 +2350,6 @@
       "translationHotkey": {
         "title": "Atajo de Traducción",
         "description": "Dicta en cualquier idioma: el texto pegado sale traducido"
-      },
-      "dictationContext": {
-        "title": "Contexto para la limpieza",
-        "description": "Lo que el modelo de limpieza puede consultar, además de lo que dijiste, para escribir bien nombres y términos. Nunca se añade a tu dictado.",
-        "screen": "Mirar la pantalla",
-        "screenDescription": "Al empezar a dictar, se envía una captura a tu proveedor de limpieza, que anota qué estás haciendo y los nombres y términos en pantalla. Requiere el permiso de grabación de pantalla y un modelo que lea imágenes.",
-        "scope": "Captura de pantalla",
-        "scopeDescription": "Qué parte de la pantalla capturar",
-        "scopes": {
-          "window": "Ventana activa",
-          "cursor": "Pantalla bajo el cursor",
-          "all": "Todas las pantallas"
-        },
-        "previous": "También la ventana anterior",
-        "previousDescription": "Captura también la ventana que usaste justo antes, aunque esté tapada, como el chat al que respondes",
-        "visionModel": "Modelo para la pantalla",
-        "visionModelDescription": "Modelo de tu proveedor de limpieza que lee la captura. Déjalo vacío para usar el modelo de limpieza.",
-        "visionModelPlaceholder": "Igual que la limpieza",
-        "maxEdge": "Tamaño de la captura",
-        "maxEdgeDescription": "Lado más largo en píxeles; las capturas se reducen a este tamaño antes de enviarse",
-        "timeout": "Espera de la pantalla (ms)",
-        "timeoutDescription": "Cuánto espera la limpieza las notas de la pantalla antes de seguir solo con tus palabras",
-        "switches": "Apps usadas recientemente",
-        "switchesDescription": "Envía las apps y los títulos de ventana de los últimos 5 minutos",
-        "recent": "Dictados recientes",
-        "recentDescription": "Envía tus últimos dictados de los últimos 5 minutos"
       }
     },
     "permissions": {

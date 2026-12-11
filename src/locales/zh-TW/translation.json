@@ -1984,6 +1984,25 @@
         "availableTitle": "可使用組織設定",
         "availableDescription": "使用 {{provider}}，無需管理憑證。",
         "useManaged": "使用託管設定"
+      },
+      "cleanupContext": {
+        "title": "上下文",
+        "help": "關於上下文",
+        "screen": "螢幕截圖",
+        "screenDescription": "需要螢幕錄製權限",
+        "scope": "截圖範圍",
+        "scopes": {
+          "window": "目前視窗",
+          "cursor": "滑鼠所在的顯示器",
+          "all": "所有顯示器"
+        },
+        "previous": "包含上一個視窗",
+        "visionModel": "視覺模型",
+        "visionModelPlaceholder": "與整理模型相同",
+        "switches": "最近切換的應用程式",
+        "recent": "最近的聽寫",
+        "helpScreen": "按下右 Option 時截一張圖，讓模型認出螢幕上的人名、檔名和術語，整理時照著寫對。截圖只傳給你設定的整理服務，不會儲存。",
+        "helpPrevious": "包含上一個視窗：你在 AI 聊天框裡說話、要講的內容卻在 Telegram 裡時，會把 Telegram 那個視窗也截下來，被擋住也能截。"
       }
     },
     "developer": {
@@ -2279,32 +2298,6 @@
       "translationHotkey": {
         "title": "翻譯快捷鍵",
         "description": "用任何語言聽寫——貼上的文字會自動翻譯"
-      },
-      "dictationContext": {
-        "title": "整理時參考的上下文",
-        "description": "除了你說的話，整理模型還能參考這些，用來把人名和術語寫對。它不會把這些內容加進你的聽寫。",
-        "screen": "看螢幕",
-        "screenDescription": "開始聽寫時截一張圖傳給你的整理服務，讓它記下你在做什麼、螢幕上有哪些名字和術語。需要「螢幕錄製」權限，模型要能看圖。",
-        "scope": "截圖範圍",
-        "scopeDescription": "截螢幕的哪一部分",
-        "scopes": {
-          "window": "目前視窗",
-          "cursor": "滑鼠所在的螢幕",
-          "all": "所有螢幕"
-        },
-        "previous": "同時截上一個視窗",
-        "previousDescription": "把你剛才用過的那個視窗也截下來，被擋住也行，例如你正在回覆的聊天",
-        "visionModel": "看螢幕的模型",
-        "visionModelDescription": "用整理服務裡的哪個模型看截圖，留空就用整理模型",
-        "visionModelPlaceholder": "同整理模型",
-        "maxEdge": "截圖尺寸",
-        "maxEdgeDescription": "最長邊的像素數，傳送前縮到這個大小",
-        "timeout": "等螢幕結果（毫秒）",
-        "timeoutDescription": "整理最多等螢幕結果多久，逾時就只用你說的話",
-        "switches": "最近切換的應用程式",
-        "switchesDescription": "把最近 5 分鐘用過的應用程式和視窗標題一起傳過去",
-        "recent": "最近的聽寫",
-        "recentDescription": "把最近 5 分鐘裡的最後幾條聽寫一起傳過去"
       }
     },
     "permissions": {

@@ -1984,6 +1984,25 @@
         "availableTitle": "Configurazione dell'organizzazione disponibile",
         "availableDescription": "Usa {{provider}} senza gestire credenziali.",
         "useManaged": "Usa la versione gestita"
+      },
+      "cleanupContext": {
+        "title": "Contesto",
+        "help": "Informazioni sul contesto",
+        "screen": "Screenshot",
+        "screenDescription": "Richiede il permesso di registrazione dello schermo",
+        "scope": "Area acquisita",
+        "scopes": {
+          "window": "Finestra attiva",
+          "cursor": "Schermo sotto il puntatore",
+          "all": "Tutti gli schermi"
+        },
+        "previous": "Includi la finestra precedente",
+        "visionModel": "Modello di visione",
+        "visionModelPlaceholder": "Uguale al modello di pulizia",
+        "switches": "App usate di recente",
+        "recent": "Dettature recenti",
+        "helpScreen": "Quando premi Opzione destra, uno screenshot permette al modello di riconoscere nomi, nomi di file e termini sullo schermo, così la pulizia li scrive correttamente. Lo screenshot va solo al tuo fornitore di pulizia e non viene salvato.",
+        "helpPrevious": "Includi la finestra precedente: se detti in una chat IA ma l'argomento è su Telegram, viene acquisita anche la finestra di Telegram, anche se coperta."
       }
     },
     "developer": {
@@ -2279,32 +2298,6 @@
       "translationHotkey": {
         "title": "Hotkey Traduzione",
         "description": "Detta in qualsiasi lingua: il testo incollato esce tradotto"
-      },
-      "dictationContext": {
-        "title": "Contesto per la pulizia",
-        "description": "Ciò che il modello di pulizia può consultare, oltre a quello che hai detto, per scrivere correttamente nomi e termini. Non viene mai aggiunto alla tua dettatura.",
-        "screen": "Guarda lo schermo",
-        "screenDescription": "All'inizio della dettatura uno screenshot va al tuo fornitore di pulizia, che annota cosa stai facendo e i nomi e i termini sullo schermo. Richiede il permesso di registrazione dello schermo e un modello che legga le immagini.",
-        "scope": "Screenshot",
-        "scopeDescription": "Quale parte dello schermo catturare",
-        "scopes": {
-          "window": "Finestra attiva",
-          "cursor": "Schermo sotto il cursore",
-          "all": "Tutti gli schermi"
-        },
-        "previous": "Anche la finestra precedente",
-        "previousDescription": "Cattura anche la finestra usata subito prima, anche se coperta, come la chat a cui stai rispondendo",
-        "visionModel": "Modello per lo schermo",
-        "visionModelDescription": "Modello del tuo fornitore di pulizia che legge lo screenshot. Lascia vuoto per usare il modello di pulizia.",
-        "visionModelPlaceholder": "Come la pulizia",
-        "maxEdge": "Dimensione dello screenshot",
-        "maxEdgeDescription": "Lato più lungo in pixel; gli screenshot vengono ridotti a questa dimensione prima dell'invio",
-        "timeout": "Attesa dello schermo (ms)",
-        "timeoutDescription": "Quanto la pulizia attende le note sullo schermo prima di continuare solo con le tue parole",
-        "switches": "App usate di recente",
-        "switchesDescription": "Invia le app e i titoli delle finestre degli ultimi 5 minuti",
-        "recent": "Dettature recenti",
-        "recentDescription": "Invia le tue ultime dettature degli ultimi 5 minuti"
       }
     },
     "permissions": {

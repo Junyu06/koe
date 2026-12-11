@@ -2762,6 +2762,25 @@
         "availableTitle": "Configuration de l'organisation disponible",
         "availableDescription": "Utilisez {{provider}} sans gérer d'identifiants.",
         "useManaged": "Utiliser la version gérée"
+      },
+      "cleanupContext": {
+        "title": "Contexte",
+        "help": "À propos du contexte",
+        "screen": "Capture d'écran",
+        "screenDescription": "Nécessite l'autorisation d'enregistrement de l'écran",
+        "scope": "Zone capturée",
+        "scopes": {
+          "window": "Fenêtre active",
+          "cursor": "Écran sous le pointeur",
+          "all": "Tous les écrans"
+        },
+        "previous": "Inclure la fenêtre précédente",
+        "visionModel": "Modèle de vision",
+        "visionModelPlaceholder": "Identique au modèle de nettoyage",
+        "switches": "Apps récemment utilisées",
+        "recent": "Dictées récentes",
+        "helpScreen": "Quand vous appuyez sur Option droite, une capture permet au modèle de repérer les noms, noms de fichiers et termes à l'écran, pour que le nettoyage les écrive correctement. La capture n'est envoyée qu'à votre fournisseur de nettoyage et n'est pas enregistrée.",
+        "helpPrevious": "Inclure la fenêtre précédente : si vous dictez dans une conversation IA mais que le sujet est dans Telegram, la fenêtre Telegram est capturée aussi, même masquée."
       }
     },
     "developer": {
@@ -3057,32 +3076,6 @@
       "translationHotkey": {
         "title": "Raccourci de Traduction",
         "description": "Dictez dans n'importe quelle langue : le texte collé ressort traduit"
-      },
-      "dictationContext": {
-        "title": "Contexte pour le nettoyage",
-        "description": "Ce que le modèle de nettoyage peut consulter, en plus de vos paroles, pour écrire correctement les noms et les termes. Ce contenu n'est jamais ajouté à votre dictée.",
-        "screen": "Regarder l'écran",
-        "screenDescription": "Au début de la dictée, une capture d'écran est envoyée à votre fournisseur de nettoyage, qui note ce que vous faites et les noms et termes affichés. Nécessite l'autorisation d'enregistrement de l'écran et un modèle capable de lire les images.",
-        "scope": "Capture d'écran",
-        "scopeDescription": "Quelle partie de l'écran capturer",
-        "scopes": {
-          "window": "Fenêtre active",
-          "cursor": "Écran sous le curseur",
-          "all": "Tous les écrans"
-        },
-        "previous": "Aussi la fenêtre précédente",
-        "previousDescription": "Capture aussi la fenêtre utilisée juste avant, même si elle est masquée, comme la conversation à laquelle vous répondez",
-        "visionModel": "Modèle pour l'écran",
-        "visionModelDescription": "Modèle de votre fournisseur de nettoyage qui lit la capture. Laissez vide pour utiliser le modèle de nettoyage.",
-        "visionModelPlaceholder": "Comme le nettoyage",
-        "maxEdge": "Taille de la capture",
-        "maxEdgeDescription": "Plus grand côté en pixels ; les captures sont réduites à cette taille avant l'envoi",
-        "timeout": "Attente de l'écran (ms)",
-        "timeoutDescription": "Durée maximale pendant laquelle le nettoyage attend les notes sur l'écran avant de continuer avec vos seules paroles",
-        "switches": "Apps récemment utilisées",
-        "switchesDescription": "Envoie les apps et les titres de fenêtres des 5 dernières minutes",
-        "recent": "Dictées récentes",
-        "recentDescription": "Envoie vos dernières dictées des 5 dernières minutes"
       }
     },
     "permissions": {

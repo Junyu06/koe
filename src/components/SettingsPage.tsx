@@ -51,7 +51,6 @@ import {
   needsLinuxPasteToolGuidance,
 } from "../utils/linuxPasteTools";
 import { Toggle } from "./ui/toggle";
-import DictationContextSettings from "./settings/DictationContextSettings";
 import DeveloperSection from "./DeveloperSection";
 import GpuDeviceSelector from "./settings/GpuDeviceSelector";
 import LlmsKeepAlive from "./settings/LlmsSection";
@@ -889,9 +888,6 @@ export default function SettingsPage({
                 </SettingsPanelRow>
               </SettingsPanel>
             </div>
-
-            {/* Context for cleanup */}
-            <DictationContextSettings />
 
             {/* Clipboard */}
             <div>
