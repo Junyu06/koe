@@ -121,6 +121,16 @@ const VisionModelSettings = memo(function VisionModelSettings() {
                 />
               </SettingsRow>
             </SettingsPanelRow>
+          </>
+        )}
+      </SettingsPanel>
+
+      {screenOn && <ScreenPermission />}
+
+      {/* Laid out like Language model: its own switch card, then the same picker. */}
+      {screenOn && (
+        <div className="space-y-4">
+          <SettingsPanel>
             <SettingsPanelRow>
               <SettingsRow
                 label={t(`${copy}.separate`)}
@@ -133,27 +143,23 @@ const VisionModelSettings = memo(function VisionModelSettings() {
                 />
               </SettingsRow>
             </SettingsPanelRow>
-          </>
-        )}
-      </SettingsPanel>
-
-      {screenOn && <ScreenPermission />}
-
-      {cannotReadImages && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-md border border-amber/30 bg-amber/5 p-3 text-xs text-primary"
-        >
-          <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber" />
-          <span>{t(`${copy}.noImageSupport`)}</span>
+          </SettingsPanel>
+          {cannotReadImages && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-amber/30 bg-amber/5 p-3 text-xs text-primary"
+            >
+              <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber" />
+              <span>{t(`${copy}.noImageSupport`)}</span>
+            </div>
+          )}
+          {separate && (
+            <InferenceConfigEditor
+              scope="dictationCleanupVision"
+              allowedModes={["providers", "self-hosted"]}
+            />
+          )}
         </div>
-      )}
-
-      {screenOn && separate && (
-        <InferenceConfigEditor
-          scope="dictationCleanupVision"
-          allowedModes={["providers", "self-hosted"]}
-        />
       )}
 
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
