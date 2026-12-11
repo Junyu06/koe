@@ -467,7 +467,9 @@ class EnvironmentManager {
 
   getActivationMode() {
     const mode = this._getKey("ACTIVATION_MODE");
-    return mode === "push" ? "push" : "tap";
+    if (mode === "push" || mode === "tap") return mode;
+    // macOS defaults to holding Right Option to talk.
+    return process.platform === "darwin" ? "push" : "tap";
   }
 
   saveActivationMode(mode) {

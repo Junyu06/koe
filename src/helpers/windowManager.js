@@ -85,7 +85,7 @@ class WindowManager {
     this.macCompoundPushState = null;
     this.winPushState = null;
     this._nativeKeyListenersReady = false;
-    this._cachedActivationMode = "tap";
+    this._cachedActivationMode = process.platform === "darwin" ? "push" : "tap";
     this._floatingIconAutoHide = false;
     this._panelStartPosition = "bottom-right";
     this._activeHorizontalDirection = null;
