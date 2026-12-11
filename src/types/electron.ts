@@ -1393,10 +1393,13 @@ export interface DictationContextWindow {
 export interface DictationContextSnapshot {
   startedAt: number;
   current: DictationContextWindow | null;
+  /** Window focused when the recording stopped, when an end shot was taken. */
+  end?: DictationContextWindow | null;
   previous: DictationContextWindow | null;
   switches: Array<{ app: string; title: string; windowId: number; agoMs: number }>;
+  /** In order: start, end (left out when nothing changed), previous window. */
   images: Array<{
-    label: string;
+    label: "start" | "end" | "previous";
     mediaType: string;
     data: string;
     width?: number;
@@ -3094,6 +3097,7 @@ declare global {
           maxEdge: number;
         } | null;
       }) => Promise<number>;
+      dictationContextEnd?: (id: number) => Promise<void>;
       dictationContextTake?: (
         id: number,
         options?: { switchMinutes?: number; switchCount?: number; waitMs?: number }

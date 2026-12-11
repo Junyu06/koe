@@ -687,6 +687,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
       : ipcRenderer.invoke("capture-screen-context", options),
   setScreenContextEnabled: (enabled) => ipcRenderer.invoke("screen-context-set-enabled", enabled),
   dictationContextBegin: (options) => ipcRenderer.invoke("dictation-context-begin", options),
+  dictationContextEnd: (id) => ipcRenderer.invoke("dictation-context-end", id),
   dictationContextTake: (id, options) => ipcRenderer.invoke("dictation-context-take", id, options),
   dictationContextDiscard: (id) => ipcRenderer.invoke("dictation-context-discard", id),
   toggleMediaPlayback: () => ipcRenderer.invoke("toggle-media-playback"),
