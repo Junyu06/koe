@@ -20,7 +20,6 @@ import {
   dismissPastePermissionNotice,
 } from "../utils/permissions";
 import { getCachedPlatform } from "../utils/platform";
-import { UPGRADE_PROMPT_TARGET } from "../helpers/settingsTargets.js";
 import { needsSttConfigBeforeStart } from "../helpers/sttConfigPolicy";
 import { FOURIER_PREFERENCE_PREFIX } from "../helpers/fourierPilotSelection";
 import { holdsAudioUntilConnected, isByokAssemblyAiStream } from "../helpers/transcriptionFallback";
@@ -238,8 +237,8 @@ export const useAudioRecording = (toast, options = {}) => {
     [reportLifecycle]
   );
 
-  // Every weekly Cloud limit pill: a notice rather than a failure, offering the
-  // limit dialog where the user is in place of a Retry the limit would refuse.
+  // Every weekly Cloud limit pill: a notice rather than a failure. This build
+  // has no plan to upgrade, so it offers no action.
   const showCloudLimitPill = useCallback(
     (description) => {
       dictationErrorGenerationRef.current += 1;
@@ -248,12 +247,6 @@ export const useAudioRecording = (toast, options = {}) => {
         description,
         variant: "default",
         presentation: "dictation-error",
-        actions: [
-          {
-            label: t("hooks.audioRecording.errorActions.upgrade"),
-            onClick: () => void window.electronAPI?.openSettingsSection?.(UPGRADE_PROMPT_TARGET),
-          },
-        ],
       });
     },
     [t, toast]
@@ -1181,15 +1174,6 @@ export const useAudioRecording = (toast, options = {}) => {
           // Each Cloud upload's answer says whether the weekly limit is now used up.
           if (result.source === "openwhispr") cloudLimitSeenRef.current = !!result.limitReached;
           if (result.source === "openwhispr" && result.limitReached) {
-            // Notify control panel to show UpgradePrompt dialog
-            window.electronAPI?.notifyLimitReached?.({
-              wordsUsed: result.wordsUsed,
-              limit:
-                result.wordsRemaining !== undefined
-                  ? result.wordsUsed + result.wordsRemaining
-                  : 2000,
-            });
-            // The control panel may be hidden or not yet open, so the pill says it here.
             showCloudLimitPill(t("upgradePrompt.limitDescription"));
           }
 

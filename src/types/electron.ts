@@ -2230,26 +2230,10 @@ declare global {
         accountId: string | null,
         expectedAuthGeneration?: number
       ) => Promise<{ success: boolean; code?: string; error?: string }>;
-      closeActivationStream?: () => Promise<void>;
-      beginActivationCapture?: () => Promise<string | null>;
-      stopActivationCapture?: (id: string) => Promise<void>;
-      finishActivationCapture?: (id: string, words: number) => Promise<void>;
-      cancelActivationCapture?: (id: string) => Promise<void>;
       getActiveAccountScope?: () => Promise<ActiveAccountScope | null>;
       /** Dashboard funnel: binds a session the renderer just validated (app sign-in). */
-      recordProductEventAppSession?: (context: AnalyticsSyncContext) => Promise<void>;
       /** Dashboard funnel: the final onboarding completion was persisted. */
-      recordOnboardingCompleted?: (completion: {
-        setupMode: string | null;
-        flowVersion: string;
-      }) => Promise<void>;
       /** Dashboard funnel: an original dictation finished, as its word count only. */
-      recordDictationCompleted?: (dictation: {
-        captureId: string;
-        words: number;
-        mode: string;
-        startedAt?: string;
-      }) => Promise<void>;
       getNoteWriteGuard?: () => Promise<NoteWriteGuard>;
       getDatabaseAccountScope?: () => Promise<DatabaseAccountScope>;
       onDatabaseAccountScopeChanged?: (
@@ -2366,11 +2350,6 @@ declare global {
       promptAccessibilityPermission: () => Promise<boolean>;
       readClipboard: () => Promise<string>;
       writeClipboard: (text: string) => Promise<{ success: boolean; xwaylandOnly?: boolean }>;
-      copyLeaderboardImage: (dataUrl: string) => Promise<{ success: boolean; error?: string }>;
-      saveLeaderboardImage: (
-        dataUrl: string,
-        suggestedName: string
-      ) => Promise<{ success: boolean; canceled?: boolean; error?: string }>;
       checkPasteTools: () => Promise<PasteToolsResult>;
 
       // Whisper operations (whisper.cpp)
@@ -2696,39 +2675,12 @@ declare global {
       }>;
       relaunchApp: (expectedGeneration?: number) => Promise<void>;
 
-      // Update operations
-      checkForUpdates: () => Promise<UpdateCheckResult>;
-      downloadUpdate: () => Promise<UpdateResult>;
-      installUpdate: () => Promise<UpdateResult>;
       initialModelRegistrySnapshot: import("../models/registryData").RegistrySnapshot;
       getModelRegistry: () => Promise<import("../models/registryData").RegistrySnapshot>;
       onModelRegistryUpdated: (
         callback: (snapshot: import("../models/registryData").RegistrySnapshot) => void
       ) => () => void;
       getAppVersion: () => Promise<AppVersionResult>;
-      getPostMigrationState: () => Promise<{ justMigrated: boolean }>;
-      getOAuthProtocolRegistered: () => Promise<boolean>;
-      getOAuthProtocol: () => Promise<string>;
-      beginDesktopOAuthSignIn?: () => Promise<{
-        state: string;
-        codeChallenge: string;
-        expiresAt: number;
-      }>;
-      markBundleMigrated: () => Promise<void>;
-      markBundleMigrationDismissed: () => Promise<void>;
-      getUpdateStatus: () => Promise<UpdateStatusResult>;
-      getUpdateInfo: () => Promise<UpdateInfoResult | null>;
-      setAutoUpdatesEnabled: (enabled: boolean) => Promise<{ success: boolean }>;
-
-      // Update event listeners
-      onUpdateStatusChanged?: (callback: (status: UpdateStatusResult) => void) => () => void;
-      onUpdateAvailable: (callback: (event: undefined, info: any) => void) => () => void;
-      onUpdateNotAvailable: (callback: (event: undefined, info: any) => void) => () => void;
-      onUpdateDownloaded: (callback: (event: undefined, info: any) => void) => () => void;
-      onUpdateDownloadProgress: (
-        callback: (event: undefined, progressObj: any) => void
-      ) => () => void;
-      onUpdateError: (callback: (event: undefined, error: any) => void) => () => void;
 
       openExternal: (url: string) => Promise<{ success: boolean; error?: string }>;
 
@@ -3006,11 +2958,6 @@ declare global {
       clearManagedEnterpriseIdentity?: (options?: {
         next?: { accountId: string; workspaceId: string | null };
       }) => Promise<void>;
-      getPendingEnterpriseAudioTest?: (
-        consume?: boolean
-      ) => Promise<EnterpriseAudioTestLink | null>;
-      claimEnterpriseAudioTest?: () => Promise<EnterpriseAudioTestLink | null>;
-      onEnterpriseAudioTestRequested?: (callback: () => void) => () => void;
       enterpriseAudioImportBootstrap?: (data: {
         provider: "azure" | "openai-compatible";
         context: EnterpriseAudioSetupContext;
@@ -3146,13 +3093,6 @@ declare global {
       getAutoStartEnabled?: () => Promise<{ enabled: boolean; requiresApproval: boolean }>;
       setAutoStartEnabled?: (enabled: boolean) => Promise<{ success: boolean; error?: string }>;
 
-      // Auth
-      authClearSession?: (expectedGeneration?: number) => Promise<{
-        success: boolean;
-        tokenState?: AuthTokenState;
-        code?: "AUTH_CONTEXT_CHANGED";
-        error?: string;
-      }>;
       authGetToken?: () => Promise<string | null>;
       authGetTokenState?: () => Promise<AuthTokenState>;
       authSetToken?: (
@@ -3161,12 +3101,6 @@ declare global {
       ) => Promise<AuthTokenMutationResult>;
       onAuthTokenStateChanged?: (
         callback: (state: { generation: number; hasToken: boolean }) => void
-      ) => () => void;
-      onBrowserSignInStatus?: (
-        callback: (status: {
-          status: "exchanging" | "failed" | "cancelled";
-          reason?: string;
-        }) => void
       ) => () => void;
 
       // OpenWhispr Cloud API
@@ -3271,66 +3205,7 @@ declare global {
           code?: string;
         }
       >;
-      cloudCheckout?: (
-        opts?: {
-          plan?: "monthly" | "annual";
-          tier?: "pro" | "business";
-        },
-        expectedAuthGeneration?: number
-      ) => Promise<{
-        success: boolean;
-        url?: string;
-        error?: string;
-        code?: string;
-      }>;
-      cloudBillingPortal?: (expectedAuthGeneration?: number) => Promise<{
-        success: boolean;
-        url?: string;
-        error?: string;
-        code?: string;
-      }>;
-      cloudSwitchPlan?: (opts: {
-        plan: "monthly" | "annual";
-        tier: "pro" | "business";
-      }) => Promise<{
-        success: boolean;
-        alreadyOnPlan?: boolean;
-        error?: string;
-      }>;
-      cloudPreviewSwitch?: (opts: {
-        plan: "monthly" | "annual";
-        tier: "pro" | "business";
-      }) => Promise<{
-        success: boolean;
-        immediateAmount?: number;
-        currency?: string;
-        currentPriceAmount?: number;
-        currentInterval?: string;
-        newPriceAmount?: number;
-        newInterval?: string;
-        nextBillingDate?: string;
-        alreadyOnPlan?: boolean;
-        error?: string;
-      }>;
 
-      // Authenticated cloud API proxy (`public: true` skips the auth requirement)
-      getAffiliateCandidate?: () => Promise<{
-        config: { domain: string } | null;
-        candidate: { link: string; clickId: string | null; saved: boolean } | null;
-        generation: number;
-      }>;
-      saveAffiliateCandidate?: (input: {
-        link: string;
-        clickId?: string | null;
-        saved?: boolean;
-        generation: number;
-        expectedCandidate?: { link: string; clickId: string | null; saved: boolean };
-      }) => Promise<void>;
-      resolveAffiliateLink?: (
-        link: string,
-        generation: number
-      ) => Promise<{ link: string; clickId: string }>;
-      onAffiliateLink?: (callback: () => void) => () => void;
       cloudApiRequest?: (opts: {
         method?: string;
         path: string;
@@ -3348,16 +3223,6 @@ declare global {
 
       // BYOK audio file transcription
       getSarvamKeyGeneration: () => Promise<number>;
-
-      // Usage limit events
-      notifyLimitReached?: (data: { wordsUsed: number; limit: number }) => void;
-      onLimitReached?: (
-        callback: (data: { wordsUsed: number; limit: number }) => void
-      ) => () => void;
-
-      // Workspace invitation deep link
-      onWorkspaceInvitationToken?: (callback: (token: string) => void) => () => void;
-      getPendingInvitationToken?: () => Promise<string | null>;
 
       // AssemblyAI Streaming
       assemblyAiStreamingWarmup?: (options?: { sampleRate?: number; language?: string }) => Promise<
@@ -3390,45 +3255,6 @@ declare global {
         callback: (data: { audioDuration?: number; text?: string }) => void
       ) => () => void;
 
-      // Referral stats
-      getReferralStats?: () => Promise<{
-        referralCode: string;
-        referralLink: string;
-        totalReferrals: number;
-        completedReferrals: number;
-        pendingReferrals: number;
-        totalMonthsEarned: number;
-        referrals: Array<{
-          id: string;
-          email: string;
-          name: string;
-          status: "pending" | "completed" | "rewarded";
-          created_at: string;
-          first_payment_at: string | null;
-          words_used: number;
-        }>;
-      }>;
-
-      sendReferralInvite?: (email: string) => Promise<{
-        success: boolean;
-        invite: {
-          id: string;
-          recipientEmail: string;
-          status: "sent" | "failed" | "opened" | "converted";
-          sentAt: string;
-        };
-      }>;
-
-      getReferralInvites?: () => Promise<{
-        invites: Array<{
-          id: string;
-          recipientEmail: string;
-          status: "sent" | "failed" | "opened" | "converted";
-          sentAt: string;
-          openedAt?: string;
-          convertedAt?: string;
-        }>;
-      }>;
 
       // Deepgram Streaming
       deepgramStreamingWarmup?: (options?: { sampleRate?: number; language?: string }) => Promise<{

@@ -1,11 +1,5 @@
 import { createStore } from "zustand/vanilla";
-import {
-  LEGACY_SUB_TAB,
-  SECTION_ALIASES,
-  parsePlansBillingTarget,
-  type PlansBillingRequest,
-  type SettingsSectionType,
-} from "../lib/settingsNav";
+import { LEGACY_SUB_TAB, SECTION_ALIASES, type SettingsSectionType } from "../lib/settingsNav";
 
 export type { SettingsSectionType };
 export const SPEECH_TABS = ["dictation", "noteRecording", "upload"] as const;
@@ -15,20 +9,12 @@ export type LlmTab = (typeof LLM_TABS)[number];
 
 // Record guarantees compile-time exhaustiveness whenever SettingsSectionType grows.
 const SECTION_SET: Record<SettingsSectionType, true> = {
-  account: true,
   general: true,
-  toneStyle: true,
   hotkeys: true,
-  plansBilling: true,
-  workspaceGeneral: true,
-  workspacePeople: true,
-  workspaceTeamspaces: true,
-  workspaceDeveloper: true,
   speechToText: true,
   llms: true,
   privacyData: true,
   system: true,
-  help: true,
 };
 const SECTIONS = new Set<string>(Object.keys(SECTION_SET));
 // Legacy aliases remain requests, not saved section preferences.
@@ -36,7 +22,6 @@ const ALIASES = SECTION_ALIASES;
 const ALIAS_TABS = LEGACY_SUB_TAB;
 const LLM_KEY = "settings.llmsTab";
 const SPEECH_KEY = "settings.speechToTextTab";
-const PERSONAL_BILLING: PlansBillingRequest = { kind: "personal" };
 
 function readTab(key: string): unknown {
   try {
@@ -67,8 +52,6 @@ interface NavigationState {
   requestedSubTab: string | null;
   speechTab: SpeechTab | null;
   llmTab: LlmTab | null;
-  billingRequest: PlansBillingRequest;
-  setBillingRequest: (request: PlansBillingRequest) => void;
   gpuBannerDismissed: boolean;
   dismissGpuBanner: () => void;
   openSettings: (section?: string, subTab?: string) => void;
@@ -78,7 +61,6 @@ interface NavigationState {
   persistCurrentTab: () => void;
   // Views the control panel owns, registered by it while mounted.
   openTeamspace: ((localSpaceId: number) => void) | null;
-  openUpgradePrompt: (() => void) | null;
 }
 
 // A private instance belongs to one host. Construction reads but never writes
@@ -88,24 +70,19 @@ export function createSettingsNavigationStore(
   onNamedNavigation?: () => void
 ) {
   const resolve = (request: string): SettingsSectionType =>
-    ALIASES[request] ?? (SECTIONS.has(request) ? (request as SettingsSectionType) : "account");
-  const initial: Pick<
-    NavigationState,
-    "section" | "requestedSubTab" | "speechTab" | "llmTab" | "billingRequest"
-  > = {
+    ALIASES[request] ?? (SECTIONS.has(request) ? (request as SettingsSectionType) : "general");
+  const initial: Pick<NavigationState, "section" | "requestedSubTab" | "speechTab" | "llmTab"> = {
     section: null,
     requestedSubTab: null,
     speechTab: null,
     llmTab: null,
-    billingRequest: PERSONAL_BILLING,
   };
   const prepare = (
     current: typeof initial,
     request: string,
     explicitSubTab?: string
   ): typeof initial => {
-    const billingTarget = parsePlansBillingTarget(request);
-    const section = billingTarget ? "plansBilling" : resolve(request);
+    const section = resolve(request);
     const requestedSub = explicitSubTab ?? ALIAS_TABS[request] ?? null;
     const nextSpeechTab =
       section === "speechToText"
@@ -123,7 +100,6 @@ export function createSettingsNavigationStore(
           : section === "llms" && requestedSub
             ? nextLlmTab
             : requestedSub,
-      billingRequest: billingTarget ?? PERSONAL_BILLING,
       speechTab: nextSpeechTab,
       llmTab: nextLlmTab,
     };
@@ -131,9 +107,7 @@ export function createSettingsNavigationStore(
   const state = initialSection ? prepare(initial, initialSection) : initial;
   return createStore<NavigationState>()((set, get) => ({
     ...state,
-    setBillingRequest: (billingRequest) => set({ billingRequest }),
     openTeamspace: null,
-    openUpgradePrompt: null,
     gpuBannerDismissed: (() => {
       try {
         return localStorage.getItem("gpuBannerDismissedUnified") === "true";
@@ -153,7 +127,7 @@ export function createSettingsNavigationStore(
       const current = get();
       if (!request && current.section !== null) return;
       if (request) onNamedNavigation?.();
-      set(prepare(current, request || "account", subTab));
+      set(prepare(current, request || "general", subTab));
       get().persistCurrentTab();
     },
     setSettingsOpen: (open) => {

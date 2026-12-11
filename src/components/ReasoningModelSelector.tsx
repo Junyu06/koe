@@ -57,16 +57,7 @@ type CloudModelOption = {
 const OPENROUTER_TAB = "openrouter";
 const OPENROUTER_KEYS_URL = "https://openrouter.ai/keys";
 
-const CLOUD_PROVIDER_IDS = [
-  "openai",
-  "anthropic",
-  "gemini",
-  "groq",
-  OPENROUTER_TAB,
-  "tinfoil",
-  "corti",
-  "custom",
-];
+const CLOUD_PROVIDER_IDS = ["openai", "anthropic", "gemini", "groq", OPENROUTER_TAB, "custom"];
 
 interface ReasoningModelSelectorProps {
   reasoningModel: string;

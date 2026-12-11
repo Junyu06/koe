@@ -137,7 +137,7 @@ const OPENROUTER_TAB = {
 const OPENAI = { cloudTranscriptionProvider: "openai", cloudTranscriptionModel: "whisper-1" };
 
 test("the Dictionary says when OpenRouter won't pass its words on", async (t) => {
-  const { notices, setEnterprise } = await mountDictionary(t);
+  const { notices } = await mountDictionary(t);
 
   assert.deepEqual(await notices(OPENROUTER_TAB), [IGNORED_NOTICE], "OpenRouter tab");
   assert.deepEqual(
@@ -162,29 +162,6 @@ test("the Dictionary says when OpenRouter won't pass its words on", async (t) =>
   // get the full list" claim is false while OpenRouter drops the list.
   assert.deepEqual(await notices(OPENAI, LONG_DICTIONARY), [LIMIT_NOTICE]);
   assert.deepEqual(await notices(OPENROUTER_TAB, LONG_DICTIONARY), [IGNORED_NOTICE]);
-
-  // A managed workspace transcribes with its own deployment, whatever the
-  // personal settings still say (fixture shape: dictationTranslationInference.test.js).
-  await setEnterprise({
-    status: "ready",
-    config: {
-      workspaceId: "workspace-a",
-      version: 1,
-      providers: [
-        {
-          provider: "azure",
-          mode: "managed_required",
-          allowManualSetup: false,
-          config: { transcription: { defaultDeployment: "stt" } },
-          version: 1,
-          updatedAt: "2026-09-25T00:00:00.000Z",
-        },
-      ],
-    },
-  });
-  t.after(() => setEnterprise({ status: "idle", config: null }));
-  assert.deepEqual(await notices(OPENROUTER_TAB), [], "managed workspace");
-  assert.deepEqual(await notices(ORUKEET), [], "managed workspace with Orukeet selected locally");
 });
 
 test("the Dictionary says when the local model can't use its words", async (t) => {

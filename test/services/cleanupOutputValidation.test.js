@@ -201,9 +201,6 @@ test("cleanup validates completed provider output using the request's prompt set
       assertValidCleanupOutput: (await vite.ssrLoadModule("/utils/cleanupOutput.ts"))
         .assertValidCleanupOutput,
     });
-    useSettingsStore.setState({ cloudTranscriptionProvider: "sarvam" });
-    await retry(row.id);
-    assert.deepEqual(Array.from(retrySettings.keyterms), ["Amaya", "a".repeat(60), "Puebla"]);
     useSettingsStore.setState({ cloudTranscriptionProvider: "assemblyai" });
     await retry(row.id);
     assert.equal(retrySettings.preferredLanguage, "en");
@@ -218,16 +215,14 @@ test("cleanup validates completed provider output using the request's prompt set
 
     // A clean retry confirms without a description.
     toasts.length = 0;
-    window.localStorage.setItem("openwhispr:fourier-english:account-a", "1");
     useSettingsStore.setState({
-      cloudTranscriptionMode: "openwhispr",
+      cloudTranscriptionMode: "byok",
       useLocalWhisper: false,
       customDictionary: [],
       sharedDictionaryHints: { space: [], workspace: [] },
     });
     window.electronAPI.processLocalReasoning = async () => ({ success: true, text: RAW });
     await retry(row.id);
-    assert.equal(retrySettings.fourierAccount, "account-a");
     // Toasts are built in the vm's realm; copy them so deepEqual compares values.
     const shown = () => toasts.map((toast) => ({ ...toast }));
     assert.deepEqual(shown(), [{ title: "controlPanel.history.retrySuccess" }]);
@@ -326,61 +321,5 @@ test("cleanup validates completed provider output using the request's prompt set
       ["这是繁体中文软件", chineseRaw],
     ]);
     assert.equal(displayedRow.text, "这是繁体中文软件");
-
-    // Switching workspaces mid-cleanup in a retry writes nothing.
-    const { useEnterpriseIdentityStore, inferenceRoutingKey } = enterpriseIdentityModule;
-    useEnterpriseIdentityStore.setState({
-      accountId: "member",
-      workspaceId: "workspace-a",
-      authGeneration: 1,
-      status: "ready",
-      managedScopes: ["dictationCleanup", "dictationTranslation"],
-      enforcedScopes: ["dictationCleanup", "dictationTranslation"],
-      config: {
-        workspaceId: "workspace-a",
-        generation: 1,
-        providers: [
-          {
-            provider: "anthropic",
-            mode: "managed_required",
-            allowManualSetup: false,
-            config: {
-              allowedModels: ["claude-sonnet-4-6"],
-              scopeDefaults: {
-                dictationCleanup: "claude-sonnet-4-6",
-                dictationTranslation: "claude-sonnet-4-6",
-              },
-            },
-          },
-        ],
-      },
-    });
-    assert.equal(inferenceRoutingKey("dictationCleanup"), "managed:member:workspace-a");
-    assert.equal(inferenceRoutingKey("dictationTranslation"), "managed:member:workspace-a");
-    const processCalls = [];
-    const origProcessText = service.processText.bind(service);
-    service.processText = async (_text, _model, _agent, config) => {
-      processCalls.push(config?.requestPurpose || "cleanup");
-      useEnterpriseIdentityStore.setState({ workspaceId: "workspace-b" });
-      throw new Error("cleanup failed on workspace switch");
-    };
-    toasts.length = 0;
-    writes.length = 0;
-    await retry(row.id);
-    service.processText = origProcessText;
-    useEnterpriseIdentityStore.setState({
-      accountId: null,
-      workspaceId: null,
-      managedScopes: [],
-      enforcedScopes: [],
-      config: null,
-    });
-    assert.deepEqual(
-      processCalls,
-      ["cleanup"],
-      "nothing else runs in workspace B after workspace switch during cleanup"
-    );
-    assert.deepEqual(writes, []);
-    assert.deepEqual(toasts, []);
   });
 });

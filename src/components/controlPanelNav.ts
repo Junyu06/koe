@@ -1,8 +1,8 @@
 import type React from "react";
 import { useTranslation } from "react-i18next";
-import { Home, BarChart3, BookOpen } from "./icons";
+import { Home, BookOpen } from "./icons";
 
-export type ControlPanelView = "home" | "insights" | "dictionary";
+export type ControlPanelView = "home" | "dictionary";
 
 export interface ControlPanelNavItem {
   id: ControlPanelView;
@@ -19,7 +19,6 @@ export function useControlPanelNavItems(): ControlPanelNavItem[] {
   const { t } = useTranslation();
   return [
     { id: "home", label: t("sidebar.home"), icon: Home },
-    { id: "insights", label: t("sidebar.insights"), icon: BarChart3 },
     { id: "dictionary", label: t("sidebar.dictionary"), icon: BookOpen },
   ];
 }

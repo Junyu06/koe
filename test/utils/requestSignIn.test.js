@@ -38,20 +38,6 @@ async function signIn(t, settings = {}) {
   return { storage, reloads: () => reloads };
 }
 
-test("signing in logs the guest out instead of restarting onboarding", async (t) => {
-  const { storage, reloads } = await signIn(t);
-
-  // Onboarding stays finished and no wizard state is written, so the reload lands on
-  // AppRouter's reauthentication branch: completed, signed out, no guest flag.
-  assert.equal(storage.getItem("authenticationSkipped"), null);
-  assert.equal(storage.getItem("skipAuth"), null);
-  assert.equal(storage.getItem("onboardingCompleted"), "true");
-  assert.equal(storage.getItem("onboardingSessionV2"), null);
-  assert.equal(storage.getItem("onboardingCurrentStep"), null);
-  assert.equal(storage.getItem("localSetupPending"), null);
-  assert.equal(reloads(), 1);
-});
-
 test("signing in switches nothing the user configured", async (t) => {
   const { storage } = await signIn(t);
 
@@ -64,12 +50,4 @@ test("signing in switches nothing the user configured", async (t) => {
   assert.equal(storage.getItem("remoteTranscriptionUrl"), "http://192.168.1.4:8000/v1");
   assert.equal(storage.getItem("whisperModel"), "base");
   assert.equal(storage.getItem("pendingCloudMigration"), null);
-});
-
-test("the Cloud nudge marker survives the reload the sign-in goes through", async (t) => {
-  const before = Date.now();
-  const { storage } = await signIn(t);
-
-  const promptedAt = Number(storage.getItem(PROMPTED_AT_KEY));
-  assert.ok(promptedAt >= before && promptedAt <= Date.now());
 });

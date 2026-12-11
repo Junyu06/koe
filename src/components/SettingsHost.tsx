@@ -6,7 +6,6 @@ import {
 } from "../stores/settingsNavigationStore";
 import { DialogDismissalsContext } from "./ui/useDismissGuard";
 import { getCachedPlatform } from "../utils/platform";
-import { UPGRADE_PROMPT_TARGET } from "../helpers/settingsTargets.js";
 
 const SettingsModal = React.lazy(() => import("./SettingsModal"));
 const platform = getCachedPlatform();
@@ -66,14 +65,7 @@ export function SettingsHost({
         return;
       if (request.section !== undefined && typeof request.section !== "string") return;
       lastRequestId = request.requestId;
-      if (request.section === UPGRADE_PROMPT_TARGET) {
-        // The limit dialog is the control panel's, shown over the view, not in Settings.
-        const { openUpgradePrompt, setSettingsOpen } = navigation.getState();
-        openUpgradePrompt?.();
-        setSettingsOpen(false);
-      } else {
-        openSettings(request.section);
-      }
+      openSettings(request.section);
       window.electronAPI?.acknowledgeSettingsOpen?.(hostId, request.requestId);
     });
     // This host exists only after AppRouter's auth/policy/onboarding gates and

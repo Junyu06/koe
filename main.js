@@ -1,7 +1,3 @@
-// Record the shell's VITE_AUTH_URL before any .env file is loaded into process.env,
-// so main resolves the auth server in Vite's order (shell first, then the files).
-require("./src/helpers/authSessionUrl").captureShellEnv(process.env);
-
 // Chromium picks the display backend before JS runs, so appendSwitch is too
 // late — the flag has to come from a relaunch.
 const { XWAYLAND_FLAG, shouldForceXWayland } = require("./src/helpers/xwayland");
@@ -27,7 +23,6 @@ const {
   session,
 } = require("electron");
 const path = require("path");
-const http = require("http");
 const tls = require("tls");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
@@ -46,13 +41,7 @@ try {
 }
 
 const VALID_CHANNELS = new Set(["development", "staging", "production"]);
-const DEFAULT_OAUTH_PROTOCOL_BY_CHANNEL = {
-  development: "openwhispr-dev",
-  staging: "openwhispr-staging",
-  production: "openwhispr",
-};
-const BASE_WINDOWS_APP_ID = "com.gizmolabs.openwhispr";
-const DEFAULT_AUTH_BRIDGE_PORT = 5199;
+const BASE_WINDOWS_APP_ID = "com.voiceinput.app";
 
 function isElectronBinaryExec() {
   const execPath = (process.execPath || "").toLowerCase();
@@ -90,7 +79,7 @@ function configureChannelUserDataPath() {
     return;
   }
 
-  const isolatedPath = path.join(app.getPath("appData"), `OpenWhispr-${APP_CHANNEL}`);
+  const isolatedPath = path.join(app.getPath("appData"), `VoiceInput-${APP_CHANNEL}`);
   app.setPath("userData", isolatedPath);
 }
 
@@ -144,122 +133,6 @@ if (process.platform === "win32") {
   app.setAppUserModelId(windowsAppId);
 }
 
-function getOAuthProtocol() {
-  const fromEnv = (process.env.VITE_OPENWHISPR_PROTOCOL || process.env.OPENWHISPR_PROTOCOL || "")
-    .trim()
-    .toLowerCase();
-
-  if (/^[a-z][a-z0-9+.-]*$/.test(fromEnv)) {
-    return fromEnv;
-  }
-
-  return (
-    DEFAULT_OAUTH_PROTOCOL_BY_CHANNEL[APP_CHANNEL] || DEFAULT_OAUTH_PROTOCOL_BY_CHANNEL.production
-  );
-}
-
-const OAUTH_PROTOCOL = getOAuthProtocol();
-
-const { registerLinuxUrlSchemeHandler } = require("./src/helpers/linuxUrlSchemeHandler");
-
-function shouldRegisterProtocolWithAppArg() {
-  return Boolean(process.defaultApp) || isElectronBinaryExec();
-}
-
-function getDefaultHtmlHandler() {
-  try {
-    const { execFileSync } = require("child_process");
-    return (
-      execFileSync("xdg-mime", ["query", "default", "text/html"], {
-        encoding: "utf8",
-        timeout: 3000,
-      }).trim() || null
-    );
-  } catch {
-    return null;
-  }
-}
-
-function restoreHtmlHandlerIfChanged(original) {
-  try {
-    const { execFileSync } = require("child_process");
-    const current = execFileSync("xdg-mime", ["query", "default", "text/html"], {
-      encoding: "utf8",
-      timeout: 3000,
-    }).trim();
-    if (current && current !== original) {
-      execFileSync("xdg-mime", ["default", original, "text/html"], { timeout: 3000 });
-    }
-  } catch {
-    // xdg-mime unavailable or failed
-  }
-}
-
-// True source of truth for whether openwhispr:// resolves on Linux — the same
-// MIME database xdg-open consults. Returns true for deb/rpm/flatpak/AUR installs
-// (scheme registered via the packaged .desktop MimeType; registerLinuxUrlSchemeHandler
-// first takes it back from an AppImage/tar.gz entry) and false for AppImage/tar.gz
-// runs whose own registration failed, so we never enable a dead-end OAuth flow.
-// Used to recover from setAsDefaultProtocolClient's KDE false negative.
-function isOAuthSchemeRegistered() {
-  if (process.platform !== "linux") return false;
-  try {
-    const { execFileSync } = require("child_process");
-    const handler = execFileSync(
-      "xdg-mime",
-      ["query", "default", `x-scheme-handler/${OAUTH_PROTOCOL}`],
-      { encoding: "utf8", timeout: 3000 }
-    ).trim();
-    return handler.length > 0;
-  } catch {
-    return false;
-  }
-}
-
-// In development, always include the app path argument so macOS/Windows/Linux
-// can launch the project app instead of opening bare Electron.
-function getProtocolAppArgs() {
-  if (!shouldRegisterProtocolWithAppArg()) return [];
-  return [process.argv[1] ? path.resolve(process.argv[1]) : path.resolve(".")];
-}
-
-// Register custom protocol for OAuth callbacks.
-function registerOpenWhisprProtocol() {
-  const protocol = OAUTH_PROTOCOL;
-  if (process.platform === "darwin" && app.isDefaultProtocolClient(protocol)) return true;
-  const htmlHandler = process.platform === "linux" ? getDefaultHtmlHandler() : null;
-  const appArgs = getProtocolAppArgs();
-
-  let result;
-  if (appArgs.length > 0) {
-    result = app.setAsDefaultProtocolClient(protocol, process.execPath, appArgs);
-  } else {
-    result = app.setAsDefaultProtocolClient(protocol);
-  }
-
-  if (htmlHandler) {
-    restoreHtmlHandlerIfChanged(htmlHandler);
-  }
-
-  return result;
-}
-
-// On Linux, setAsDefaultProtocolClient can only name open-whispr.desktop, which
-// AppImage and tar.gz installs don't have, so those (and development) register
-// their own handler entry first and skip it. Otherwise it runs as before, and
-// since it returns a false negative on KDE/Wayland, fall back to probing the
-// system MIME database for an actual handler. This keeps OAuth enabled where the
-// callback can resolve and correctly gated where it can't.
-const linuxSchemeHandler =
-  process.platform === "linux"
-    ? registerLinuxUrlSchemeHandler(OAUTH_PROTOCOL, getProtocolAppArgs())
-    : null;
-const protocolRegistered =
-  linuxSchemeHandler?.registered || registerOpenWhisprProtocol() || isOAuthSchemeRegistered();
-if (!protocolRegistered) {
-  console.warn(`[Auth] Failed to register ${OAUTH_PROTOCOL}:// protocol handler`);
-}
-
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!gotSingleInstanceLock) {
@@ -272,8 +145,8 @@ if (!gotSingleInstanceLock) {
 const isLiveWindow = (window) => window && !window.isDestroyed();
 
 // Ensure macOS menus use the proper casing for the app name
-if (process.platform === "darwin" && app.getName() !== "OpenWhispr") {
-  app.setName("OpenWhispr");
+if (process.platform === "darwin" && app.getName() !== "VoiceInput") {
+  app.setName("VoiceInput");
 }
 
 // Add global error handling for uncaught exceptions
@@ -310,9 +183,7 @@ const { withTrustedDownloads } = require("./src/helpers/registryDownloadTrust");
 const registryTrustedKeys = require("./src/models/registryTrustedKeys.json");
 let registryLoader = null;
 let disposeRegistryIpc = null;
-const UpdateManager = require("./src/updater");
 const GlobeKeyManager = require("./src/helpers/globeKeyManager");
-const DevServerManager = require("./src/helpers/devServerManager");
 const WindowsKeyManager = require("./src/helpers/windowsKeyManager");
 const LinuxKeyManager = require("./src/helpers/linuxKeyManager");
 const TextEditMonitor = require("./src/helpers/textEditMonitor");
@@ -327,8 +198,6 @@ const {
 } = require("./src/helpers/gpuBinaryManager");
 const { resetWhisperGpuFailureOnUpgrade } = require("./src/helpers/whisperGpuUpgradeReset");
 const { createManagedDevicePolicy } = require("./src/helpers/managedDevicePolicy");
-const { installManagedNetworkGuard } = require("./src/helpers/devicePolicyNetwork");
-const { applyOpenWhisprOriginHeader } = require("./src/helpers/sessionHeaders");
 const { i18nMain, changeLanguage } = require("./src/helpers/i18nMain");
 const { ensureYdotool } = require("./src/helpers/ensureYdotool");
 const sidecarRegistry = require("./src/helpers/sidecarRegistry");
@@ -345,7 +214,6 @@ let clipboardManager = null;
 let whisperManager = null;
 let parakeetManager = null;
 let trayManager = null;
-let updateManager = null;
 let managedDevicePolicy = null;
 let globeKeyManager = null;
 let windowsKeyManager = null;
@@ -358,25 +226,8 @@ let ipcHandlers = null;
 let globeKeyAlertShown = false;
 let macAccessibilityFeaturesReady = false;
 let startMacAccessibilityFeatures = null;
-let authBridgeServer = null;
 const WHISPER_WAKE_REWARM_DELAY_MS = 3000;
 let wakeRewarmTimer = null;
-
-function parseAuthBridgePort() {
-  const raw = (process.env.OPENWHISPR_AUTH_BRIDGE_PORT || "").trim();
-  if (!raw) return DEFAULT_AUTH_BRIDGE_PORT;
-
-  const parsed = Number(raw);
-  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
-    return DEFAULT_AUTH_BRIDGE_PORT;
-  }
-
-  return parsed;
-}
-
-const AUTH_BRIDGE_HOST = "127.0.0.1";
-const AUTH_BRIDGE_PORT = parseAuthBridgePort();
-const AUTH_BRIDGE_PATH = "/oauth/callback";
 
 // Set up PATH for production builds to find system tools (whisper.cpp, ffmpeg)
 function setupProductionPath() {
@@ -455,15 +306,6 @@ function initializeCoreManagers() {
     if (details.type !== "GPU") return;
     debugLogger.warn("GPU process gone", { reason: details.reason, exitCode: details.exitCode });
   });
-  // Registration runs before app ready, when the logger cannot write its file yet.
-  if (linuxSchemeHandler?.reason) {
-    debugLogger.warn("Could not register the Linux URL scheme handler entry", {
-      protocol: OAUTH_PROTOCOL,
-      reason: linuxSchemeHandler.reason,
-      protocolRegistered,
-    });
-  }
-
   environmentManager = new EnvironmentManager();
   const uiLanguage = environmentManager.getUiLanguage(app.getLocale());
   changeLanguage(uiLanguage);
@@ -472,17 +314,9 @@ function initializeCoreManagers() {
   windowManager = new WindowManager();
   hotkeyManager = windowManager.hotkeyManager;
   databaseManager = new DatabaseManager();
-  // Restore the last validated account scope before any window, IPC handler,
-  // or meeting flow can read or create notes. Offline launches keep the
-  // account's data visible; a stale or rotated credential fails the hash
-  // check and restores nothing. This is the only call that also restores the
-  // account's last workspace scope (D43).
+  // No account sign-in in this build: the database stays in the signed-out
+  // (null account) scope.
   const accountScopeBinding = require("./src/helpers/accountScopeBinding");
-  const bootAccountId = accountScopeBinding.resolveBootAccountScope({
-    token: require("./src/helpers/tokenStore").get(),
-    binding: accountScopeBinding.read(),
-  });
-  if (bootAccountId) databaseManager.setActiveAccountId(bootAccountId, { atLaunch: true });
   databaseManager.ensureAccountDefaultFolders();
   clipboardManager = new ClipboardManager();
   whisperManager = new WhisperManager();
@@ -570,10 +404,6 @@ function initializeCoreManagers() {
   }
   parakeetManager = new ParakeetManager();
   managedDevicePolicy = createManagedDevicePolicy();
-  updateManager = new UpdateManager({
-    getPolicy: (options) => ipcHandlers?.getUpdatePolicy?.(options) ?? { success: false },
-  });
-  updateManager.setWindowManager(windowManager);
   windowsKeyManager = new WindowsKeyManager();
   linuxKeyManager = new LinuxKeyManager();
   textEditMonitor = new TextEditMonitor();
@@ -600,7 +430,6 @@ function initializeCoreManagers() {
     whisperManager,
     parakeetManager,
     windowManager,
-    updateManager,
     windowsKeyManager,
     linuxKeyManager,
     textEditMonitor,
@@ -608,8 +437,6 @@ function initializeCoreManagers() {
     whisperCudaManager,
     whisperVulkanManager,
     getTrayManager: () => trayManager,
-    oauthProtocolRegistered: protocolRegistered,
-    oauthProtocol: OAUTH_PROTOCOL,
   });
 }
 
@@ -666,107 +493,6 @@ function initializeDeferredManagers() {
   }
 }
 
-let pendingEnterpriseAudioTest = null;
-// The control panel acts on each link once, so a link it can't use never
-// reopens Settings on a later mount; Settings still reads it until consumed.
-let enterpriseAudioTestClaimed = false;
-ipcMain.handle("get-pending-enterprise-audio-test", (_event, consume = false) => {
-  const pending = pendingEnterpriseAudioTest;
-  if (consume) pendingEnterpriseAudioTest = null;
-  return pending;
-});
-ipcMain.handle("claim-enterprise-audio-test", () => {
-  if (enterpriseAudioTestClaimed) return null;
-  enterpriseAudioTestClaimed = true;
-  return pendingEnterpriseAudioTest;
-});
-function handleEnterpriseAudioLink(url) {
-  const request = require("./src/helpers/enterpriseAudioDeepLink").parseEnterpriseAudioDeepLink(
-    url,
-    OAUTH_PROTOCOL
-  );
-  if (!request) return false;
-  pendingEnterpriseAudioTest = request;
-  enterpriseAudioTestClaimed = false;
-  void windowManager?.showControlPanel();
-  windowManager?.controlPanelWindow?.webContents.send("enterprise-audio-test-requested");
-  return true;
-}
-
-app.on("open-url", (event, url) => {
-  event.preventDefault();
-  if (!url.startsWith(`${OAUTH_PROTOCOL}://`)) return;
-  if (handleAffiliateDeepLink(url)) return;
-
-  if (url.includes("upgrade-success")) {
-    handleUpgradeDeepLink();
-    return;
-  }
-
-  if (handleEnterpriseAudioLink(url)) return;
-
-  if (isInvitationDeepLink(url)) {
-    handleInvitationDeepLink(url);
-    return;
-  }
-
-  void handleOAuthDeepLink(url);
-});
-
-const pendingAffiliateDeepLinks = [];
-let affiliateWindowReady = false;
-
-async function flushPendingAffiliateDeepLink() {
-  if (!pendingAffiliateDeepLinks.length || !affiliateWindowReady || !windowManager) return;
-  const urls = pendingAffiliateDeepLinks.splice(0);
-  try {
-    const affiliateLinks = require("./src/helpers/affiliateLinks");
-    let captured = false;
-    for (const url of urls) {
-      if (affiliateLinks.capture(url, OAUTH_PROTOCOL)) captured = true;
-    }
-    if (!captured) return;
-    await windowManager.createControlPanelWindow();
-    windowManager.showControlPanel();
-    if (isLiveWindow(windowManager.controlPanelWindow)) {
-      windowManager.controlPanelWindow.webContents.send("affiliate-link");
-    }
-  } catch (error) {
-    debugLogger?.error("Creator link window could not be opened", { error: error.message });
-  }
-}
-
-function handleAffiliateDeepLink(url) {
-  try {
-    if (url.length > 4096) return false;
-    const parsed = new URL(url);
-    if (parsed.protocol !== `${OAUTH_PROTOCOL}:` || parsed.hostname !== "affiliate") return false;
-    // Packaged configuration may not be loaded when macOS first delivers open-url.
-    pendingAffiliateDeepLinks.push(url);
-    void flushPendingAffiliateDeepLink();
-    return true;
-  } catch {
-    debugLogger?.error("Creator link could not be saved");
-    return false;
-  }
-}
-
-function isInvitationDeepLink(url) {
-  return url.slice(`${OAUTH_PROTOCOL}://`.length).startsWith("invitations/");
-}
-
-// Deep links can arrive before windowManager exists (cold start) or before the
-// renderer has mounted its listener. The token is stashed here and the renderer
-// pulls it via `get-pending-invitation-token` on mount; the push below is a
-// best-effort fast path for an already-running app.
-let pendingInvitationDeepLinkToken = null;
-
-ipcMain.handle("get-pending-invitation-token", () => {
-  const token = pendingInvitationDeepLinkToken;
-  pendingInvitationDeepLinkToken = null;
-  return token;
-});
-
 // A blocked Windows key listener is usually found while the dictation window is
 // still loading, before it listens. The window takes the notice once it mounts.
 let pendingWindowsListenerBlocked = null;
@@ -793,450 +519,6 @@ function reportLinuxHotkeyRefusal(hotkey, error) {
 }
 
 ipcMain.handle("take-linux-hotkey-refusals", () => pendingLinuxHotkeyRefusals.splice(0));
-
-function handleInvitationDeepLink(deepLinkUrl) {
-  try {
-    const match = deepLinkUrl.match(/invitations\/([^/?#]+)/);
-    const token = match?.[1];
-    if (!token) return;
-    pendingInvitationDeepLinkToken = token;
-    if (!windowManager) return;
-    if (isLiveWindow(windowManager.controlPanelWindow)) {
-      windowManager.showControlPanel();
-      // Best-effort fast path — the get-pending-invitation-token pull is the reliable path.
-      windowManager.controlPanelWindow.webContents.send("workspace-invitation-token", token);
-    } else {
-      windowManager.createControlPanelWindow();
-    }
-  } catch (error) {
-    console.error("Invitation deep link parse failed:", error);
-  }
-}
-
-function resolveAuthUrl() {
-  return require("./src/helpers/authSessionUrl").getRendererAuthUrl({ appRoot: __dirname });
-}
-
-function getOauthCookieName() {
-  return process.env.NODE_ENV === "production"
-    ? "__Secure-openwhispr.session_token"
-    : "openwhispr.session_token";
-}
-
-// Trade a signed session cookie value for the raw session.token the bearer
-// plugin expects (used only by the cookie migration below).
-async function exchangeSignedTokenForRawBearer(signedToken) {
-  try {
-    const { getSessionUrl } = require("./src/helpers/authSessionUrl");
-    const res = await net.fetch(getSessionUrl(resolveAuthUrl()), {
-      headers: { Cookie: `${getOauthCookieName()}=${signedToken}` },
-      signal: AbortSignal.timeout(5000),
-      useSessionCookies: false,
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data?.session?.token || null;
-  } catch (err) {
-    if (debugLogger) {
-      debugLogger.warn("Signed-token bearer exchange failed (non-fatal)", {
-        error: err?.message,
-      });
-    }
-    return null;
-  }
-}
-
-// One-time bridge for users upgrading from a build that injected the session
-// cookie into Electron's jar: exchange the existing cookie for a raw bearer
-// token, store it, and remove the cookie. Non-fatal — failures fall through
-// to the normal sign-in flow.
-async function migrateCookieToBearerToken() {
-  const tokenStore = require("./src/helpers/tokenStore");
-  if (tokenStore.get()) return;
-
-  const cookieName = getOauthCookieName();
-  const authUrl = resolveAuthUrl();
-
-  try {
-    const cookies = await session.defaultSession.cookies.get({ url: authUrl, name: cookieName });
-    if (!cookies.length) return;
-
-    const rawToken = await exchangeSignedTokenForRawBearer(cookies[0].value);
-    if (!rawToken) return;
-
-    if (!tokenStore.set(rawToken).success) return;
-    await session.defaultSession.cookies.remove(authUrl, cookieName);
-    if (debugLogger) debugLogger.debug("Migrated cookie to bearer token");
-  } catch (err) {
-    if (debugLogger) {
-      debugLogger.warn("Cookie→bearer token migration failed (non-fatal)", {
-        error: err?.message,
-      });
-    }
-  }
-}
-
-// Persist the bearer token and reload the control panel so the renderer's
-// authClient sends `Authorization: Bearer <token>` on its next request.
-async function applySessionTokenAndRefresh(token) {
-  if (!token) return false;
-  if (!isLiveWindow(windowManager?.controlPanelWindow)) return false;
-
-  const tokenStore = require("./src/helpers/tokenStore");
-  if (!tokenStore.set(token).success) return false;
-
-  const appUrl = DevServerManager.getAppUrl(true);
-  if (appUrl) {
-    windowManager.controlPanelWindow.loadURL(appUrl);
-  } else {
-    const fileInfo = DevServerManager.getAppFilePath(true);
-    if (fileInfo) {
-      windowManager.controlPanelWindow.loadFile(fileInfo.path, { query: fileInfo.query });
-    }
-  }
-
-  if (debugLogger) {
-    debugLogger.debug("Applied bearer token and reloaded control panel", {
-      appChannel: APP_CHANNEL,
-      oauthProtocol: OAUTH_PROTOCOL,
-    });
-  }
-  windowManager.showControlPanel();
-  return true;
-}
-
-const oauthDeepLinkGuard = require("./src/helpers/oauthDeepLinkGuard");
-
-async function fetchSessionUser(bearerToken) {
-  try {
-    const { getSessionUrl } = require("./src/helpers/authSessionUrl");
-    const res = await net.fetch(getSessionUrl(resolveAuthUrl()), {
-      headers: { Authorization: `Bearer ${bearerToken}` },
-      signal: AbortSignal.timeout(5000),
-      credentials: "omit",
-    });
-    if (res.status === 401 || res.status === 403) {
-      return { status: "invalid" };
-    }
-    if (!res.ok) {
-      return { status: "error" };
-    }
-    const data = await res.json();
-    if (!data?.user?.id) {
-      return { status: "invalid" };
-    }
-    return {
-      status: "valid",
-      user: { id: String(data.user.id), email: data.user.email || null },
-    };
-  } catch (err) {
-    if (debugLogger) {
-      debugLogger.warn("OAuth session check failed", { error: err?.message });
-    }
-    return { status: "error" };
-  }
-}
-
-async function confirmAccountSwitch({ currentEmail, incomingEmail }) {
-  const parent = isLiveWindow(windowManager?.controlPanelWindow)
-    ? windowManager.controlPanelWindow
-    : undefined;
-  const detail =
-    currentEmail && incomingEmail
-      ? `You are signed in as ${currentEmail}. Continuing will sign in as ${incomingEmail} and sync new notes and dictations to that account.`
-      : incomingEmail
-        ? `Continuing will replace your current session with ${incomingEmail} and sync new notes and dictations to that account.`
-        : "Continuing will replace your current signed-in session and sync new notes and dictations to the new account.";
-  const options = {
-    type: "warning",
-    buttons: ["Cancel", "Switch account"],
-    defaultId: 0,
-    cancelId: 0,
-    noLink: true,
-    title: "Switch OpenWhispr account?",
-    message: "Replace your current OpenWhispr session?",
-    detail,
-  };
-  const { response } = parent
-    ? await dialog.showMessageBox(parent, options)
-    : await dialog.showMessageBox(options);
-  return response === 1;
-}
-
-function emitBrowserSignInStatus(payload) {
-  if (isLiveWindow(windowManager?.controlPanelWindow)) {
-    windowManager.controlPanelWindow.webContents.send("auth-browser-sign-in-status", payload);
-  }
-}
-
-async function completeDesktopOAuthSignIn({ code, state, source }) {
-  const policy = ipcHandlers?.effectivePolicyManager?.getCurrent?.();
-  if (policy?.localOnly || policy?.code === "DEVICE_POLICY_INVALID") {
-    if (debugLogger) {
-      debugLogger.warn("Browser sign-in callback blocked by device policy", {
-        source,
-        code: policy.code || "LOCAL_ONLY",
-      });
-    }
-    emitBrowserSignInStatus({ status: "failed", reason: "policy_blocked" });
-    return { accepted: false, reason: "policy_blocked" };
-  }
-
-  let exchangeStarted = false;
-  const redeemed = await oauthDeepLinkGuard.redeemCallback({
-    code,
-    state,
-    authUrl: resolveAuthUrl(),
-    fetch: (url, init) => net.fetch(url, { ...init, credentials: "omit", redirect: "error" }),
-    onExchangeStart: () => {
-      exchangeStarted = true;
-      emitBrowserSignInStatus({ status: "exchanging" });
-    },
-  });
-
-  if (!redeemed.ok) {
-    if (redeemed.reason === "already_in_progress") {
-      return { accepted: false, reason: "already_in_progress" };
-    }
-    if (debugLogger) {
-      debugLogger.warn("Browser sign-in callback not accepted", {
-        source,
-        reason: redeemed.reason,
-        status: redeemed.status,
-        error: redeemed.error,
-      });
-    }
-    emitBrowserSignInStatus({ status: "failed", reason: redeemed.reason });
-    return { accepted: false, reason: redeemed.reason };
-  }
-
-  try {
-    const tokenStore = require("./src/helpers/tokenStore");
-    const decision = await oauthDeepLinkGuard.resolveSessionReplacement({
-      currentToken: tokenStore.get(),
-      incomingToken: redeemed.token,
-      fetchSessionUser,
-    });
-
-    if (decision.action === "reject") {
-      if (debugLogger) {
-        debugLogger.warn("Rejected OAuth callback token", { source, reason: decision.reason });
-      }
-      emitBrowserSignInStatus({ status: "failed", reason: decision.reason });
-      return { accepted: false, reason: decision.reason };
-    }
-
-    if (decision.action === "confirm") {
-      const confirmed = await confirmAccountSwitch(decision);
-      if (!confirmed) {
-        if (debugLogger) {
-          debugLogger.info("User declined OAuth account switch", { source });
-        }
-        emitBrowserSignInStatus({ status: "cancelled" });
-        return { accepted: false, reason: "user_cancelled" };
-      }
-    }
-
-    if (!(await applySessionTokenAndRefresh(redeemed.token))) {
-      if (debugLogger) {
-        debugLogger.warn("Failed to store browser sign-in token", { source });
-      }
-      emitBrowserSignInStatus({ status: "failed", reason: "token_store_failed" });
-      return { accepted: false, reason: "token_store_failed" };
-    }
-    return { accepted: true };
-  } catch (err) {
-    if (debugLogger) {
-      debugLogger.error("Browser sign-in completion failed unexpectedly:", err);
-    }
-    if (exchangeStarted) {
-      emitBrowserSignInStatus({ status: "failed", reason: "unexpected_error" });
-    }
-    return { accepted: false, reason: "unexpected_error" };
-  }
-}
-
-async function handleOAuthDeepLink(deepLinkUrl) {
-  try {
-    const verdict = oauthDeepLinkGuard.validateCallbackDeepLink(deepLinkUrl, OAUTH_PROTOCOL);
-    if (verdict.kind === "noop") {
-      windowManager?.showControlPanel();
-      return;
-    }
-    if (verdict.kind === "ignored") {
-      return;
-    }
-    if (verdict.kind === "rejected") {
-      if (debugLogger) {
-        debugLogger.warn("Ignored unexpected OAuth deep link", { reason: verdict.reason });
-      }
-      if (verdict.reason === "token_in_link" || verdict.reason === "malformed_code") {
-        emitBrowserSignInStatus({ status: "failed", reason: verdict.reason });
-      }
-      return;
-    }
-    await completeDesktopOAuthSignIn({
-      code: verdict.code,
-      state: verdict.state,
-      source: "deep-link",
-    });
-  } catch (err) {
-    if (debugLogger) debugLogger.error("Failed to handle OAuth deep link:", err);
-  }
-}
-
-function handleUpgradeDeepLink() {
-  if (isLiveWindow(windowManager?.controlPanelWindow)) {
-    windowManager.controlPanelWindow.webContents.executeJavaScript(
-      'window.dispatchEvent(new Event("upgrade-success"))'
-    );
-    windowManager.showControlPanel();
-  }
-}
-
-function parseJsonBody(req) {
-  return new Promise((resolve, reject) => {
-    let raw = "";
-    req.on("data", (chunk) => {
-      raw += chunk;
-      if (raw.length > 32 * 1024) {
-        reject(new Error("Request body too large"));
-        req.destroy();
-      }
-    });
-    req.on("end", () => {
-      if (!raw) return resolve({});
-      try {
-        resolve(JSON.parse(raw));
-      } catch {
-        reject(new Error("Invalid JSON payload"));
-      }
-    });
-    req.on("error", reject);
-  });
-}
-
-function writeCorsHeaders(res, allowOrigin) {
-  if (!allowOrigin) return;
-  res.setHeader("Access-Control-Allow-Origin", allowOrigin);
-  res.setHeader("Vary", "Origin");
-  res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-}
-
-function startAuthBridgeServer() {
-  if (APP_CHANNEL !== "development" || authBridgeServer) {
-    return;
-  }
-
-  authBridgeServer = http.createServer(async (req, res) => {
-    const bridgeCheck = oauthDeepLinkGuard.validateAuthBridgeRequest({
-      origin: req.headers.origin,
-      secFetchSite: req.headers["sec-fetch-site"],
-      authUrl: resolveAuthUrl(),
-    });
-    if (!bridgeCheck.allowed) {
-      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Forbidden");
-      return;
-    }
-
-    writeCorsHeaders(res, bridgeCheck.allowOrigin);
-    if (req.method === "OPTIONS") {
-      res.writeHead(204);
-      res.end();
-      return;
-    }
-
-    let requestUrl;
-    try {
-      requestUrl = new URL(req.url || "/", `http://${AUTH_BRIDGE_HOST}:${AUTH_BRIDGE_PORT}`);
-    } catch {
-      res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Invalid request URL");
-      return;
-    }
-    if (requestUrl.pathname !== AUTH_BRIDGE_PATH) {
-      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Not found");
-      return;
-    }
-
-    if (req.method !== "GET" && req.method !== "POST") {
-      res.writeHead(405, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Method not allowed");
-      return;
-    }
-
-    let code = requestUrl.searchParams.get("code") || null;
-    let state = requestUrl.searchParams.get("state") || null;
-    let hasToken =
-      requestUrl.searchParams.has("bearer_token") || requestUrl.searchParams.has("token");
-
-    if (req.method === "POST") {
-      try {
-        const body = await parseJsonBody(req);
-        if (typeof body?.code === "string" && body.code) code = body.code;
-        if (typeof body?.state === "string" && body.state) state = body.state;
-        if (
-          body &&
-          typeof body === "object" &&
-          (Object.prototype.hasOwnProperty.call(body, "bearer_token") ||
-            Object.prototype.hasOwnProperty.call(body, "token"))
-        ) {
-          hasToken = true;
-        }
-      } catch (error) {
-        res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
-        res.end(error.message || "Invalid request");
-        return;
-      }
-    }
-
-    if (hasToken || !code || !state) {
-      res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Sign-in link not accepted. Start signing in again from OpenWhispr.");
-      return;
-    }
-
-    let result;
-    try {
-      result = await completeDesktopOAuthSignIn({
-        code,
-        state,
-        source: "auth-bridge",
-      });
-    } catch (error) {
-      if (debugLogger) debugLogger.error("OAuth auth bridge sign-in failed:", error);
-      result = { accepted: false, reason: "unexpected_error" };
-    }
-
-    if (!result?.accepted) {
-      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Sign-in link not accepted. Start signing in again from OpenWhispr.");
-      return;
-    }
-
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end(
-      "<html><body><h3>OpenWhispr sign-in complete.</h3><p>You can close this tab.</p></body></html>"
-    );
-  });
-
-  authBridgeServer.on("error", (error) => {
-    if (debugLogger) {
-      debugLogger.error("OAuth auth bridge server failed:", error);
-    }
-  });
-
-  authBridgeServer.listen(AUTH_BRIDGE_PORT, AUTH_BRIDGE_HOST, () => {
-    if (debugLogger) {
-      debugLogger.debug("OAuth auth bridge server started", {
-        url: `http://${AUTH_BRIDGE_HOST}:${AUTH_BRIDGE_PORT}${AUTH_BRIDGE_PATH}`,
-      });
-    }
-  });
-}
 
 // Startup restores the saved activation mode before any hotkey registers. Desktop
 // backends (GNOME, KDE, Hyprland) register the saved hotkey a moment later, in
@@ -1330,26 +612,14 @@ async function startApp() {
 
   // Phase 1: Core managers + IPC handlers before windows
   initializeCoreManagers();
-  installManagedNetworkGuard({
-    app,
-    session,
-    isAllowed: (url) => ipcHandlers.isProductNetworkAllowed(url),
-  });
   await managedDevicePolicy.start();
-  const effectivePolicyReady = ipcHandlers.refreshEffectivePolicy();
-  if (managedDevicePolicy.getSnapshot().localOnly) await effectivePolicyReady;
   await environmentManager.init();
   // After any upgrade the GPU gets one fresh attempt: clear the remembered
   // failure before the whisper pre-warm below resolves its GPU backend.
   resetWhisperGpuFailureOnUpgrade(environmentManager);
   registerSidecars();
-  startAuthBridgeServer();
 
-  await migrateCookieToBearerToken();
-  void updateManager.refreshPolicy();
   ipcHandlers.loadLocalModelPolicy();
-
-  applyOpenWhisprOriginHeader(session.defaultSession);
 
   await windowManager.setActivationModeCache(environmentManager.getActivationMode());
   windowManager.setFloatingIconAutoHide(environmentManager.getFloatingIconAutoHide());
@@ -1438,27 +708,6 @@ async function startApp() {
   if (!startMinimized) {
     await windowManager.createControlPanelWindow();
   }
-  affiliateWindowReady = true;
-  await flushPendingAffiliateDeepLink();
-
-  // Windows/Linux cold start delivers protocol URLs via argv (macOS uses
-  // open-url); without this scan a deep link that launches the app is lost.
-  const initialProtocolUrl = process.argv.find((arg) => arg.startsWith(`${OAUTH_PROTOCOL}://`));
-  if (initialProtocolUrl && handleAffiliateDeepLink(initialProtocolUrl)) {
-    // Handled.
-  } else if (initialProtocolUrl && handleEnterpriseAudioLink(initialProtocolUrl)) {
-    // The renderer consumes the saved setup request after settings mount.
-  } else {
-    if (initialProtocolUrl && process.platform !== "darwin") {
-      if (initialProtocolUrl.includes("upgrade-success")) {
-        handleUpgradeDeepLink();
-      } else if (isInvitationDeepLink(initialProtocolUrl)) {
-        handleInvitationDeepLink(initialProtocolUrl);
-      } else {
-        void handleOAuthDeepLink(initialProtocolUrl);
-      }
-    }
-  }
 
   await hotkeyManager.hyprlandRegistrationReady;
 
@@ -1528,8 +777,6 @@ async function startApp() {
   trayManager.setWindowManager(windowManager);
   trayManager.setCreateControlPanelCallback(() => windowManager.createControlPanelWindow());
   await trayManager.createTray();
-
-  updateManager.checkForUpdatesOnStartup();
 
   if (process.platform === "darwin") {
     const { isGlobeLikeHotkey, isMouseButtonHotkey } = require("./src/helpers/hotkeyManager");
@@ -2006,28 +1253,12 @@ async function startApp() {
   }
 }
 
-ipcMain.on("mac-accessibility-features-ready", (_event, expectedAccountScope) => {
+// There is no onboarding or sign-in to wait for: the first rendered window
+// starts the protected macOS features.
+ipcMain.on("mac-accessibility-features-ready", () => {
   if (process.platform !== "darwin") return;
-  if (expectedAccountScope) {
-    const accountScopeBinding = require("./src/helpers/accountScopeBinding");
-    const currentAccountScope = accountScopeBinding.resolveActiveAccountScope({
-      ...require("./src/helpers/tokenStore").getState(),
-      binding: accountScopeBinding.read(),
-    });
-    if (!accountScopeBinding.matchesActiveAccountScope(expectedAccountScope, currentAccountScope)) {
-      debugLogger.info("[Accessibility] Ignoring stale account-scoped readiness signal");
-      return;
-    }
-  }
   macAccessibilityFeaturesReady = true;
   startMacAccessibilityFeatures?.();
-});
-
-// Listen for usage limit reached from dictation overlay, forward to control panel
-ipcMain.on("limit-reached", (_event, data) => {
-  if (isLiveWindow(windowManager?.controlPanelWindow)) {
-    windowManager.controlPanelWindow.webContents.send("limit-reached", data);
-  }
 });
 
 // App event handlers
@@ -2053,19 +1284,6 @@ if (gotSingleInstanceLock) {
       windowManager.createMainWindow();
     }
 
-    // Check for OAuth protocol URL in command line arguments (Windows/Linux)
-    const url = commandLine.find((arg) => arg.startsWith(`${OAUTH_PROTOCOL}://`));
-    if (url) {
-      if (handleAffiliateDeepLink(url)) return;
-      if (handleEnterpriseAudioLink(url)) return;
-      if (url.includes("upgrade-success")) {
-        handleUpgradeDeepLink();
-      } else if (isInvitationDeepLink(url)) {
-        handleInvitationDeepLink(url);
-      } else {
-        void handleOAuthDeepLink(url);
-      }
-    }
   });
 
   app
@@ -2158,13 +1376,6 @@ if (gotSingleInstanceLock) {
     if (isShuttingDown) return;
     isShuttingDown = true;
     managedDevicePolicy?.stop();
-    if (updateManager && updateManager.isQuittingForUpdate) {
-      // Quit must proceed for the installer to run, so no preventDefault;
-      // sidecar shutdown is best-effort (the reaper cleans up orphans on relaunch).
-      performSyncTeardown();
-      sidecarRegistry.shutdownAll().catch(() => {});
-      return;
-    }
     event.preventDefault();
     performSyncTeardown();
     Promise.allSettled([
@@ -2197,10 +1408,6 @@ function performSyncTeardown() {
     wakeRewarmTimer = null;
   }
   whisperManager?.cancelWakeGpuRetry();
-  if (authBridgeServer) {
-    authBridgeServer.close();
-    authBridgeServer = null;
-  }
   if (hotkeyManager) {
     hotkeyManager.unregisterAll();
   } else {
@@ -2211,5 +1418,4 @@ function performSyncTeardown() {
   if (linuxKeyManager) linuxKeyManager.stop();
   if (ipcHandlers) ipcHandlers._cleanupTextEditMonitor();
   if (textEditMonitor) textEditMonitor.stopMonitoring();
-  if (updateManager) updateManager.cleanup();
 }

@@ -19,7 +19,7 @@ const aliases = {
   permissions: ["privacyData", null],
 };
 
-test("aliases, help section, repeated requests, plain opens and close reset have one navigation owner", (t) => {
+test("aliases, repeated requests, plain opens and close reset have one navigation owner", (t) => {
   installBrowserGlobals(t);
   for (const [request, [section, tab]] of Object.entries(aliases)) {
     const navigation = createSettingsNavigationStore();
@@ -47,13 +47,9 @@ test("aliases, help section, repeated requests, plain opens and close reset have
       [null, null, null, null]
     );
     actions.openSettings();
-    assert.equal(navigation.getState().section, "account");
+    assert.equal(navigation.getState().section, "general");
   }
-  const helpNav = createSettingsNavigationStore();
-  helpNav.getState().openSettings("help");
-  assert.equal(helpNav.getState().section, "help", "Get Help section resolves directly");
-  assert.equal(createSettingsNavigationStore("help").getState().section, "help");
-  assert.equal(createSettingsNavigationStore("unrecognized").getState().section, "account");
+  assert.equal(createSettingsNavigationStore("unrecognized").getState().section, "general");
 });
 
 test("onNamedNavigation fires for named opens and not for plain opens", (t) => {
@@ -189,8 +185,8 @@ test("explicit sub-tab requests, user sub-tab persistence across visits, and rep
   navigation.getState().openSettings("meetings");
   assert.equal(navigation.getState().llmTab, "noteFormatting");
 
-  // Explicit workspacePeople sub-tab passes through requestedSubTab.
-  navigation.getState().openSettings("workspacePeople", "members");
-  assert.equal(navigation.getState().section, "workspacePeople");
-  assert.equal(navigation.getState().requestedSubTab, "members");
+  // An explicit sub-tab passes through requestedSubTab.
+  navigation.getState().openSettings("system", "updates");
+  assert.equal(navigation.getState().section, "system");
+  assert.equal(navigation.getState().requestedSubTab, "updates");
 });

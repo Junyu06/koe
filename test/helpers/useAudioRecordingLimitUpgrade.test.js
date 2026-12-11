@@ -108,80 +108,6 @@ async function mountHook(t) {
 
 const pills = (toasts) => toasts.filter((entry) => entry.presentation === "dictation-error");
 
-test("a dictation refused at the weekly Cloud limit offers Upgrade instead of Retry", async (t) => {
-  const { manager, toasts, opened } = await mountHook(t);
-
-  // A streaming start refused at the token mint: nothing was recorded.
-  await React.act(async () =>
-    manager.callbacks.onError({
-      code: "LIMIT_REACHED",
-      title: "Streaming Error",
-      description: "Failed to start streaming: Weekly word limit reached",
-    })
-  );
-  const [pill] = pills(toasts);
-  assert.equal(pill.title, LIMIT_TITLE);
-  assert.equal(pill.description, LIMIT_DESCRIPTION, "never the API's English");
-  assert.equal(pill.variant, "default", "a notice, not a failure");
-  assert.deepEqual(
-    pill.actions.map((action) => action.label),
-    [UPGRADE]
-  );
-
-  pill.actions[0].onClick();
-  assert.deepEqual(opened, ["upgradePrompt"]);
-});
-
-test("a refused batch recording that History kept says it can be transcribed after upgrading", async (t) => {
-  const { manager, toasts } = await mountHook(t);
-
-  await React.act(async () =>
-    manager.callbacks.onError({
-      code: "LIMIT_REACHED",
-      title: "Transcription Error",
-      description: "Transcription failed: Weekly Cloud word limit reached",
-      recordingKept: true,
-    })
-  );
-  const [pill] = pills(toasts);
-  assert.equal(pill.title, LIMIT_TITLE);
-  assert.equal(pill.description, KEPT_DESCRIPTION);
-  assert.deepEqual(
-    pill.actions.map((action) => action.label),
-    [UPGRADE]
-  );
-});
-
-test("the dictation that uses up the weekly words is pasted, then the pill offers Upgrade", async (t) => {
-  const { manager, toasts, opened, limitNotices } = await mountHook(t);
-
-  await React.act(async () =>
-    manager.callbacks.onTranscriptionComplete({
-      success: true,
-      text: "Thanks for the time today.",
-      rawText: "Thanks for the time today.",
-      clientTranscriptionId: "client-at-limit",
-      source: "openwhispr",
-      limitReached: true,
-      wordsUsed: 2000,
-      wordsRemaining: 0,
-    })
-  );
-
-  assert.deepEqual(limitNotices, [{ wordsUsed: 2000, limit: 2000 }]);
-  const [notice] = pills(toasts);
-  assert.equal(notice.variant, "default", "a notice, not a failure");
-  assert.equal(notice.title, LIMIT_TITLE);
-  assert.equal(notice.description, "upgradePrompt.limitDescription");
-  assert.deepEqual(
-    notice.actions.map((action) => action.label),
-    [UPGRADE]
-  );
-
-  notice.actions[0].onClick();
-  assert.deepEqual(opened, ["upgradePrompt"]);
-});
-
 test("a cloud dictation under the limit raises no notice", async (t) => {
   const { manager, toasts, limitNotices } = await mountHook(t);
 
@@ -304,27 +230,6 @@ async function mountStartHook(t, { cloudUsage, streaming = false }) {
 const AT_LIMIT = { success: true, isSubscribed: false, wordsUsed: 2040, limit: 2000 };
 const UNDER_LIMIT = { success: true, isSubscribed: false, wordsUsed: 1240, limit: 2000 };
 const SUBSCRIBED = { success: true, isSubscribed: true, wordsUsed: 5200, limit: -1 };
-
-test("a batch dictation is not started once the weekly limit holds", async (t) => {
-  const { start, refuseAtLimit, toasts, usageChecks } = await mountStartHook(t, {
-    cloudUsage: async () => AT_LIMIT,
-  });
-
-  await refuseAtLimit();
-  toasts.length = 0;
-  assert.equal(await start(), false);
-
-  assert.equal(usageChecks.length, 1);
-  assert.deepEqual(globalThis.__limitGateStarts, [], "nothing recorded");
-  const [pill] = pills(toasts);
-  assert.equal(pill.title, LIMIT_TITLE);
-  assert.equal(pill.description, LIMIT_DESCRIPTION);
-  assert.equal(pill.variant, "default");
-  assert.deepEqual(
-    pill.actions.map((action) => action.label),
-    [UPGRADE]
-  );
-});
 
 for (const [name, cloudUsage] of [
   ["after an upgrade", async () => SUBSCRIBED],

@@ -1,28 +1,13 @@
 import React, { Suspense, useState, useEffect, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { useShallow } from "zustand/react/shallow";
 import { useStore } from "zustand";
 import type { SettingsNavigationStore } from "../stores/settingsNavigationStore";
-import { Button } from "./ui/button";
-import { PAGE_CONTENT_WIDTH_CLASS } from "./ui/pageWidth";
-import { cn } from "./lib/utils";
-import { BIDI_VALUE_TOKEN, BidiInterpolatedText } from "./ui/BidiInterpolatedText";
-import { Download, RefreshCw, Loader2, AlertTriangle } from "./icons";
-import UpgradePrompt from "./UpgradePrompt";
-import PostMigrationOnboarding from "./PostMigrationOnboarding";
 import { RequiredModelsBanner } from "./RequiredModelsBanner";
 import { ConfirmDialog, AlertDialog } from "./ui/dialog";
 import { useDialogs } from "../hooks/useDialogs";
-import { useSignOut } from "../hooks/useSignOut";
 import { useHotkey } from "../hooks/useHotkey";
 import { useToast } from "./ui/useToast";
-import { useUpdater } from "../hooks/useUpdater";
-import { updatePolicyMessageKey } from "../utils/updatePolicyMessage";
 import { useAuth } from "../hooks/useAuth";
-import { useJoinableWorkspaces } from "../hooks/useJoinableWorkspaces";
-import { workEmailDomain } from "../utils/personalEmailDomains";
-import { useUsage } from "../hooks/useUsage";
-import { decideUpsell } from "../lib/upsell";
 import { useCollapsibleSidebar } from "../hooks/useCollapsibleSidebar";
 import {
   useTranscriptions,
@@ -32,24 +17,12 @@ import {
   updateTranscription as updateInStore,
   clearTranscriptions as clearStore,
 } from "../stores/transcriptionStore";
-import { clearInsightsCache } from "../lib/insightsCache";
 import { getSettings, useSettingsStore } from "../stores/settingsStore";
 import { usePolicyStore } from "../stores/policyStore";
-import { useWorkspaceStore } from "../stores/workspaceStore";
-import { startWorkspaceScopeBridge } from "../stores/workspaceScopeBridge";
-import { useEnsureDefaultWorkspace } from "../hooks/useWorkspace";
-import type { EnterpriseAudioTestLink } from "../types/enterpriseAudio";
-import {
-  getEffectiveDictionaryWords,
-  getKeytermDictionaryWords,
-  limitBatchKeyterms,
-} from "../utils/snippets";
-import { sarvamTranscriptLanguage } from "../utils/sarvam";
-import { refreshFourierOffer, savedAudioFourierAccount } from "../helpers/fourierPilotSelection";
+import { getKeytermDictionaryWords, limitBatchKeyterms } from "../utils/snippets";
 import { providerCleanupStandsIn } from "../helpers/dictationRouting";
 import {
   isTranscriptionContextAllowed,
-  isUpdateRequiredByOrg,
   transcriptionChoiceRefusal,
 } from "../stores/policyRules";
 import {
@@ -65,11 +38,9 @@ import {
 import ControlPanelSidebar from "./ControlPanelSidebar";
 import ControlPanelTopBar from "./ControlPanelTopBar";
 import { useControlPanelNavItems, type ControlPanelView } from "./controlPanelNav";
-import ProfileMenu from "./ProfileMenu";
 
 import { getCachedPlatform } from "../utils/platform";
 import { isAccessibilitySkipped } from "../utils/permissions";
-import { useSignInCloudNudge } from "../hooks/useSignInCloudNudge";
 import {
   applyChineseScript,
   applyChineseScriptAfterCleanup,
@@ -80,24 +51,15 @@ import { getAgentName } from "../utils/agentName";
 import HistoryView from "./HistoryView";
 import { assertValidCleanupOutput } from "../utils/cleanupOutput";
 import { providerErrorActions, providerErrorToastProps } from "../utils/describeProviderError";
-import SharedDictionaryArrivalToastListener from "./SharedDictionaryArrivalToastListener";
 import { syncService } from "../services/SyncService.js";
 import logger from "../utils/logger";
-import AcceptInvitationModal from "./AcceptInvitationModal";
-import JoinYourTeamModal from "./JoinYourTeamModal";
 import { GpuAccelerationBanner } from "./GpuAccelerationBanner";
 import { useModalGate } from "../stores/modalGateStore";
-import {
-  consumePendingInvitationToken,
-  clearPendingInvitationToken,
-} from "../utils/pendingInvitationToken";
 
 const platform = getCachedPlatform();
 
 const SIDEBAR_WIDTH_PX = 192;
 
-const ReferralModal = React.lazy(() => import("./ReferralModal"));
-const InsightsView = React.lazy(() => import("./InsightsView"));
 const DictionaryView = React.lazy(() => import("./DictionaryView"));
 const CommandSearch = React.lazy(() => import("./CommandSearch"));
 
@@ -110,21 +72,12 @@ export default function ControlPanel({
   const history = useTranscriptions();
   const [isLoading, setIsLoading] = useState(true);
   const openSettings = useStore(settingsNavigation, (state) => state.openSettings);
-  const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
-  const [showPostMigration, setShowPostMigration] = useState(false);
-  const [postMigrationChecked, setPostMigrationChecked] = useState(platform !== "darwin");
-  useModalGate("postMigrationPending", !postMigrationChecked);
-  const [limitData, setLimitData] = useState<{ wordsUsed: number; limit: number } | null>(null);
-  const hasShownUpgradePrompt = useRef(false);
   const [aiCTADismissed, setAiCTADismissed] = useState(
     () => localStorage.getItem("aiCTADismissed") === "true"
   );
-  const [showReferrals, setShowReferrals] = useState(false);
-  const [invitationToken, setInvitationToken] = useState<string | null>(null);
   const [showSearch, setShowSearch] = useState(false);
   const showDiscarded = useShowDiscarded();
   const [activeView, setActiveView] = useState<ControlPanelView>("home");
-  useModalGate("invitation", invitationToken !== null);
   const navItems = useControlPanelNavItems();
   const {
     collapsed: sidebarCollapsed,
@@ -134,121 +87,10 @@ export default function ControlPanel({
     hidePeek: hideSidebarPeek,
     leaveToggle: leaveSidebarToggle,
   } = useCollapsibleSidebar();
-  const updateReadyToastShown = useRef(false);
   const { hotkey } = useHotkey();
   const { toast } = useToast();
   const useCleanupModel = useSettingsStore((settings) => settings.useCleanupModel);
-  const { isSignedIn, isOfflineAccount, isLoaded: authLoaded, user } = useAuth();
-  // Derived values only, so a workspace list refresh doesn't re-render the whole panel.
-  const { workspacesLoaded, workspacesReady, activeWorkspaceId, suppressDomainAutoPrompt } =
-    useWorkspaceStore(
-      useShallow((state) => ({
-        workspacesLoaded: state.loaded,
-        // Wait for a post-validation refresh if we only have an offline-cached error snapshot.
-        workspacesReady: state.loaded && !(state.error && state.loading),
-        activeWorkspaceId: state.activeWorkspaceId,
-        // Already in a team (or membership unknown): domain matches wait for the switcher entry.
-        suppressDomainAutoPrompt:
-          state.error || state.workspaces.some((workspace) => !workspace.is_account_default),
-      }))
-    );
-  const memberWorkspaceIds = useWorkspaceStore(
-    useShallow((state) => state.workspaces.map((workspace) => workspace.id))
-  );
-  const [manualJoinOpen, setManualJoinOpen] = useState(false);
-  // Suppressed until auth is validated, email is verified, and no deep-linked invitation is open.
-  const {
-    joinable,
-    allJoinable,
-    actionableCount: actionableJoinableCount,
-    pending: joinablePending,
-    dismiss: dismissJoinable,
-    closePrompt: closeJoinPrompt,
-    markRequested,
-    removeEntry: removeJoinableEntry,
-    reload: reloadJoinable,
-  } = useJoinableWorkspaces(
-    user?.id ?? null,
-    isSignedIn && !isOfflineAccount && !invitationToken && user?.emailVerified !== false,
-    {
-      suppressDomainAutoPrompt,
-      workspacesReady,
-      memberWorkspaceIds,
-    }
-  );
-  // The dialog closes without a dismissal when its list empties (an invitation link opened,
-  // the account changed, the last entry was joined), so the manual flag must follow, or the
-  // dialog would reopen on its own once the list comes back.
-  const hasJoinable = allJoinable.length > 0;
-  useEffect(() => {
-    if (!hasJoinable) setManualJoinOpen(false);
-  }, [hasJoinable]);
-  useEffect(() => {
-    setManualJoinOpen(false);
-  }, [isSignedIn, user?.id]);
-  useModalGate("joinYourTeamPending", joinablePending);
-  const usage = useUsage();
-  const upsell = decideUpsell({
-    authLoaded,
-    isSignedIn,
-    hasPaidAccess: usage?.hasPaidAccess ?? null,
-    isPastDue: usage?.isPastDue ?? false,
-  });
-
-  const {
-    status: updateStatus,
-    downloadProgress,
-    isDownloading,
-    isInstalling,
-    downloadUpdate,
-    installUpdate,
-  } = useUpdater();
-
-  const openTranscriptionSettings = useCallback(
-    () => openSettings("transcription"),
-    [openSettings]
-  );
-  useSignInCloudNudge(isSignedIn, openTranscriptionSettings);
-  const [audioTestLink, setAudioTestLink] = useState<EnterpriseAudioTestLink | null>(null);
-  useEffect(() => {
-    const claim = (): void => {
-      void window.electronAPI?.claimEnterpriseAudioTest?.().then((link) => {
-        if (link) setAudioTestLink(link);
-      });
-    };
-    claim();
-    return window.electronAPI?.onEnterpriseAudioTestRequested?.(claim);
-  }, []);
-  // Settings consumes a link for the active workspace; any other one is dropped here.
-  useEffect(() => {
-    if (!audioTestLink || !authLoaded || (isSignedIn && !workspacesLoaded)) return;
-    setAudioTestLink(null);
-    if (isSignedIn && audioTestLink.workspaceId === activeWorkspaceId) {
-      openTranscriptionSettings();
-      return;
-    }
-    void window.electronAPI?.getPendingEnterpriseAudioTest?.(true);
-    toast({ description: t("enterprise.audio.testLinkOtherWorkspace") });
-  }, [
-    audioTestLink,
-    authLoaded,
-    isSignedIn,
-    workspacesLoaded,
-    activeWorkspaceId,
-    openTranscriptionSettings,
-    toast,
-    t,
-  ]);
-
-  // Main resolves where new private notes go from the workspace this window has active.
-  useEffect(startWorkspaceScopeBridge, []);
-  useEnsureDefaultWorkspace();
-  const showDictionary = useCallback(() => {
-    settingsNavigation.getState().setSettingsOpen(false);
-    setActiveView("dictionary");
-  }, [settingsNavigation]);
-  const updateRequiredByOrg = usePolicyStore(isUpdateRequiredByOrg);
-  const policyMinAppVersion = usePolicyStore((s) => s.policy?.minAppVersion ?? null);
+  const { isSignedIn, isLoaded: authLoaded, user } = useAuth();
 
   const {
     confirmDialog,
@@ -258,7 +100,6 @@ export default function ControlPanel({
     hideConfirmDialog,
     hideAlertDialog,
   } = useDialogs();
-  const { requestSignOut } = useSignOut({ showConfirmDialog, showAlertDialog });
 
   const loadTranscriptions = useCallback(
     async (includeDiscarded?: boolean) => {
@@ -282,25 +123,6 @@ export default function ControlPanel({
   }, [loadTranscriptions]);
 
   useEffect(() => {
-    if (platform !== "darwin") return;
-    const check = window.electronAPI?.getPostMigrationState?.();
-    if (!check) {
-      setPostMigrationChecked(true);
-      return;
-    }
-    check
-      .then((state) => {
-        if (state?.justMigrated) setShowPostMigration(true);
-      })
-      .finally(() => setPostMigrationChecked(true));
-  }, []);
-
-  const dismissPostMigrationPermanently = useCallback(async () => {
-    await window.electronAPI?.markBundleMigrated?.();
-    setShowPostMigration(false);
-  }, []);
-
-  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const mod = platform === "darwin" ? e.metaKey : e.ctrlKey;
       if (mod && e.key === "k") {
@@ -312,85 +134,10 @@ export default function ControlPanel({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  useEffect(() => {
-    if (updateStatus.updateDownloaded && !isDownloading) {
-      if (!updateReadyToastShown.current) {
-        updateReadyToastShown.current = true;
-        toast({
-          title: t("controlPanel.update.readyTitle"),
-          description: t("controlPanel.update.readyDescription"),
-          variant: "success",
-        });
-      }
-    } else {
-      updateReadyToastShown.current = false;
-    }
-  }, [updateStatus.updateDownloaded, isDownloading, toast, t]);
-
-  useEffect(() => {
-    const dispose = window.electronAPI?.onLimitReached?.(
-      (data: { wordsUsed: number; limit: number }) => {
-        if (!hasShownUpgradePrompt.current) {
-          hasShownUpgradePrompt.current = true;
-          setLimitData(data);
-          setShowUpgradePrompt(true);
-        } else {
-          toast({
-            title: t("controlPanel.limit.weeklyTitle"),
-            description: t("controlPanel.limit.weeklyDescription"),
-            duration: 5000,
-          });
-        }
-      }
-    );
-
-    return () => {
-      dispose?.();
-    };
-  }, [toast, t]);
-
-  useEffect(() => {
-    if (!usage?.isPastDue) return;
-    if (sessionStorage.getItem("pastDueNotified")) return;
-    sessionStorage.setItem("pastDueNotified", "true");
-    toast({
-      title: t("controlPanel.billing.pastDueTitle"),
-      description: t("controlPanel.billing.pastDueDescription"),
-      variant: "destructive",
-      duration: 8000,
-    });
-  }, [usage?.isPastDue, toast, t]);
-
-  useEffect(() => {
-    const unsubscribe = window.electronAPI?.onWorkspaceInvitationToken?.((token) => {
-      setInvitationToken(token);
-      // Consume the main-process stash so a handled push isn't re-pulled on a
-      // later remount.
-      void window.electronAPI?.getPendingInvitationToken?.();
-    });
-    window.electronAPI?.getPendingInvitationToken?.().then((token) => {
-      if (token) setInvitationToken(token);
-    });
-    return () => unsubscribe?.();
-  }, []);
-
-  useEffect(() => {
-    // Also when signed out (the modal's "Sign in to accept" handles auth);
-    // isSignedIn stays in the deps so a stored token resurfaces after sign-in.
-    if (!authLoaded) return;
-    const pending = consumePendingInvitationToken();
-    if (pending) {
-      setInvitationToken(pending);
-      clearPendingInvitationToken();
-    }
-  }, [authLoaded, isSignedIn]);
-
   // When accessibility is missing on macOS, open the permissions settings page
   useEffect(() => {
     const cleanup = window.electronAPI?.onAccessibilityMissing?.(async () => {
       if (isAccessibilitySkipped()) return;
-      const migration = await window.electronAPI?.getPostMigrationState?.();
-      if (migration?.justMigrated) return;
       openSettings("privacyData");
       toast({
         title: t("controlPanel.accessibilityMissing.title"),
@@ -401,15 +148,6 @@ export default function ControlPanel({
     return () => cleanup?.();
   }, [openSettings, toast, t]);
 
-  // The dictation panel's Upgrade: the limit dialog, whether or not it showed this session.
-  const openUpgradePrompt = useCallback(() => {
-    hasShownUpgradePrompt.current = true;
-    setShowUpgradePrompt(true);
-  }, []);
-  useEffect(() => {
-    settingsNavigation.setState({ openUpgradePrompt });
-    return () => settingsNavigation.setState({ openUpgradePrompt: null });
-  }, [settingsNavigation, openUpgradePrompt]);
   const copyToClipboard = useCallback(
     async (text: string) => {
       try {
@@ -474,8 +212,6 @@ export default function ControlPanel({
           const result = await window.electronAPI.clearTranscriptions();
           if (result.success) {
             clearStore();
-            // Insights is unmounted here, and would otherwise paint the cleared totals.
-            clearInsightsCache();
             syncService.requestSyncAll("manual");
             toast({
               title: t("controlPanel.history.clearAllSuccess"),
@@ -549,27 +285,19 @@ export default function ControlPanel({
           return;
         }
         const sameOwner = captureInferenceOwner(DICTATION_INFERENCE_SCOPES);
-        await refreshFourierOffer(s, user?.id);
         const result = await window.electronAPI.retryTranscription(id, {
           managed,
-          fourierAccount: savedAudioFourierAccount(s, user?.id),
           useLocalWhisper: s.useLocalWhisper,
           localTranscriptionProvider: s.localTranscriptionProvider,
           cloudTranscriptionMode: s.cloudTranscriptionMode,
           cloudTranscriptionProvider: s.cloudTranscriptionProvider,
           cloudTranscriptionModel: s.cloudTranscriptionModel,
           cloudTranscriptionBaseUrl: s.cloudTranscriptionBaseUrl,
-          sarvamMode: s.sarvamMode,
-          cortiEnvironment: s.cortiEnvironment,
-          cortiTenant: s.cortiTenant,
           parakeetModel: s.parakeetModel,
           cohereModel: s.cohereModel,
           whisperModel: s.whisperModel,
           preferredLanguage: s.preferredLanguage,
-          keyterms:
-            s.cloudTranscriptionProvider === "sarvam"
-              ? getEffectiveDictionaryWords(s)
-              : limitBatchKeyterms(getKeytermDictionaryWords(s)),
+          keyterms: limitBatchKeyterms(getKeytermDictionaryWords(s)),
           transcriptionMode: s.transcriptionMode,
           remoteTranscriptionType: s.remoteTranscriptionType,
           remoteTranscriptionUrl: s.remoteTranscriptionUrl,
@@ -579,12 +307,7 @@ export default function ControlPanel({
           const rawText = result.transcription.text;
           if (!sameOwner() && useCleanupModel) return;
           const requestedLanguage = s.preferredLanguage || "auto";
-          const transcriptLanguage =
-            sarvamTranscriptLanguage(
-              result.transcription.provider,
-              s.sarvamMode,
-              requestedLanguage
-            ) ?? requestedLanguage;
+          const transcriptLanguage = requestedLanguage;
           let finalTranscription = result.transcription;
 
           let scriptHandledText: string | undefined;
@@ -722,88 +445,12 @@ export default function ControlPanel({
         });
       }
     },
-    [toast, t, useCleanupModel, user?.id]
+    [toast, t, useCleanupModel]
   );
 
   const toggleShowDiscarded = useCallback(() => {
     loadTranscriptions(!showDiscarded);
   }, [loadTranscriptions, showDiscarded]);
-
-  const handleUpdateClick = async () => {
-    if (updateStatus.updateDownloaded) {
-      showConfirmDialog({
-        title: t("controlPanel.update.installTitle"),
-        description: t("controlPanel.update.installDescription"),
-        onConfirm: async () => {
-          try {
-            await installUpdate();
-          } catch (error) {
-            const policyMessage = updatePolicyMessageKey(error);
-            if (policyMessage) {
-              toast({ title: t(policyMessage) });
-              return;
-            }
-            toast({
-              title: t("controlPanel.update.couldNotInstallTitle"),
-              description: t("controlPanel.update.couldNotInstallDescription"),
-              variant: "destructive",
-            });
-          }
-        },
-      });
-    } else if (updateStatus.updateAvailable && !isDownloading) {
-      try {
-        await downloadUpdate();
-      } catch (error) {
-        const policyMessage = updatePolicyMessageKey(error);
-        if (policyMessage) {
-          toast({ title: t(policyMessage) });
-          return;
-        }
-        toast({
-          title: t("controlPanel.update.couldNotDownloadTitle"),
-          description: t("controlPanel.update.couldNotDownloadDescription"),
-          variant: "destructive",
-        });
-      }
-    }
-  };
-
-  const getUpdateButtonContent = () => {
-    if (isInstalling) {
-      return (
-        <>
-          <Loader2 size={14} className="animate-spin" />
-          <span>{t("controlPanel.update.installing")}</span>
-        </>
-      );
-    }
-    if (isDownloading) {
-      return (
-        <>
-          <Loader2 size={14} className="animate-spin" />
-          <span>{Math.round(downloadProgress)}%</span>
-        </>
-      );
-    }
-    if (updateStatus.updateDownloaded) {
-      return (
-        <>
-          <RefreshCw size={14} />
-          <span>{t("controlPanel.update.installButton")}</span>
-        </>
-      );
-    }
-    if (updateStatus.updateAvailable) {
-      return (
-        <>
-          <Download size={14} />
-          <span>{t("controlPanel.update.availableButton")}</span>
-        </>
-      );
-    }
-    return null;
-  };
 
   return (
     <div className="h-screen bg-surface-secondary flex flex-col">
@@ -824,52 +471,6 @@ export default function ControlPanel({
         title={alertDialog.title}
         description={alertDialog.description}
         onOk={() => {}}
-      />
-
-      <UpgradePrompt
-        open={showUpgradePrompt}
-        onOpenChange={setShowUpgradePrompt}
-        onViewPlans={() => openSettings("plansBilling")}
-        wordsUsed={limitData?.wordsUsed}
-        limit={limitData?.limit}
-      />
-
-      <PostMigrationOnboarding
-        open={showPostMigration}
-        onOpenChange={setShowPostMigration}
-        onDone={dismissPostMigrationPermanently}
-      />
-
-      {showReferrals && (
-        <Suspense fallback={null}>
-          <ReferralModal open={showReferrals} onOpenChange={setShowReferrals} />
-        </Suspense>
-      )}
-
-      <AcceptInvitationModal
-        token={invitationToken}
-        onClose={() => setInvitationToken(null)}
-      />
-
-      <JoinYourTeamModal
-        joinable={manualJoinOpen ? allJoinable : joinable}
-        domain={workEmailDomain(user?.email)}
-        manual={manualJoinOpen}
-        onDismiss={() => {
-          if (manualJoinOpen) {
-            setManualJoinOpen(false);
-            if (joinable.length > 0) dismissJoinable();
-          } else {
-            dismissJoinable();
-          }
-        }}
-        onRequested={markRequested}
-        onReload={reloadJoinable}
-        onJoined={({ workspaceId }) => {
-          removeJoinableEntry(workspaceId);
-          closeJoinPrompt();
-          setManualJoinOpen(false);
-        }}
       />
 
       {/* Always mounted so the palette chunk is warm and Radix can play its exit animation. */}
@@ -906,38 +507,7 @@ export default function ControlPanel({
             activeView={activeView}
             onViewChange={setActiveView}
             onOpenSettings={() => openSettings()}
-            onOpenHelp={() => openSettings("help")}
-            onOpenReferrals={() => setShowReferrals(true)}
-            onUpgrade={() => openSettings("plansBilling")}
-            isOverLimit={usage?.isOverLimit ?? false}
-            isSignedIn={isSignedIn}
-            upsell={upsell}
             settingsNavigation={settingsNavigation}
-            workspaceIntroAllowed
-            joinableCount={allJoinable.length}
-            actionableJoinableCount={actionableJoinableCount}
-            onOpenJoinWorkspaces={() => {
-              reloadJoinable();
-              setManualJoinOpen(true);
-            }}
-            updateAction={
-              updateStatus.updateMode !== "it_managed" &&
-              !updateStatus.isDevelopment &&
-              (updateStatus.updateAvailable ||
-                updateStatus.updateDownloaded ||
-                isDownloading ||
-                isInstalling) ? (
-                <Button
-                  variant={updateStatus.updateDownloaded ? "default" : "outline"}
-                  size="sm"
-                  onClick={handleUpdateClick}
-                  disabled={isInstalling || isDownloading}
-                  className="gap-1.5 text-xs w-full h-7"
-                >
-                  {getUpdateButtonContent()}
-                </Button>
-              ) : undefined
-            }
           />
         </div>
         <main className="flex-1 flex flex-col overflow-hidden p-2">
@@ -949,76 +519,9 @@ export default function ControlPanel({
               onToggleMouseEnter={sidebarCollapsed ? showSidebarPeek : undefined}
               onToggleMouseLeave={sidebarCollapsed ? leaveSidebarToggle : undefined}
               onOpenSearch={() => setShowSearch(true)}
-              actions={
-                <div className="flex items-center gap-2">
-                  <ProfileMenu
-                    onOpenSettings={openSettings}
-                    onOpenReferrals={() => setShowReferrals(true)}
-                    onSignOut={requestSignOut}
-                  />
-                </div>
-              }
             />
             <div className="scrollbar-hidden flex-1 overflow-y-auto">
-              {updateRequiredByOrg && (
-                <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "px-6 mb-3")}>
-                  <div className="rounded-lg border border-amber bg-amber-surface p-3">
-                    <div className="flex items-start gap-3">
-                      <div className="shrink-0 w-8 h-8 rounded-md bg-amber-solid/15 flex items-center justify-center">
-                        <AlertTriangle size={16} className="text-amber-solid" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium text-amber mb-0.5">
-                          {t("controlPanel.updateRequiredByOrg.title")}
-                        </p>
-                        <p className="text-xs text-amber">
-                          <BidiInterpolatedText
-                            text={t(
-                              updateStatus.updateMode === "it_managed"
-                                ? "controlPanel.updateRequiredByOrg.contactIT"
-                                : "controlPanel.updateRequiredByOrg.description",
-                              {
-                                version: BIDI_VALUE_TOKEN,
-                              }
-                            )}
-                            value={policyMinAppVersion}
-                          />
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
               <RequiredModelsBanner />
-              {usage?.isPastDue && activeView === "home" && (
-                <div className={cn(PAGE_CONTENT_WIDTH_CLASS, "px-6 mb-3")}>
-                  <div className="rounded-lg border border-amber bg-amber-surface p-3">
-                    <div className="flex items-start gap-3">
-                      <div className="shrink-0 w-8 h-8 rounded-md bg-amber-solid/15 flex items-center justify-center">
-                        <AlertTriangle size={16} className="text-amber-solid" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium text-amber mb-0.5">
-                          {t("controlPanel.billing.pastDueTitle")}
-                        </p>
-                        <p className="text-xs text-amber mb-2">
-                          {t("controlPanel.billing.bannerDescription", {
-                            limit: usage.limit.toLocaleString(),
-                          })}
-                        </p>
-                        <Button
-                          variant="default"
-                          size="sm"
-                          className="h-7 text-xs"
-                          onClick={() => openSettings("account")}
-                        >
-                          {t("controlPanel.billing.updatePayment")}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
               <GpuAccelerationBanner
                 navigation={settingsNavigation}
                 visible={activeView === "home"}
@@ -1042,21 +545,17 @@ export default function ControlPanel({
                   onOpenSettings={openSettings}
                 />
               )}
-              {activeView === "insights" && (
-                <Suspense fallback={null}>
-                  <InsightsView onSignIn={() => openSettings("account")} />
-                </Suspense>
-              )}
               {activeView === "dictionary" && (
                 <Suspense fallback={null}>
-                  <DictionaryView onUpgrade={() => openSettings("plansBilling")} />
+                  <DictionaryView onUpgrade={() => {}} />
                 </Suspense>
               )}
+                    isPaid={false}
+                    onUpgrade={() => {}}
             </div>
           </div>
         </main>
       </div>
-      <SharedDictionaryArrivalToastListener onViewWords={showDictionary} />
     </div>
   );
 }

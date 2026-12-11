@@ -2,7 +2,7 @@ import { useRegistryVersion } from "../../hooks/useRegistryVersion";
 import type { RefObject } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useTranslation } from "react-i18next";
-import { Cloud, Key, Cpu, Network, Building2, ShieldCheck, AlertTriangle } from "../icons";
+import { Key, Cpu, Network, ShieldCheck, AlertTriangle } from "../icons";
 import {
   LLM_ENTERPRISE_POLICY_PROVIDER_IDS,
   LLM_POLICY_PROVIDER_IDS,
@@ -16,7 +16,6 @@ import { usePolicyModeOptions, usePolicySnapshot } from "../../hooks/usePolicy";
 import { InferenceModeSelector } from "../ui/SettingsSection";
 import type { InferenceModeOption } from "../ui/SettingsSection";
 import ReasoningModelSelector from "../ReasoningModelSelector";
-import EnterpriseSection from "../EnterpriseSection";
 import OpenAICompatiblePanel from "../OpenAICompatiblePanel";
 import { Toggle } from "../ui/toggle";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
@@ -98,14 +97,6 @@ export default function InferenceConfigEditor({
     (
       [
         {
-          id: "openwhispr",
-          label: t("settingsPage.aiModels.modes.openwhispr"),
-          description: t("settingsPage.aiModels.modes.openwhisprDesc"),
-          icon: <Cloud className="w-4 h-4" />,
-          disabled: !isSignedIn,
-          signInRequired: !isSignedIn,
-        },
-        {
           id: "providers",
           label: t("settingsPage.aiModels.modes.providers"),
           description: t("settingsPage.aiModels.modes.providersDesc"),
@@ -122,12 +113,6 @@ export default function InferenceConfigEditor({
           label: t("settingsPage.aiModels.modes.selfHosted"),
           description: t("settingsPage.aiModels.modes.selfHostedDesc"),
           icon: <Network className="w-4 h-4" />,
-        },
-        {
-          id: "enterprise",
-          label: t("settingsPage.aiModels.modes.enterprise"),
-          description: t("settingsPage.aiModels.modes.enterpriseDesc"),
-          icon: <Building2 className="w-4 h-4" />,
         },
       ] as InferenceModeOption[]
     ).filter((mode) => !allowedModes || allowedModes.includes(mode.id)),
@@ -426,15 +411,6 @@ export default function InferenceConfigEditor({
           </div>
           <Toggle checked={keepLocalModelLoaded} onChange={setKeepLocalModelLoaded} />
         </div>
-      )}
-
-      {effectiveMode === "enterprise" && (
-        <EnterpriseSection
-          currentProvider={config.provider}
-          reasoningModel={config.model}
-          setReasoningModel={setModel}
-          setLocalReasoningProvider={setProvider}
-        />
       )}
     </div>
   );

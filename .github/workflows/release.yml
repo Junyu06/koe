@@ -564,7 +564,7 @@ jobs:
       - name: Verify packaged macOS native binaries
         run: |
           APP_PATH=$(ls -d dist/mac*/OpenWhispr.app | head -n1)
-          for bin in macos-globe-listener macos-fast-paste macos-mic-listener macos-text-monitor macos-window-bounds macos-media-remote macos-managed-policy; do
+          for bin in macos-globe-listener macos-fast-paste macos-mic-listener macos-text-monitor macos-window-bounds macos-media-remote; do
             test -x "$APP_PATH/Contents/Resources/bin/$bin" || { echo "Missing in bundle: $bin"; exit 1; }
           done
           if [ "${{ matrix.arch }}" = "arm64" ]; then
@@ -616,17 +616,6 @@ jobs:
           pattern: release-*
           path: release-assets
           merge-multiple: true
-      - name: Merge Linux update manifests
-        run: |
-          node scripts/merge-linux-update-manifests.js \
-            release-assets/latest-linux.yml \
-            release-assets/latest-linux-appimage-tar.yml \
-            release-assets/latest-linux-deb.yml \
-            release-assets/latest-linux-rpm.yml
-          rm -f release-assets/latest-linux-appimage-tar.yml \
-                release-assets/latest-linux-deb.yml \
-                release-assets/latest-linux-rpm.yml
-          ls -lh release-assets/
       - name: Create or update draft GitHub release
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}

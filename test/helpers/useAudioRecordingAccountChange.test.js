@@ -119,12 +119,6 @@ const voiceCommandResult = {
   assistantConversation: { transcript: "what's on my calendar" },
 };
 
-const managedIdentity = {
-  accountId: "member",
-  workspaceId: "workspace-a",
-  authGeneration: 1,
-  managedScopes: ["dictationAgent"],
-};
 const personalIdentity = { accountId: "member", workspaceId: "workspace-a", authGeneration: 1 };
 
 for (const [label, accountChanged, expected] of [
@@ -154,51 +148,6 @@ for (const [label, accountChanged, expected] of [
     });
 
     assert.equal(saved[0] ?? null, expected);
-  });
-}
-
-for (const keepHistory of [true, false]) {
-  test(`a dictation whose managed route was left is ${keepHistory ? "kept in history" : "not saved"}, never pasted`, async (t) => {
-    const { manager, commands, toasts, useEnterpriseIdentityStore, captureInferenceOwner } =
-      await renderHook(t, false, { keepHistory });
-    useEnterpriseIdentityStore.setState({
-      ...managedIdentity,
-      managedScopes: ["dictationCleanup"],
-    });
-    const sameOwner = captureInferenceOwner([
-      "dictationCleanup",
-      "dictationAgent",
-      "dictationTranslation",
-    ]);
-    useEnterpriseIdentityStore.setState({ workspaceId: "workspace-b", managedScopes: [] });
-    await React.act(async () => {
-      await manager.callbacks.onTranscriptionComplete(
-        {
-          success: true,
-          text: "Cleaned under the workspace",
-          rawText: "cleaned under the workspace",
-          clientTranscriptionId: "dictation-1",
-          analyticsOccurredAt: "2026-12-01T10:00:00.000Z",
-        },
-        sameOwner
-      );
-    });
-    assert.deepEqual(manager.saved, [
-      [
-        "Cleaned under the workspace",
-        "cleaned under the workspace",
-        { clientTranscriptionId: "dictation-1", analyticsOccurredAt: "2026-12-01T10:00:00.000Z" },
-      ],
-    ]);
-    assert.equal(commands.length, 0);
-    assert.deepEqual(
-      toasts.map((toast) => toast.description),
-      [
-        keepHistory
-          ? en.hooks.audioRecording.workspaceChanged.descriptionSaved
-          : en.hooks.audioRecording.workspaceChanged.description,
-      ]
-    );
   });
 }
 

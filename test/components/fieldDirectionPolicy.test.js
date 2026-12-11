@@ -56,13 +56,8 @@ function inventoryByFile(inventory) {
 // multiple fields in the same component and makes any new or reclassified
 // consumer require an explicit policy decision in this test.
 const EXPECTED_SHARED_FIELD_DIRECTIONS = {
-  "src/components/AuthenticationStep.tsx": ["ltr", "auto", "ltr", "ltr", "ltr"],
   "src/components/CreateWorkspaceDialog.tsx": ["auto"],
-  "src/components/CreatorLinkField.tsx": ["ltr"],
   "src/components/DictionaryView.tsx": ["auto"],
-  "src/components/EnterpriseProviderConfig.tsx": ["ltr", "ltr", "ltr", "ltr", "ltr"],
-  "src/components/ForgotPasswordView.tsx": ["ltr"],
-  "src/components/LeaderboardSection.tsx": ["ltr"],
   "src/components/SnippetsView.tsx": ["auto", "auto", "auto"],
   "src/components/dictionary/DictionaryAddField.tsx": ["auto"],
   "src/components/dictionary/DictionaryToolbar.tsx": ["auto"],
@@ -70,15 +65,7 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   "src/components/dictionary/SnippetsToolbar.tsx": ["auto"],
   "src/components/notes/DeleteSpaceDialog.tsx": ["auto"],
   // Names, emails and teams typed in one field: a name may be in any script.
-  "src/components/settings/EnterpriseAudioSettings.tsx": ["ltr"],
-  "src/components/settings/EnterpriseCheckoutDialog.tsx": ["inherit"],
-  "src/components/settings/ProfileSection.tsx": ["auto", "ltr", "ltr", "ltr"],
   "src/components/settings/WhisperVadSettings.tsx": ["ltr", "ltr", "ltr", "ltr", "ltr", "ltr"],
-  // Teamspace search: names in any script.
-  "src/components/settings/TeamSpacesPanel.tsx": ["auto"],
-  "src/components/settings/WorkspaceDeveloperTab.tsx": ["auto"],
-  "src/components/settings/WorkspaceGeneralSection.tsx": ["auto"],
-  "src/components/settings/WorkspacePeopleSection.tsx": ["auto"],
   "src/components/ui/ApiKeyInput.tsx": ["ltr"],
   "src/components/ui/CustomModelInput.tsx": ["ltr"],
   "src/components/ui/PromptStudio.tsx": ["auto", "auto"],
@@ -87,27 +74,14 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
 };
 
 const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
-  "src/components/CreateTeamDialog.tsx": ["auto"],
   // A teamspace's description is prose in any script.
   "src/components/notes/CreateSpaceDialog.tsx": ["auto"],
   "src/components/notes/SpacePeopleField.tsx": ["auto"],
   "src/components/CommandSearch.tsx": ["auto"],
   // Folder names and search accept user text in any script.
-  "src/components/ReferralDashboard.tsx": ["ltr"],
-  "src/components/SettingsPage.tsx": ["inherit"],
   "src/components/notes/SpaceNameField.tsx": ["auto"],
   // A teamspace's name and description, edited in place in the settings header: prose in any script.
   "src/components/notes/SpaceSettingsDialog.tsx": ["auto", "auto"],
-  "src/components/onboarding/DemoStep.tsx": ["auto"],
-  "src/components/onboarding/LanguageSelectionStep.tsx": ["auto"],
-  "src/components/onboarding/UseCaseStep.tsx": ["auto"],
-  "src/components/settings/billing/AddSeatsDialog.tsx": ["inherit"],
-  // Feedback is prose in any script; the screenshot file picker is hidden.
-  "src/components/settings/FeedbackForm.tsx": ["auto", "inherit"],
-  "src/components/settings/ProfileSection.tsx": ["inherit"],
-  "src/components/settings/TeamSettingsDialog.tsx": ["auto"],
-  // The workspace icon file picker is hidden.
-  "src/components/settings/WorkspaceGeneralSection.tsx": ["inherit"],
   // Email addresses are Latin-script identifiers.
   "src/components/workspace/InvitePeopleView.tsx": ["ltr"],
   "src/components/ui/EmojiPicker.tsx": ["auto"],
@@ -162,10 +136,6 @@ test("native text fields use the same reviewed direction policy", () => {
 
 test("representative prose, identity, secret, and rich-editor surfaces keep their policy", () => {
   assert.match(
-    source("src/components/AuthenticationStep.tsx"),
-    /<Input\s+dir="ltr"\s+type="password"/
-  );
-  assert.match(
     source("src/components/ui/ProviderCheckField.tsx"),
     /<Input\s+dir="ltr"\s+\{\.\.\.inputProps\}/
   );
@@ -183,10 +153,6 @@ test("representative prose, identity, secret, and rich-editor surfaces keep thei
   );
   assert.match(source("src/components/ui/CopyableCommand.tsx"), /<div\s+dir="ltr"/);
   assert.match(source("src/components/ui/HotkeyInput.tsx"), /<div\s+dir="ltr"/);
-  assert.match(
-    source("src/components/onboarding/ShortcutSetupStep.tsx"),
-    /function HotkeyChord[\s\S]*?<div\s+dir="ltr"/
-  );
   assert.match(source("src/components/ErrorBoundary.tsx"), /<pre\s+dir="ltr"/);
   assert.match(
     source("src/index.css"),
