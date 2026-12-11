@@ -37,9 +37,9 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
   function createRedirectedWindowsFixture() {
     setPlatform("win32");
     const home = path.join(tempRoot, "Users", "stan");
-    const legacyRoot = path.join(home, ".cache", "openwhispr");
+    const legacyRoot = path.join(home, ".cache", "koe");
     const redirectedProfile = path.join(tempRoot, "RedirectedUsers", "stan");
-    const redirectedRoot = path.join(redirectedProfile, ".cache", "openwhispr");
+    const redirectedRoot = path.join(redirectedProfile, ".cache", "koe");
     process.env.USERPROFILE = redirectedProfile;
     return { home, legacyRoot, redirectedRoot };
   }
@@ -82,10 +82,10 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
 
   it("pathHasProblematicChars flags non-ASCII and spaces", () => {
     const { pathHasProblematicChars } = loadFresh(path.join(tempRoot, "ascii-user"));
-    assert.strictEqual(pathHasProblematicChars("C:\\Users\\Anton\\.cache\\openwhispr"), false);
-    assert.strictEqual(pathHasProblematicChars("C:\\Users\\Антон\\.cache\\openwhispr"), true);
-    assert.strictEqual(pathHasProblematicChars("C:\\Users\\詩涵\\.cache\\openwhispr"), true);
-    assert.strictEqual(pathHasProblematicChars("C:\\Users\\Stan Shih\\.cache\\openwhispr"), true);
+    assert.strictEqual(pathHasProblematicChars("C:\\Users\\Anton\\.cache\\koe"), false);
+    assert.strictEqual(pathHasProblematicChars("C:\\Users\\Антон\\.cache\\koe"), true);
+    assert.strictEqual(pathHasProblematicChars("C:\\Users\\詩涵\\.cache\\koe"), true);
+    assert.strictEqual(pathHasProblematicChars("C:\\Users\\Stan Shih\\.cache\\koe"), true);
   });
 
   it("honors OPENWHISPR_CACHE_ROOT when ASCII-safe", () => {
@@ -124,7 +124,7 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
 
     const { getCacheRoot } = loadFresh(home);
 
-    assert.strictEqual(getCacheRoot(), path.join(xdgCacheHome, "openwhispr"));
+    assert.strictEqual(getCacheRoot(), path.join(xdgCacheHome, "koe"));
   });
 
   it("gives OPENWHISPR_CACHE_ROOT precedence over XDG_CACHE_HOME", () => {
@@ -146,7 +146,7 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
 
     const { getCacheRoot } = loadFresh(home);
 
-    assert.strictEqual(getCacheRoot(), path.join(home, ".cache", "openwhispr"));
+    assert.strictEqual(getCacheRoot(), path.join(home, ".cache", "koe"));
   });
 
   it("preserves the macOS home-cache default", () => {
@@ -155,7 +155,7 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
 
     const { getCacheRoot } = loadFresh(home);
 
-    assert.strictEqual(getCacheRoot(), path.join(home, ".cache", "openwhispr"));
+    assert.strictEqual(getCacheRoot(), path.join(home, ".cache", "koe"));
   });
 
   it("honors OPENWHISPR_CACHE_ROOT on macOS", () => {
@@ -178,7 +178,7 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
 
     const { getCacheRoot } = loadFresh(home);
 
-    assert.strictEqual(getCacheRoot(), path.join(programData, "OpenWhispr", "cache"));
+    assert.strictEqual(getCacheRoot(), path.join(programData, "Koe", "cache"));
   });
 
   it("skips an unsafe ProgramData fallback", () => {
@@ -191,7 +191,7 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
 
     const { getCacheRoot } = loadFresh(home);
 
-    assert.strictEqual(getCacheRoot(), path.join(systemDrive, "OpenWhispr", "cache"));
+    assert.strictEqual(getCacheRoot(), path.join(systemDrive, "Koe", "cache"));
   });
 
   it("keeps all model consumers on the selected cache root", () => {
@@ -221,7 +221,7 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
       path.join(tempRoot, "使用者", "詩涵")
     );
     const root = getCacheRoot();
-    assert.strictEqual(root, path.join(programData, "OpenWhispr", "cache"));
+    assert.strictEqual(root, path.join(programData, "Koe", "cache"));
     assert.ok(fs.existsSync(root));
     assert.strictEqual(getModelsDirForService("whisper"), path.join(root, "whisper-models"));
   });
@@ -230,7 +230,7 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
     setPlatform("win32");
     const home = path.join(tempRoot, "Users", "stan");
     const { getCacheRoot } = loadFresh(home);
-    assert.strictEqual(getCacheRoot(), path.join(home, ".cache", "openwhispr"));
+    assert.strictEqual(getCacheRoot(), path.join(home, ".cache", "koe"));
   });
 
   it("migrates legacy model dirs into the safe root and leaves home-based dirs alone", () => {
@@ -239,7 +239,7 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
     process.env.ProgramData = programData;
 
     const home = path.join(tempRoot, "使用者", "詩涵");
-    const legacyRoot = path.join(home, ".cache", "openwhispr");
+    const legacyRoot = path.join(home, ".cache", "koe");
     fs.mkdirSync(path.join(legacyRoot, "whisper-models"), { recursive: true });
     fs.writeFileSync(path.join(legacyRoot, "whisper-models", "ggml-base.bin"), "model");
     fs.mkdirSync(path.join(legacyRoot, "models"), { recursive: true });
@@ -250,7 +250,7 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
     const { getCacheRoot } = loadFresh(home);
     const root = getCacheRoot();
 
-    assert.strictEqual(root, path.join(programData, "OpenWhispr", "cache"));
+    assert.strictEqual(root, path.join(programData, "Koe", "cache"));
     assert.strictEqual(
       fs.readFileSync(path.join(root, "whisper-models", "ggml-base.bin"), "utf8"),
       "model"
@@ -422,11 +422,11 @@ describe("modelDirUtils cache policy (#1279, #1399)", () => {
     process.env.ProgramData = programData;
 
     const home = path.join(tempRoot, "使用者", "詩涵");
-    const legacyDir = path.join(home, ".cache", "openwhispr", "whisper-models");
+    const legacyDir = path.join(home, ".cache", "koe", "whisper-models");
     fs.mkdirSync(legacyDir, { recursive: true });
     fs.writeFileSync(path.join(legacyDir, "ggml-base.bin"), "old");
 
-    const newDir = path.join(programData, "OpenWhispr", "cache", "whisper-models");
+    const newDir = path.join(programData, "Koe", "cache", "whisper-models");
     fs.mkdirSync(newDir, { recursive: true });
     fs.writeFileSync(path.join(newDir, "ggml-base.bin"), "new");
 

@@ -110,7 +110,7 @@ function runProbe(binary, sqlite, cpu, timeoutMs) {
 
 function verifyLinuxSqliteBaseline(
   appDir,
-  executableName = "open-whispr-app",
+  executableName = "koe-app",
   { timeoutMs = 180000 } = {}
 ) {
   const binary = path.resolve(appDir, executableName);

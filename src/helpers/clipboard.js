@@ -514,7 +514,7 @@ class ClipboardManager {
   _getPortalTokenPath() {
     const cacheDir = path.join(
       process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"),
-      "openwhispr"
+      "koe"
     );
     return path.join(cacheDir, "portal-paste-token");
   }

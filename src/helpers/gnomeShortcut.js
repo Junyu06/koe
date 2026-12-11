@@ -5,27 +5,27 @@ const cancelShortcutApproval = require("./gnomeCancelShortcutApproval");
 
 const { REGISTRATION } = GnomeGlobalShortcutsPortal;
 
-const DBUS_SERVICE_NAME = "com.openwhispr.App";
-const DBUS_OBJECT_PATH = "/com/openwhispr/App";
-const DBUS_INTERFACE = "com.openwhispr.App";
+const DBUS_SERVICE_NAME = "com.koe.App";
+const DBUS_OBJECT_PATH = "/com/koe/App";
+const DBUS_INTERFACE = "com.koe.App";
 
 // Per-slot gsettings paths and display names
 const SLOT_CONFIG = {
   dictation: {
-    path: "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/openwhispr/",
-    name: "OpenWhispr Toggle",
+    path: "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/koe/",
+    name: "Koe Toggle",
   },
   meeting: {
-    path: "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/openwhispr-meeting/",
-    name: "OpenWhispr Meeting",
+    path: "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/koe-meeting/",
+    name: "Koe Meeting",
   },
 };
 
 // Keybindings older builds saved for slots this build no longer has.
 const RETIRED_KEYBINDING_PATHS = [
-  "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/openwhispr-agent/",
-  "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/openwhispr-voice-agent/",
-  "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/openwhispr-translation/",
+  "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/koe-agent/",
+  "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/koe-voice-agent/",
+  "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/koe-translation/",
 ];
 
 const KEYBINDING_SCHEMA = "org.gnome.settings-daemon.plugins.media-keys.custom-keybinding";

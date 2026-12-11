@@ -8,7 +8,7 @@ const DESKTOP_ENTRY_GROUP = "[Desktop Entry]";
 // electron-builder names the packaged desktop entry and icon after the Linux
 // executable, which main.js also passes to app.setDesktopName(). Reusing it here
 // keeps our entry and the packaged one referring to the same icon.
-const LINUX_APP_NAME = "open-whispr";
+const LINUX_APP_NAME = "koe";
 const WRAPPED_BINARY_SUFFIX = "-app";
 const ICON_THEME_SUBPATH = path.join(
   "icons",
