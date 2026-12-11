@@ -585,7 +585,7 @@
       "systemAudioDescription": "让会议录音机听到通话另一方的声音 — 会议、讲座、播客。你可以稍后在“设置”中开启。",
       "optional": "可选",
       "recommended": "推荐",
-      "accessibilityTroubleshooting": "在系统设置 → 辅助功能中，将 Koe 的开关关闭再重新打开。如果列表中根本没有 Koe，请点按 + 并从“应用程序”文件夹中添加。还是不行？请发邮件至 support@openwhispr.com。"
+      "accessibilityTroubleshooting": "在系统设置 → 辅助功能中，将 Koe 的开关关闭再重新打开。如果列表中根本没有 Koe，请点按 + 并从“应用程序”文件夹中添加。"
     },
     "transcription": {
       "title": "转录设置",
@@ -705,9 +705,9 @@
   "streaming": {
     "errors": {
       "cloudUnreachable": {
-        "title": "无法连接到 Koe Cloud",
+        "title": "无法连接转写服务",
         "generic": "网络请求失败，请检查你的连接。",
-        "dnsBlocked": "DNS 无法解析 openwhispr.com — 广告拦截器或过滤器可能阻止了它。",
+        "dnsBlocked": "DNS 解析失败 — 广告拦截器或过滤器可能阻止了连接。",
         "refused": "连接被拒绝 — 可能是防火墙或 VPN。",
         "timeout": "网络超时 — VPN、强制门户或网络不稳定。",
         "tls": "TLS 握手失败 — 请检查系统时钟或企业代理。",
@@ -5472,8 +5472,6 @@
       "enable": "共享屏幕上下文",
       "enableDescription": "语音助手开始录音时，截取光标所在的显示器。绝不保存，也不写入日志。",
       "unsupported": "Linux Wayland 不支持屏幕截图。",
-      "visionModel": "单独的视觉模型",
-      "visionModelDescription": "将带截图的命令转发给另一个支持图像的模型。",
       "permissionDescription": "macOS 需要屏幕录制权限才能截取屏幕。"
     },
     "prompt": {

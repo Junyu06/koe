@@ -585,7 +585,7 @@
       "systemAudioDescription": "Lets the meeting recorder hear the other side of your calls — meetings, lectures, podcasts. You can turn this on later in Settings.",
       "optional": "Optional",
       "recommended": "Recommended",
-      "accessibilityTroubleshooting": "In System Settings → Accessibility, switch Koe's toggle off and back on. If Koe isn't in the list at all, click + and add it from your Applications folder. Still stuck? Email support@openwhispr.com."
+      "accessibilityTroubleshooting": "In System Settings → Accessibility, switch Koe's toggle off and back on. If Koe isn't in the list at all, click + and add it from your Applications folder."
     },
     "transcription": {
       "title": "Transcription Setup",
@@ -705,9 +705,9 @@
   "streaming": {
     "errors": {
       "cloudUnreachable": {
-        "title": "Can't reach Koe Cloud",
+        "title": "Can't connect to the transcription service",
         "generic": "Network request failed. Check your connection.",
-        "dnsBlocked": "DNS isn't resolving openwhispr.com — an ad blocker or filter may be blocking it.",
+        "dnsBlocked": "DNS lookup failed — an ad blocker or filter may be blocking the connection.",
         "refused": "Connection was refused — likely a firewall or VPN.",
         "timeout": "Network timed out — VPN, captive portal, or unstable connection.",
         "tls": "TLS handshake failed — check your system clock or for a corporate proxy.",
@@ -5840,8 +5840,6 @@
       "enable": "Share screen context",
       "enableDescription": "Captures the display your cursor is on when a voice assistant recording starts. Never saved or logged.",
       "unsupported": "Screen capture isn't available on Linux Wayland.",
-      "visionModel": "Separate vision model",
-      "visionModelDescription": "Route commands that include a screenshot to a different, vision-capable model.",
       "permissionDescription": "macOS requires Screen Recording permission to capture your screen."
     },
     "prompt": {

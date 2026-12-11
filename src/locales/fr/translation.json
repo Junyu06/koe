@@ -120,7 +120,7 @@
       "message": "Impossible d'ouvrir le lien dans votre navigateur :\n{{url}}\n\nErreur : {{error}}"
     },
     "loadFailure": {
-      "title": "Échec du chargement d'Koe",
+      "title": "Échec du chargement de Koe",
       "message": "Koe n'a pas pu charger son interface.",
       "detail": {
         "window": "Fenêtre : {{windowName}}",
@@ -160,7 +160,7 @@
       "holdNeedsReleaseKey": "Maintenir pour parler nécessite une touche dont macOS détecte le relâchement : Globe, une touche droite comme Option droite, ou un raccourci avec modificateur. Appuyer fonctionne avec n’importe quelle touche.",
       "holdNeedsRegularKey": "Pour utiliser le mode Maintenir, ajoutez une touche normale au raccourci, par exemple Control+Alt+Space. Votre bureau ne peut pas signaler le maintien de touches de modification seules.",
       "holdNeedsGnomePortal": "Pour utiliser le mode Maintenir, GNOME a besoin de son portail de raccourcis globaux, inclus à partir de GNOME 48. Le mode Appui fonctionne sans lui.",
-      "holdKeyNotRecognized": "Pour utiliser le mode Maintenir, choisissez un autre raccourci : l'écouteur de touches d'Koe ne reconnaît pas une touche de \"{{hotkey}}\". Le mode Appui fonctionne avec lui.",
+      "holdKeyNotRecognized": "Pour utiliser le mode Maintenir, choisissez un autre raccourci : l'écouteur de touches de Koe ne reconnaît pas une touche de \"{{hotkey}}\". Le mode Appui fonctionne avec lui.",
       "registrationFailed": "Impossible d'enregistrer \"{{hotkey}}\". Il est peut-être utilisé par une autre application.",
       "windowsKeyListenerMissing": "\"{{hotkey}}\" nécessite l'écouteur de touches Windows, absent de cette installation. Choisissez un raccourci avec une touche classique.",
       "updateFailedCheckFormat": "Impossible de mettre à jour le raccourci vers \"{{hotkey}}\". Vérifiez que le format est valide.",
@@ -213,8 +213,8 @@
     "close": "Fermer"
   },
   "windows": {
-    "pttUnavailable": "L'écouteur de touches d'Koe n'est pas disponible.",
-    "listenerBlocked": "Windows a bloqué l'écouteur de touches d'Koe, ce que peut faire un antivirus. Jusqu'au redémarrage d'Koe, la dictée utilise \"{{hotkey}}\" en mode Appui, et Maintenir ainsi que les raccourcis composés uniquement de touches de modification sont désactivés."
+    "pttUnavailable": "L'écouteur de touches de Koe n'est pas disponible.",
+    "listenerBlocked": "Windows a bloqué l'écouteur de touches de Koe, ce que peut faire un antivirus. Jusqu'au redémarrage de Koe, la dictée utilise \"{{hotkey}}\" en mode Appui, et Maintenir ainsi que les raccourcis composés uniquement de touches de modification sont désactivés."
   },
   "common": {
     "continue": "Continuer",
@@ -318,7 +318,7 @@
         "titleLineTwo": "première dictée",
         "description": "Appuyez sur {{hotkey}} et parlez. Koe transformera votre voix en texte.",
         "founder": "Bonjour, je suis Gabe, le fondateur. Merci d’essayer Koe !",
-        "prompt": "Cliquez dans le champ ci-dessous, appuyez sur votre raccourci et dites-moi : qu’aimeriez-vous qu’Koe fasse pour vous ?",
+        "prompt": "Cliquez dans le champ ci-dessous, appuyez sur votre raccourci et dites-moi : qu’aimeriez-vous que Koe fasse pour vous ?",
         "placeholder": "Cliquez ici, puis appuyez sur votre raccourci. Koe écrit dans n’importe quel champ de texte."
       },
       "assistantDemo": {
@@ -578,14 +578,14 @@
       "accessibilityTitle": "Accessibilité",
       "accessibilityDescription": "Saisit le texte final directement dans l'application où vous êtes : documents, e-mail, chat.",
       "testAndGrant": "Tester et autoriser",
-      "requiredForApp": "Nécessaire pour le bon fonctionnement d'Koe",
+      "requiredForApp": "Nécessaire pour le bon fonctionnement de Koe",
       "microphoneRequired": "Accès microphone requis",
       "openSystemSettings": "Ouvrir les Réglages Système",
       "systemAudioTitle": "Audio Système",
       "systemAudioDescription": "Permet à l'enregistreur de réunion d'entendre vos interlocuteurs : réunions, cours, podcasts. Activable plus tard dans les Réglages.",
       "optional": "Facultatif",
       "recommended": "Recommandé",
-      "accessibilityTroubleshooting": "Dans Réglages Système → Accessibilité, désactivez le bouton d'Koe puis réactivez-le. Si Koe n'apparaît pas du tout dans la liste, cliquez sur + et ajoutez-le depuis le dossier Applications. Toujours bloqué ? Écrivez à support@openwhispr.com."
+      "accessibilityTroubleshooting": "Dans Réglages Système → Accessibilité, désactivez le bouton de Koe puis réactivez-le. Si Koe n'apparaît pas du tout dans la liste, cliquez sur + et ajoutez-le depuis le dossier Applications."
     },
     "transcription": {
       "title": "Configuration de la transcription",
@@ -705,9 +705,9 @@
   "streaming": {
     "errors": {
       "cloudUnreachable": {
-        "title": "Impossible d'atteindre Koe Cloud",
+        "title": "Impossible de se connecter au service de transcription",
         "generic": "La requête réseau a échoué. Vérifiez votre connexion.",
-        "dnsBlocked": "Le DNS ne résout pas openwhispr.com — un bloqueur de publicités ou un filtre le bloque peut-être.",
+        "dnsBlocked": "Échec de la résolution DNS — un bloqueur de publicités ou un filtre bloque peut-être la connexion.",
         "refused": "La connexion a été refusée — probablement un pare-feu ou un VPN.",
         "timeout": "Délai réseau dépassé — VPN, portail captif ou connexion instable.",
         "tls": "Échec du handshake TLS — vérifiez l'horloge système ou un proxy d'entreprise.",
@@ -740,7 +740,7 @@
     },
     "accessibilityMissing": {
       "title": "Autorisations d'accessibilité nécessaires",
-      "description": "Nous avons détecté qu'Koe a besoin des autorisations d'accessibilité pour fonctionner correctement. Veuillez les activer ci-dessous."
+      "description": "Nous avons détecté que Koe a besoin des autorisations d'accessibilité pour fonctionner correctement. Veuillez les activer ci-dessous."
     },
     "billing": {
       "pastDueTitle": "Nous n'avons pas pu traiter votre paiement",
@@ -948,7 +948,7 @@
           "modelNotFound": "AWS Bedrock n’a pas trouvé le modèle sélectionné dans la région {{region}}. Vérifiez l’ID du modèle et sa disponibilité dans cette région.",
           "configurationRejected": "AWS Bedrock a refusé la configuration du modèle pour la région {{region}}. Vérifiez l’ID du modèle, le profil d’inférence et la région.",
           "notConfigured": "AWS Bedrock n’est pas configuré correctement. Vérifiez la région et les identifiants AWS.",
-          "serviceUnavailable": "AWS Bedrock est temporairement indisponible en raison d’une forte demande. Il s’agit d’un problème du service AWS, et non d’une panne d’Koe. Réessayez dans quelques minutes.",
+          "serviceUnavailable": "AWS Bedrock est temporairement indisponible en raison d’une forte demande. Il s’agit d’un problème du service AWS, et non d’une panne de Koe. Réessayez dans quelques minutes.",
           "throttled": "AWS Bedrock limite temporairement les requêtes car il en reçoit trop. Patientez un instant et réessayez. Si le problème persiste, demandez à votre administrateur AWS de vérifier l’utilisation et les quotas Bedrock.",
           "timeout": "AWS Bedrock n’a pas répondu à temps. Réessayez. Si le problème persiste, vérifiez votre connexion Internet et l’état du service AWS Bedrock.",
           "network": "AWS Bedrock est inaccessible. Vérifiez votre connexion Internet et réessayez.",
@@ -1128,7 +1128,7 @@
         "managedRouteInvalid": "La transcription gérée n'a pas pu démarrer en raison d'une incohérence de configuration. Réessayez ou contactez votre administrateur.",
         "managedAuthRejected": "Les identifiants de transcription gérée de votre organisation ont été refusés. Contactez votre administrateur.",
         "managedRequestRejected": "Le service de transcription de votre organisation a refusé cet audio (HTTP {{status}}). Réessayez ou contactez votre administrateur.",
-        "managedResponseMalformed": "Le service de transcription de votre organisation a envoyé une réponse qu'Koe n'a pas pu lire. Réessayez ou contactez votre administrateur.",
+        "managedResponseMalformed": "Le service de transcription de votre organisation a envoyé une réponse que Koe n'a pas pu lire. Réessayez ou contactez votre administrateur.",
         "managedChunkTooLarge": "Cet audio n'a pas pu être découpé en parties assez petites pour le service de transcription de votre organisation. Contactez votre administrateur.",
         "streamingOnlyProvider": "Ce fournisseur ne prend en charge que la transcription en direct. Choisissez un autre fournisseur pour les imports de fichiers et les nouvelles tentatives.",
         "providerKeyMissing": "Aucune clé API n'est définie pour votre fournisseur de transcription. Ajoutez-la dans Réglages → Reconnaissance vocale.",
@@ -1188,7 +1188,7 @@
       "pasteFailed": {
         "title": "Collage automatique impossible"
       },
-      "interruptedRecordingRecovered": "Récupérée après la fermeture d'Koe avant la fin de cette dictée.",
+      "interruptedRecordingRecovered": "Récupérée après la fermeture de Koe avant la fin de cette dictée.",
       "waylandClipboard": {
         "title": "Transcription non collée",
         "wlCopyMissing": "Sur ce bureau, les applications Wayland ne peuvent lire le texte collé que via wl-copy. Installez wl-clipboard pour coller vos dictées.",
@@ -1401,7 +1401,7 @@
     "welcomeSubtitle": "Le pouvoir de votre voix. À vos conditions.",
     "welcomeTitle": "Bienvenue sur Koe",
     "sessionExpired": "Session expirée. Veuillez relancer le processus d'inscription.",
-    "unconfirmedSession": "Nous n'avons pas pu confirmer votre connexion, donc rien n'a été modifié. Réessayez dès qu'Koe pourra joindre ses serveurs."
+    "unconfirmedSession": "Nous n'avons pas pu confirmer votre connexion, donc rien n'a été modifié. Réessayez dès que Koe pourra joindre ses serveurs."
   },
   "calendar": {
     "title": "Google Agenda",
@@ -2574,7 +2574,7 @@
       "offline": "Hors ligne",
       "offlineAccount": {
         "title": "Affichage de votre dernière connexion",
-        "description": "La synchronisation et les modifications du compte sont en pause jusqu'à ce qu'Koe puisse joindre ses serveurs."
+        "description": "La synchronisation et les modifications du compte sont en pause jusqu'à ce que Koe puisse joindre ses serveurs."
       },
       "planLabels": {
         "free": "Gratuit",
@@ -2830,7 +2830,7 @@
       "appearance": {
         "auto": "Auto",
         "dark": "Sombre",
-        "description": "Contrôlez l'apparence d'Koe",
+        "description": "Contrôlez l'apparence de Koe",
         "light": "Clair",
         "theme": "Thème",
         "themeDescription": "Choisissez clair, sombre ou suivre le système",
@@ -2888,7 +2888,7 @@
       },
       "notifications": {
         "title": "Notifications",
-        "description": "Choisissez les notifications qu'Koe peut afficher",
+        "description": "Choisissez les notifications que Koe peut afficher",
         "disableAll": "Désactiver toutes les notifications",
         "disableAllDescription": "Tout couper sauf les messages d'erreur",
         "meetingDetection": "Détection de réunion",
@@ -2910,7 +2910,7 @@
         "launchAtLogin": "Lancer au démarrage",
         "launchAtLoginDescription": "Lancer Koe en arrière-plan à l'ouverture de session",
         "title": "Démarrage",
-        "description": "Contrôlez le comportement d'Koe au lancement",
+        "description": "Contrôlez le comportement de Koe au lancement",
         "startMinimized": "Démarrer réduit",
         "startMinimizedDescription": "Lancer sans afficher la fenêtre du panneau de contrôle",
         "needsApproval": {
@@ -3066,7 +3066,7 @@
     "permissions": {
       "accessibilityDescription": "Requis pour que le collage automatique fonctionne après la transcription",
       "accessibilityTitle": "Accessibilité",
-      "description": "Testez et gérez les permissions système requises pour le bon fonctionnement d'Koe",
+      "description": "Testez et gérez les permissions système requises pour le bon fonctionnement de Koe",
       "microphoneDescription": "Capture votre voix pour la dictée et la transcription",
       "microphoneTitle": "Microphone",
       "resetAccessibility": {
@@ -5715,7 +5715,7 @@
         "tab": "Idée",
         "title": "Proposer une idée",
         "description": "Qu'est-ce qui rendrait Koe plus utile ? Dites-nous à quoi vous l'utiliseriez.",
-        "placeholder": "Ce que vous aimeriez qu'Koe fasse et en quoi cela vous aiderait",
+        "placeholder": "Ce que vous aimeriez que Koe fasse et en quoi cela vous aiderait",
         "send": "Envoyer l'idée",
         "sentTitle": "Merci, votre idée nous est bien parvenue."
       },
@@ -5801,7 +5801,7 @@
     "reasoningActivationFailedDescription": "Koe est passé au traitement par CPU.",
     "retryActivation": "Réessayer l'accélération GPU",
     "redownloadNeeded": "Le pack GPU doit être retéléchargé",
-    "redownloadNeededDescription": "Cette version d'Koe ne peut pas utiliser votre pack GPU installé. Retéléchargez-le pour réactiver l'accélération GPU.",
+    "redownloadNeededDescription": "Cette version de Koe ne peut pas utiliser votre pack GPU installé. Retéléchargez-le pour réactiver l'accélération GPU.",
     "redownloadButton": "Retélécharger le pack GPU",
     "downloadFailed": "Impossible de télécharger le pack GPU.",
     "removeFailed": "Impossible de supprimer tous les fichiers {{backend}} : l'accélération {{backend}} est donc désactivée. Pour libérer l'espace, quittez Koe et supprimez ce dossier :",
@@ -5870,8 +5870,6 @@
       "enable": "Partager le contexte d'écran",
       "enableDescription": "Capture l'écran où se trouve le curseur au démarrage d'un enregistrement de l'assistant vocal. Jamais enregistrée ni journalisée.",
       "unsupported": "La capture d'écran n'est pas disponible sous Linux Wayland.",
-      "visionModel": "Modèle de vision distinct",
-      "visionModelDescription": "Envoie les commandes incluant une capture vers un autre modèle capable de vision.",
       "permissionDescription": "macOS exige l'autorisation d'enregistrement de l'écran pour capturer votre écran."
     },
     "prompt": {
@@ -6231,7 +6229,7 @@
       "local": {
         "label": "Local",
         "freeBadge": "Gratuit",
-        "description": "Lisez vos notes locales directement. Aucun compte ni clé API — fonctionne tant qu'Koe est ouvert."
+        "description": "Lisez vos notes locales directement. Aucun compte ni clé API — fonctionne tant que Koe est ouvert."
       },
       "cloud": {
         "label": "Cloud",
@@ -7137,7 +7135,7 @@
       "reservedWord": "Les noms contenant « claude » ou « anthropic » ne peuvent pas être importés dans Claude",
       "longBody": "Les instructions dépassent 500 lignes, ce qui peut ralentir l'assistant",
       "longDescription": "La description dépasse 300 caractères ; les plus courtes sont choisies de façon plus fiable",
-      "unknownKeys": "Il y a en haut des informations supplémentaires qu'Koe conserve sans les utiliser"
+      "unknownKeys": "Il y a en haut des informations supplémentaires que Koe conserve sans les utiliser"
     },
     "recommended": {
       "action-items-to-linear": {
@@ -7637,7 +7635,7 @@
         "timeout": "Le fournisseur audio n’a pas répondu à temps. Vérifiez votre réseau ou votre VPN.",
         "credentialMissing": "Un identifiant requis pour cette connexion n’est pas provisionné sur cet appareil.",
         "configChanged": "Votre organisation a modifié cette configuration audio. Rouvrez la configuration et réessayez.",
-        "protocolFailed": "Le fournisseur audio a répondu dans un format qu’Koe ne prend pas en charge. Vérifiez le déploiement et le protocole.",
+        "protocolFailed": "Le fournisseur audio a répondu dans un format que Koe ne prend pas en charge. Vérifiez le déploiement et le protocole.",
         "networkFailed": "Le fournisseur audio est injoignable. Vérifiez votre réseau, votre VPN et le DNS.",
         "secureStorageUnavailable": "Cet appareil n’a pas de stockage sécurisé des identifiants. Sous Linux, installez et déverrouillez un trousseau (comme GNOME Keyring ou KWallet), puis réessayez."
       },

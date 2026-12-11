@@ -549,7 +549,7 @@
       "systemAudioDescription": "Permite que o gravador de reuniões ouça o outro lado das suas chamadas — reuniões, aulas, podcasts. Você pode ativar depois nas Configurações.",
       "optional": "Opcional",
       "recommended": "Recomendado",
-      "accessibilityTroubleshooting": "Em Configurações do Sistema → Acessibilidade, desative o interruptor do Koe e ative-o novamente. Se o Koe não aparecer na lista, clique em + e adicione-o a partir da pasta Aplicativos. Ainda com problemas? Envie um e-mail para support@openwhispr.com."
+      "accessibilityTroubleshooting": "Em Configurações do Sistema → Acessibilidade, desative o interruptor do Koe e ative-o novamente. Se o Koe não aparecer na lista, clique em + e adicione-o a partir da pasta Aplicativos."
     },
     "transcription": {
       "title": "Configuração de transcrição",
@@ -669,9 +669,9 @@
   "streaming": {
     "errors": {
       "cloudUnreachable": {
-        "title": "Não foi possível acessar o Koe Cloud",
+        "title": "Não foi possível conectar ao serviço de transcrição",
         "generic": "A solicitação de rede falhou. Verifique sua conexão.",
-        "dnsBlocked": "O DNS não está resolvendo openwhispr.com — pode ser um bloqueador de anúncios ou filtro.",
+        "dnsBlocked": "Falha na resolução de DNS — um bloqueador de anúncios ou filtro pode estar bloqueando a conexão.",
         "refused": "A conexão foi recusada — provavelmente um firewall ou VPN.",
         "timeout": "Tempo limite da rede esgotado — VPN, portal cativo ou conexão instável.",
         "tls": "Falha no handshake TLS — verifique o relógio do sistema ou um proxy corporativo.",
@@ -5502,8 +5502,6 @@
       "enable": "Compartilhar contexto de tela",
       "enableDescription": "Captura a tela onde o cursor está ao iniciar uma gravação do assistente de voz. Nunca é salva nem registrada.",
       "unsupported": "A captura de tela não está disponível no Linux Wayland.",
-      "visionModel": "Modelo de visão separado",
-      "visionModelDescription": "Encaminha comandos que incluem captura de tela para outro modelo com visão.",
       "permissionDescription": "O macOS exige permissão de gravação de tela para capturar sua tela."
     },
     "prompt": {
