@@ -74,7 +74,9 @@ const APP_CHANNEL = resolveAppChannel();
 process.env.OPENWHISPR_CHANNEL = APP_CHANNEL;
 
 function configureChannelUserDataPath() {
+  // Never share OpenWhispr's folder: its .env, keys and database belong to that app.
   if (APP_CHANNEL === "production") {
+    app.setPath("userData", path.join(app.getPath("appData"), "VoiceInput"));
     return;
   }
 
