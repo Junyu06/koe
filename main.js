@@ -179,6 +179,7 @@ const IPCHandlers = require("./src/helpers/ipcHandlers");
 const { createRegistryLoader } = require("./src/helpers/registryLoader");
 const { registerRegistryIpc } = require("./src/helpers/registryIpc");
 const { replaceRegistryData, bundledRegistryData } = require("./src/models/registryData.js");
+const REGISTRY_APP_VERSION = require("./package.json").openwhisprVersion || app.getVersion();
 const { configureInstalledModels, withInstalledModels } = require("./src/helpers/installedModels");
 const { withTrustedDownloads } = require("./src/helpers/registryDownloadTrust");
 const registryTrustedKeys = require("./src/models/registryTrustedKeys.json");
@@ -594,13 +595,13 @@ async function startApp() {
     },
     clientContract: registryMetadata.clientContract,
     trustedKeys: registryTrustedKeys,
-    appVersion: app.getVersion(),
+    appVersion: REGISTRY_APP_VERSION,
     applySnapshot: (snapshot) =>
       replaceRegistryData({
         ...snapshot,
         // Installed records pass the same download checks as the catalog.
         data: withTrustedDownloads(
-          withInstalledModels(snapshot.data, app.getVersion()),
+          withInstalledModels(snapshot.data, REGISTRY_APP_VERSION),
           bundledRegistryData,
           (id) => debugLogger.warn("Refused a catalog download from an untrusted source", { id })
         ),

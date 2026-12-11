@@ -23,6 +23,7 @@ Sync selectively. Keep `model-registry/` and the core speech-to-text and streami
 
 - Fetch without merging: `git fetch https://github.com/OpenWhispr/openwhispr.git main`, then compare only these paths against `FETCH_HEAD`: `model-registry/`, `src/models/`, the transcription and streaming helpers in `src/helpers/` (`*Transcription.js`, `*Streaming.js`, `whisper*.js`, `parakeet*.js`, `dictationStreamingRouting.js`, `realtimeTokenProviders.js`) and `resources/macos-parakeet-coreml/`. For example: `git diff HEAD FETCH_HEAD -- model-registry/ src/models/`.
 - Cherry-pick or port the relevant commits one by one, then run the full checks below.
+- Model registry entries are matched against `openwhisprVersion` in `package.json` (the upstream release the STT engine matches), not against Koe's own `version`. When you port registry or STT changes from a newer upstream release, raise `openwhisprVersion` to that release.
 - Never merge or rebase onto the whole upstream branch. It would bring back removed features: mobile app, notes, meetings, billing, accounts, and cloud services.
 
 ## Repository Hygiene

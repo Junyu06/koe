@@ -78,7 +78,7 @@ test("Gemini batch routes honor model retirements after a catalog update", async
       });
       assertCompatibleCatalog(catalog, seed);
       store.replaceRegistryData({
-        data: acceptCatalog(catalog, seed, require("../../package.json").version),
+        data: acceptCatalog(catalog, seed, require("../../package.json").openwhisprVersion),
         manifestVersion: store.getRegistryVersion() + 1,
       });
 
@@ -114,7 +114,7 @@ test("the GPT-Live-Transcribe batch fallback honors catalog retirement", async (
   openai.defaultModel = "gpt-5-transcribe";
   assertCompatibleCatalog(catalog, seed);
   store.replaceRegistryData({
-    data: acceptCatalog(catalog, seed, require("../../package.json").version),
+    data: acceptCatalog(catalog, seed, require("../../package.json").openwhisprVersion),
     manifestVersion: store.getRegistryVersion() + 1,
   });
 

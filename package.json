@@ -1,7 +1,8 @@
 {
   "name": "koe",
   "productName": "Koe",
-  "version": "1.12.6",
+  "version": "0.1.0",
+  "openwhisprVersion": "1.12.6",
   "description": "A desktop dictation application using whisper.cpp for speech-to-text transcription",
   "main": "main.js",
   "private": true,
