@@ -12,8 +12,18 @@ Koe is a minimalist, open-source (MIT) fork of [OpenWhispr](https://github.com/O
 - **Strip down, do not rewrite.** Keep OpenWhispr's proven dictation pipeline intact (floating indicator, custom dictionary, cleanup prompt, auto-paste with clipboard restore, audio retention, microphone, media pause, audio cues, model selectors).
 - **Stay focused on dictation.** Do not reintroduce removed upstream features: notes, meeting recording/AEC, chat/assistant mode, file upload/import, mobile app, translation mode, accounts, billing, cloud sync, teams/workspaces, leaderboards, enterprise policy UI, auto-updater, or onboarding wizards.
 - **Keep upstream attribution.** Preserve OpenWhispr's git history, license, and source attribution in `README.md` and `LICENSE`, while using `Koe` in user-facing UI, menus, and permission prompts.
-- **Keep UI minimal.** Settings under AI Models are strictly two sections: Speech to Text, and Language Model (cleanup model plus its context: a single "Recent activity" toggle and a "Screen context" toggle with permission card, capture scope and previous-window toggle). Prefer short labels over prose.
+- **Keep UI minimal.** Settings under AI Models are strictly two sections: Speech to Text, and Language Model (cleanup model plus its context: a "Recent Activity" toggle and a "Screen Content" toggle with permission card, Capture Area and Include Previous Window). The context rules are editable as the Context Prompt in Prompt Studio. Prefer short labels over prose, worded like macOS System Settings.
 - **Screen context goes straight to the cleanup model.** Screenshots taken when dictation starts and stops (the second dropped when nothing changed) ride as labeled images beside the transcript in one cleanup request. There is no separate vision model or intermediate screen summary. Screen content may only fix names, terms and misheard words; cleanup never answers it or adds it to the output.
+
+## Upstream Sync
+
+Upstream: `https://github.com/OpenWhispr/openwhispr.git` (branch `main`).
+
+Sync selectively. Keep `model-registry/` and the core speech-to-text and streaming transcription engines close to upstream so new models and STT fixes can be ported cleanly.
+
+- Fetch without merging: `git fetch https://github.com/OpenWhispr/openwhispr.git main`, then compare only these paths against `FETCH_HEAD`: `model-registry/`, `src/models/`, the transcription and streaming helpers in `src/helpers/` (`*Transcription.js`, `*Streaming.js`, `whisper*.js`, `parakeet*.js`, `dictationStreamingRouting.js`, `realtimeTokenProviders.js`) and `resources/macos-parakeet-coreml/`. For example: `git diff HEAD FETCH_HEAD -- model-registry/ src/models/`.
+- Cherry-pick or port the relevant commits one by one, then run the full checks below.
+- Never merge or rebase onto the whole upstream branch. It would bring back removed features: mobile app, notes, meetings, billing, accounts, and cloud services.
 
 ## Repository Hygiene
 
