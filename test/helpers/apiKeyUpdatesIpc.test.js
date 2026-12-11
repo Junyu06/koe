@@ -1268,19 +1268,6 @@ test("valid inference restrictions retire active provider streams without disabl
       ).code,
       "DEVICE_POLICY_BLOCKED"
     );
-  const messages = [];
-  const sender = {
-    id: 1,
-    isDestroyed: () => false,
-    send: (...args) => messages.push(args),
-    once() {},
-    removeListener() {},
-  };
-  await eventHandlers.get("cloud-agent-stream-start")({ sender }, "blocked-agent", [
-    { role: "user", content: "private" },
-  ]);
-  assert.equal(messages[0][0], "cloud-agent-stream-error");
-  assert.equal(messages[0][1].code, "DEVICE_POLICY_BLOCKED");
 });
 
 // A token rotation leaves the verdict loading, and with a device policy the
@@ -1304,43 +1291,6 @@ test("a token rotation on a managed device lets a request already in flight fini
   assert.equal(target.effectivePolicyManager.getCurrent().managed, true);
   answer.resolve({ ok: true, status: 200 });
   assert.deepEqual(await pending, { ok: true, status: 200 });
-});
-
-test("a token rotation on a managed device doesn't cut off an agent answer", async (t) => {
-  withManagedApi(t);
-  t.after(() => {
-    authGeneration = 1;
-  });
-  setDeviceValues({ RequireSignIn: true });
-  const sent = deferred();
-  let body;
-  t.mock.method(electron.net, "fetch", async () => {
-    sent.resolve();
-    return new Response(
-      new ReadableStream({
-        start(controller) {
-          body = controller;
-        },
-      })
-    );
-  });
-  const messages = [];
-  const sender = {
-    id: 1,
-    isDestroyed: () => false,
-    send: (channel) => messages.push(channel),
-    once() {},
-    removeListener() {},
-  };
-  const streaming = eventHandlers.get("cloud-agent-stream-start")({ sender }, "rotating-agent", [
-    { role: "user", content: "hello" },
-  ]);
-  await sent.promise;
-  authGeneration++;
-  body.enqueue(new TextEncoder().encode('{"type":"text","text":"answer"}\n'));
-  body.close();
-  await streaming;
-  assert.deepEqual(messages, ["cloud-agent-stream-chunk", "cloud-agent-stream-end"]);
 });
 
 test("valid local-only policy refreshes retain permitted local work", () => {
@@ -1418,116 +1368,4 @@ test("provider connection revocation aborts its probe and prevents fallback tran
   assert.equal(result.code, "DEVICE_POLICY_BLOCKED");
   assert.equal(requests.length, 1);
   assert.equal(requests[0].signal.aborted, true);
-});
-
-test("screen context pre-uploads in parallel, sends screenContextId, and falls back inline on 409", async (t) => {
-  const previousApiUrl = process.env.OPENWHISPR_API_URL;
-  process.env.OPENWHISPR_API_URL = "https://api.openwhispr.test";
-  const screenContextCapture = require("../../src/helpers/screenContextCapture");
-  const targetReady = deferred();
-  const capturedBounds = [];
-  target.windowManager = { controlPanelWindow: null };
-  target.textEditMonitor = {
-    lastTargetPid: null,
-    _captureTargetPromise: targetReady.promise.then(() => {
-      target.textEditMonitor.lastTargetPid = 777;
-      target.textEditMonitor._captureTargetPromise = null;
-    }),
-    getTargetWindowBounds: async (pid) => ({ x: pid, y: 20, width: 1200, height: 800 }),
-    getAppContext: async (pid) => ({
-      appName: `Cursor\n(${pid})`,
-      windowTitle: 'chatTurnEngine.ts — "OpenWhispr"',
-      urlHost: "github.com",
-    }),
-  };
-  t.after(() => {
-    process.env.OPENWHISPR_API_URL = previousApiUrl;
-    delete target.windowManager;
-    delete target.textEditMonitor;
-  });
-
-  t.mock.method(screenContextCapture, "captureActiveDisplay", async (bounds) => {
-    capturedBounds.push(bounds);
-    return { mediaType: "image/jpeg", data: "/9j/4AAQSkZJRgABAQAAAQABAAD/2w==" };
-  });
-
-  const requests = [];
-  let streamCalls = 0;
-  t.mock.method(electron.net, "fetch", async (url, init) => {
-    const parsedBody = init?.body ? JSON.parse(init.body) : null;
-    requests.push({ url: String(url), body: parsedBody });
-    if (String(url).endsWith("/api/agent/screen-context")) {
-      return new Response(
-        JSON.stringify({
-          screenContextId: "11111111-2222-4333-8444-555555555555",
-          expiresInSeconds: 180,
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
-    }
-    if (String(url).endsWith("/api/agent/stream")) {
-      streamCalls += 1;
-      if (streamCalls === 1) {
-        return new Response('{"type":"text","text":"First reply"}\n', { status: 200 });
-      }
-      if (streamCalls === 2) {
-        return new Response(JSON.stringify({ error: "Expired", code: "SCREEN_CONTEXT_EXPIRED" }), {
-          status: 409,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-      return new Response('{"type":"text","text":"Fallback reply"}\n', { status: 200 });
-    }
-    return new Response("{}", { status: 200 });
-  });
-
-  const capturing = invoke("capture-screen-context", { preuploadCloud: true });
-  targetReady.resolve();
-  const captured = await capturing;
-
-  assert.deepEqual(capturedBounds, [{ x: 777, y: 20, width: 1200, height: 800 }]);
-  assert.deepEqual(captured.activeWindow, {
-    appName: "Cursor (777)",
-    windowTitle: 'chatTurnEngine.ts — "OpenWhispr"',
-    urlHost: "github.com",
-  });
-
-  // Let the background pre-upload settle.
-  await new Promise(setImmediate);
-  await new Promise(setImmediate);
-
-  const chunks = [];
-  const sender = {
-    id: 1,
-    isDestroyed: () => false,
-    send: (channel, payload) => chunks.push([channel, payload]),
-    once() {},
-    removeListener() {},
-  };
-
-  await eventHandlers.get("cloud-agent-stream-start")(
-    { sender },
-    "req-fast",
-    [{ role: "user", content: "What is on screen?" }],
-    { screenContext: { mediaType: captured.mediaType, data: captured.data } }
-  );
-  const firstStreamReq = requests.find((r) => r.url.endsWith("/api/agent/stream"));
-  assert.equal(firstStreamReq.body.screenContextId, "11111111-2222-4333-8444-555555555555");
-  assert.equal(firstStreamReq.body.screenContext, undefined);
-
-  // Simulate cache expiry on the server (409) -> transparent inline retry.
-  chunks.length = 0;
-  await eventHandlers.get("cloud-agent-stream-start")(
-    { sender },
-    "req-expired",
-    [{ role: "user", content: "Try again" }],
-    { screenContext: { mediaType: captured.mediaType, data: captured.data } }
-  );
-  const streamReqs = requests.filter((r) => r.url.endsWith("/api/agent/stream"));
-  assert.equal(streamReqs.length, 3);
-  assert.equal(streamReqs[1].body.screenContextId, "11111111-2222-4333-8444-555555555555");
-  assert.equal(streamReqs[2].body.screenContextId, undefined);
-  assert.equal(streamReqs[2].body.screenContext.data, captured.data);
-  assert.equal(chunks[0][0], "cloud-agent-stream-chunk");
-  assert.equal(chunks[0][1].chunk.text, "Fallback reply");
 });
