@@ -1693,7 +1693,11 @@
       "defaultPrompt": "預設提示詞",
       "modified": "已修改"
     },
-    "defaultTestInputTranslate": "今天天氣真好，要不要出去走走？"
+    "defaultTestInputTranslate": "今天天氣真好，要不要出去走走？",
+    "context": {
+      "title": "Context rules",
+      "description": "Added after the prompt above when Recent activity or Screen context is on"
+    }
   },
   "settingsModal": {
     "managedByOrg": "部分設定由您的組織管理。",

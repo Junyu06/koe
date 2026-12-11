@@ -81,7 +81,11 @@ export abstract class BaseReasoningService {
       config.cleanupScript,
       config.cleanupPrompt
     );
-    return appendDictationContextSuffix(prompt, config.dictationContext);
+    return appendDictationContextSuffix(
+      prompt,
+      config.dictationContext,
+      getSettings().customPrompts?.cleanupContext || undefined
+    );
   }
 
   protected calculateMaxTokens(

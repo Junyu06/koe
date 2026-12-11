@@ -1657,7 +1657,11 @@
       "defaultPrompt": "Prompt padrão",
       "modified": "Modificado"
     },
-    "defaultTestInputTranslate": "O tempo está lindo hoje, quer dar um passeio?"
+    "defaultTestInputTranslate": "O tempo está lindo hoje, quer dar um passeio?",
+    "context": {
+      "title": "Context rules",
+      "description": "Added after the prompt above when Recent activity or Screen context is on"
+    }
   },
   "settingsModal": {
     "managedByOrg": "Algumas configurações são gerenciadas pela sua organização.",

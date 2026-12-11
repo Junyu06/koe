@@ -2737,7 +2737,11 @@
       "defaultPrompt": "المطالبة الافتراضية",
       "modified": "مُعدل"
     },
-    "defaultTestInputTranslate": "الطقس جميل اليوم، هل ترغب في الذهاب للتمشي؟"
+    "defaultTestInputTranslate": "الطقس جميل اليوم، هل ترغب في الذهاب للتمشي؟",
+    "context": {
+      "title": "Context rules",
+      "description": "Added after the prompt above when Recent activity or Screen context is on"
+    }
   },
   "developerSection": {
     "currentLogFile": "ملف السجل الحالي",

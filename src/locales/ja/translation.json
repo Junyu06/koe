@@ -1693,7 +1693,11 @@
       "defaultPrompt": "デフォルトプロンプト",
       "modified": "変更済み"
     },
-    "defaultTestInputTranslate": "今日はいい天気ですね、散歩に行きませんか？"
+    "defaultTestInputTranslate": "今日はいい天気ですね、散歩に行きませんか？",
+    "context": {
+      "title": "Context rules",
+      "description": "Added after the prompt above when Recent activity or Screen context is on"
+    }
   },
   "settingsModal": {
     "managedByOrg": "一部の設定は組織によって管理されています。",

@@ -68,7 +68,7 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   "src/components/settings/WhisperVadSettings.tsx": ["ltr", "ltr", "ltr", "ltr", "ltr", "ltr"],
   "src/components/ui/ApiKeyInput.tsx": ["ltr"],
   "src/components/ui/CustomModelInput.tsx": ["ltr"],
-  "src/components/ui/PromptStudio.tsx": ["auto", "auto"],
+  "src/components/ui/PromptStudio.tsx": ["auto", "auto", "auto"],
   "src/components/ui/ProviderCheckField.tsx": ["ltr"],
   "src/components/ui/SearchableModelList.tsx": ["ltr"],
 };

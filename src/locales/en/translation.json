@@ -1787,7 +1787,11 @@
       "defaultPrompt": "Default prompt",
       "modified": "Modified"
     },
-    "defaultTestInputTranslate": "The weather is beautiful today, want to go for a walk?"
+    "defaultTestInputTranslate": "The weather is beautiful today, want to go for a walk?",
+    "context": {
+      "title": "Context rules",
+      "description": "Added after the prompt above when Recent activity or Screen context is on"
+    }
   },
   "settingsModal": {
     "managedByOrg": "Some settings are managed by your organization.",

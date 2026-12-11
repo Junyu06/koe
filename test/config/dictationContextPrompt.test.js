@@ -48,3 +48,13 @@ test("the rules allow on-screen spelling and homophone fixes but nothing more", 
   assert.match(prompt, /no drafts, second attempts, notes or reasoning/);
   assert.match(prompt, /<context>\nPasting into: Chat\nScreenshots attached/);
 });
+
+test("rules edited in Prompt Studio replace the default rules; blank falls back", () => {
+  const { DICTATION_CONTEXT_RULES } = require("../../src/config/prompts/dictationContext.ts");
+  const ctx = { target: { app: "Chat", title: "" } };
+  const custom = appendDictationContextSuffix("BASE", ctx, "MY RULES");
+  assert.match(custom, /^BASE\n\nMY RULES\n\n<context>\nPasting into: Chat\n<\/context>$/);
+  assert.doesNotMatch(custom, /BACKGROUND CONTEXT/);
+  const blank = appendDictationContextSuffix("BASE", ctx, "   ");
+  assert.ok(blank.includes(DICTATION_CONTEXT_RULES));
+});

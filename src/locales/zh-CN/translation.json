@@ -1693,7 +1693,11 @@
       "defaultPrompt": "默认提示词",
       "modified": "已修改"
     },
-    "defaultTestInputTranslate": "今天天气真好，要不要出去走走？"
+    "defaultTestInputTranslate": "今天天气真好，要不要出去走走？",
+    "context": {
+      "title": "参考资料规则",
+      "description": "开启参考近期记录或参考屏幕时，追加在上面的提示词之后"
+    }
   },
   "settingsModal": {
     "managedByOrg": "部分设置由您的组织管理。",

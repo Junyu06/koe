@@ -159,3 +159,35 @@ test("a self-hosted vision request carries the screenshot as an image_url part",
     { type: "text", text: "Describe the window" },
   ]);
 });
+
+test("cleanup sends the context rules saved in Prompt Studio", async (t) => {
+  installBrowserGlobals(t, { window: { electronAPI: {} } });
+  const vite = await createRendererServer(t, { cachePrefix: "koe-lan-context-rules-test-" });
+  const reasoningService = (await vite.ssrLoadModule("/services/ReasoningService.ts")).default;
+  const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
+  const { useSettingsStore } = await vite.ssrLoadModule("/stores/settingsStore.ts");
+  usePolicyStore.setState({ status: "unmanaged", appVersion: "1.10.0", policy: null });
+  t.after(() => reasoningService.destroy());
+
+  const bodies = [];
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    bodies.push(JSON.parse(options.body));
+    return Response.json({ choices: [{ message: { content: "Hi." }, finish_reason: "stop" }] });
+  });
+  const send = () =>
+    reasoningService.processText("hi", "qwen-vl", null, {
+      provider: "lan",
+      lanUrl: "http://127.0.0.1:8080/v1",
+      dictationContext: { target: { app: "Chat", title: "" } },
+    });
+
+  useSettingsStore.getState().setCustomPrompt("cleanupContext", "ONLY FIX NAMES.");
+  await send();
+  const system = bodies[0].messages[0].content;
+  assert.match(system, /ONLY FIX NAMES\.\n\n<context>\nPasting into: Chat\n<\/context>$/);
+  assert.doesNotMatch(system, /BACKGROUND CONTEXT/);
+
+  useSettingsStore.getState().setCustomPrompt("cleanupContext", "");
+  await send();
+  assert.match(bodies[1].messages[0].content, /BACKGROUND CONTEXT/);
+});

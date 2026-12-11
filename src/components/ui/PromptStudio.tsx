@@ -48,6 +48,9 @@ const PROVIDER_CONFIG: Record<string, ProviderConfig> = {
 };
 
 const kind: PromptKind = "cleanup";
+// Added after the cleanup prompt when a dictation carries recent activity or
+// screenshots; the context itself is filled in per dictation.
+const contextKind: PromptKind = "cleanupContext";
 
 export default function PromptStudio({ className = "" }: PromptStudioProps) {
   useRegistryVersion();
@@ -56,7 +59,7 @@ export default function PromptStudio({ className = "" }: PromptStudioProps) {
   const [testText, setTestText] = useState(() => t("promptStudio.defaultTestInput"));
   const [testResult, setTestResult] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [copied, setCopied] = useState<"prompt" | "context" | null>(null);
   const testRequest = useRef(0);
   const bindStudio = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
@@ -92,6 +95,30 @@ export default function PromptStudio({ className = "" }: PromptStudioProps) {
   const [draft, setDraft] = useState<{ kind: PromptKind; text: string } | null>(null);
   const editedPrompt = draft?.kind === kind ? draft.text : currentPrompt;
 
+  const customContext = useSettingsStore((s) => s.customPrompts[contextKind]);
+  const defaultContext = getDefaultPromptText(contextKind, uiLanguage);
+  const currentContext = customContext || defaultContext;
+  const [contextDraft, setContextDraft] = useState<string | null>(null);
+  const editedContext = contextDraft ?? currentContext;
+
+  const saveContext = () => {
+    setCustomPrompt(contextKind, editedContext === defaultContext ? "" : editedContext);
+    setContextDraft(null);
+    showAlertDialog({
+      title: t("promptStudio.dialogs.saved.title"),
+      description: t("promptStudio.dialogs.saved.description"),
+    });
+  };
+
+  const resetContext = () => {
+    setCustomPrompt(contextKind, "");
+    setContextDraft(null);
+    showAlertDialog({
+      title: t("promptStudio.dialogs.reset.title"),
+      description: t("promptStudio.dialogs.reset.description"),
+    });
+  };
+
   const savePrompt = () => {
     // Saving the unedited default is not a customization; keep resolving the
     // shipped default so future prompt updates still reach this install.
@@ -112,11 +139,46 @@ export default function PromptStudio({ className = "" }: PromptStudioProps) {
     });
   };
 
-  const copyText = (text: string) => {
+  const copyText = (text: string, which: "prompt" | "context" = "prompt") => {
     navigator.clipboard.writeText(text);
-    setCopiedPrompt(true);
-    setTimeout(() => setCopiedPrompt(false), 2000);
+    setCopied(which);
+    setTimeout(() => setCopied(null), 2000);
   };
+
+  const copyButton = (text: string, which: "prompt" | "context") => (
+    <Button
+      onClick={() => copyText(text, which)}
+      variant="ghost"
+      size="sm"
+      className="h-7 px-2 text-xs"
+    >
+      {copied === which ? (
+        <>
+          <Check className="w-3 h-3 me-1 text-green-solid" /> {t("promptStudio.common.copied")}
+        </>
+      ) : (
+        <>
+          <Copy className="w-3 h-3 me-1" /> {t("promptStudio.common.copy")}
+        </>
+      )}
+    </Button>
+  );
+
+  const contextHeader = (
+    <div className="mb-3">
+      <div className="flex items-center gap-2">
+        <p className="text-xs font-medium text-secondary/70 uppercase tracking-wider">
+          {t("promptStudio.context.title")}
+        </p>
+        {customContext && (
+          <span className="text-xs font-semibold uppercase tracking-wider px-1.5 py-px rounded-full bg-brand-solid/10 text-brand-solid">
+            {t("promptStudio.view.modified")}
+          </span>
+        )}
+      </div>
+      <p className="mt-1 text-xs text-secondary">{t("promptStudio.context.description")}</p>
+    </div>
+  );
 
   const testPrompt = async () => {
     if (!testText.trim() || isLoading) return;
@@ -275,23 +337,7 @@ export default function PromptStudio({ className = "" }: PromptStudioProps) {
                     </span>
                   )}
                 </div>
-                <Button
-                  onClick={() => copyText(currentPrompt)}
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs"
-                >
-                  {copiedPrompt ? (
-                    <>
-                      <Check className="w-3 h-3 me-1 text-green-solid" />{" "}
-                      {t("promptStudio.common.copied")}
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3 h-3 me-1" /> {t("promptStudio.common.copy")}
-                    </>
-                  )}
-                </Button>
+                {copyButton(currentPrompt, "prompt")}
               </div>
               <div className="bg-surface-secondary/30 dark:bg-surface-tertiary/30 border border-default/70 rounded-lg p-4 max-h-80 overflow-y-auto">
                 <pre
@@ -299,6 +345,20 @@ export default function PromptStudio({ className = "" }: PromptStudioProps) {
                   className="text-xs font-mono text-secondary whitespace-pre-wrap leading-relaxed"
                 >
                   {currentPrompt.replace(/\{\{agentName\}\}/g, agentName)}
+                </pre>
+              </div>
+            </div>
+            <div className="px-5 py-4">
+              <div className="flex items-start justify-between gap-2">
+                {contextHeader}
+                {copyButton(currentContext, "context")}
+              </div>
+              <div className="bg-surface-secondary/30 dark:bg-surface-tertiary/30 border border-default/70 rounded-lg p-4 max-h-80 overflow-y-auto">
+                <pre
+                  dir="auto"
+                  className="text-xs font-mono text-secondary whitespace-pre-wrap leading-relaxed"
+                >
+                  {currentContext}
                 </pre>
               </div>
             </div>
@@ -342,6 +402,30 @@ export default function PromptStudio({ className = "" }: PromptStudioProps) {
                   {t("promptStudio.common.save")}
                 </Button>
                 <Button onClick={resetToDefault} variant="outline" size="sm">
+                  <RotateCcw className="w-3.5 h-3.5 me-2" />
+                  {t("promptStudio.common.reset")}
+                </Button>
+              </div>
+            </div>
+
+            <div className="px-5 py-4">
+              {contextHeader}
+              <Textarea
+                aria-label={t("promptStudio.context.title")}
+                dir="auto"
+                value={editedContext}
+                onChange={(e) =>
+                  setContextDraft(e.target.value === currentContext ? null : e.target.value)
+                }
+                rows={12}
+                className="font-mono text-xs leading-relaxed"
+              />
+              <div className="mt-3 flex gap-2">
+                <Button onClick={saveContext} size="sm" className="flex-1">
+                  <Save className="w-3.5 h-3.5 me-2" />
+                  {t("promptStudio.common.save")}
+                </Button>
+                <Button onClick={resetContext} variant="outline" size="sm">
                   <RotateCcw className="w-3.5 h-3.5 me-2" />
                   {t("promptStudio.common.reset")}
                 </Button>

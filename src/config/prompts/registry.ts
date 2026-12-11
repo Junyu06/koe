@@ -1,4 +1,5 @@
 import { en as enPrompts, type PromptBundle } from "../../locales/prompts";
+import { DICTATION_CONTEXT_RULES } from "./dictationContext";
 
 // When changing this text, move its old hash to the retired set in
 // src/config/retiredPrompts.js and update the current-hash snapshot there.
@@ -47,6 +48,12 @@ export const PROMPT_KINDS = {
   chatAgent: {
     i18nKey: null,
     fallback: DEFAULT_CHAT_AGENT_PROMPT,
+  },
+  // Rules added after the cleanup prompt when a dictation carries recent
+  // activity or screenshots.
+  cleanupContext: {
+    i18nKey: null,
+    fallback: DICTATION_CONTEXT_RULES,
   },
 } as const satisfies Record<string, { i18nKey: keyof PromptBundle | null; fallback: string }>;
 
