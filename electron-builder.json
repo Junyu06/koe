@@ -83,7 +83,12 @@
     "!**/node_modules/**/*.ts",
     "!**/node_modules/**/*.map",
     "!**/node_modules/**/CHANGELOG*",
-    "!**/node_modules/**/.github/**"
+    "!**/node_modules/**/.github/**",
+    "!**/.env*",
+    "!**/AGENTS.local.md",
+    "!**/.claude/**",
+    "!**/*.log",
+    "!**/screenshots/**"
   ],
   "asarUnpack": [
     "**/node_modules/ffmpeg-static/**/*",
@@ -97,7 +102,14 @@
     {
       "from": "src/assets",
       "to": "src/assets",
-      "filter": ["**/*"]
+      "filter": [
+        "**/*",
+        "!**/.env*",
+        "!**/AGENTS.local.md",
+        "!**/.claude/**",
+        "!**/*.log",
+        "!**/screenshots/**"
+      ]
     },
     {
       "from": "resources/bin/",
@@ -125,7 +137,12 @@
         "whisper-vad/**/*",
         "*.dylib",
         "*.dll",
-        "*.so*"
+        "*.so*",
+        "!**/.env*",
+        "!**/AGENTS.local.md",
+        "!**/.claude/**",
+        "!**/*.log",
+        "!**/screenshots/**"
       ]
     },
     {
