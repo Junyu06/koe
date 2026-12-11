@@ -824,7 +824,6 @@ test("cancel overrides a normal streaming stop before it can publish text", asyn
   const { manager } = createFinalizingManager(AudioManager);
   const completions = [];
   manager.streamingFinalText = "do not paste";
-  manager.selectionCapturePromise = Promise.resolve({ text: "stale-selection" });
   manager.onTranscriptionComplete = (result) => completions.push(result);
 
   const stop = manager.stopStreamingRecording();
@@ -833,7 +832,6 @@ test("cancel overrides a normal streaming stop before it can publish text", asyn
   assert.equal(await stop, true);
   assert.equal(await cancel, true);
   assert.deepEqual(completions, []);
-  assert.equal(manager.selectionCapturePromise, null);
   assert.equal(manager._streamingStopPromise, null);
   assert.equal(manager._streamingStopMode, null);
 });

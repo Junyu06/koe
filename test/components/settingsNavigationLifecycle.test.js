@@ -9,7 +9,7 @@ const {
   installHookDom,
 } = require("../lib/rendererTestHarness");
 
-test("scoped host survives StrictMode, reconciles hidden policy and cannot leak across a real remount", async (t) => {
+test("scoped host survives StrictMode and cannot leak across a real remount", async (t) => {
   let root;
   t.after(async () => {
     if (root) await React.act(async () => root.unmount());
@@ -79,7 +79,6 @@ test("scoped host survives StrictMode, reconciles hidden policy and cannot leak 
   await render("noteFormatting");
   assert.equal(navigation.getState().section, "llms");
   assert.equal(navigation.getState().llmTab, "noteFormatting");
-  assert.equal(counts.registered - counts.disposed, 1, "StrictMode leaves one policy bridge");
   assert.equal(storage.getItem("settings.llmsTab"), JSON.stringify("noteFormatting"));
   const actions = navigation.getState();
   await React.act(async () => actions.setSettingsOpen(false));

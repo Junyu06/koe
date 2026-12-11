@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const Module = require("node:module");
 const { once } = require("node:events");
+const { BYOK_API_KEYS } = require("../../src/config/secretKeys");
 const { deferred } = require("./harness/deferred");
 
 const bindings = [
@@ -270,7 +271,6 @@ test.before(async () => {
   const IPCHandlers = require(modulePath);
   target._agentStreamRequests = new (require("../../src/helpers/agentStreamRequestRegistry"))();
   target._stopRemoteProductWork = IPCHandlers.prototype._stopRemoteProductWork.bind(handlersThis);
-  target._startRemoteProductWork = IPCHandlers.prototype._startRemoteProductWork.bind(handlersThis);
   target._retireDisallowedProductWork =
     IPCHandlers.prototype._retireDisallowedProductWork.bind(handlersThis);
   IPCHandlers.prototype.setupHandlers.call(handlersThis);

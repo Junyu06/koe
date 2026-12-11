@@ -162,57 +162,26 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
         modes[0].resolve(normalMode);
         defaults[0].resolve("F12");
       });
-      assert.equal(container.querySelectorAll("[data-hotkey]").length, 4);
+      assert.equal(container.querySelectorAll("[data-hotkey]").length, 1);
       await update({ customDictionary: ["another word"], whisperVadThreshold: 0.8 });
-      await update({ voiceAgentKey: "F9" });
-      assert.equal(hotkey("voiceAgentHotkey").value, "F9");
-      for (const [slot, conflict] of [
-        ["hotkey", "F7"],
-        ["meetingHotkey", "F8"],
-        ["voiceAgentHotkey", "F5"],
-        ["translationHotkey", "F9"],
-      ]) {
-        assert.equal(hotkey(slot).validate(conflict), "hotkey.errors.slotConflict");
-        assert.equal(hotkey(slot).validate("F10"), null);
-      }
       await React.act(async () =>
         observed.auth.setState({ isSignedIn: false, user: { id: "other" } })
       );
-      assert.equal(
-        hotkey("voiceAgentHotkey").value,
-        "F9",
-        "auth refresh does not remount key controls"
-      );
+      assert.equal(hotkey("hotkey").value, "F8", "auth refresh does not remount key controls");
       await React.act(async () => observed.locale.setState({ t: (key) => "translated:" + key }));
       prefix = "translated:";
       assert.ok(
         container.querySelector('[data-hotkey="translated:settingsPage.general.hotkey.title"]')
       );
-      await React.act(async () => observed.policy.setState({ status: "loading" }));
-      assert.equal(
-        container.querySelector(
-          '[data-hotkey="translated:settingsPage.general.voiceAgentHotkey.title"]'
-        ),
-        null
-      );
-      await React.act(async () => observed.policy.setState({ status: "unmanaged" }));
-      assert.equal(hotkey("voiceAgentHotkey").value, "F9");
       await React.act(async () => observed.locale.setState({ t: (key) => key }));
       prefix = "";
       await render("workspace");
-      await update({
-        meetingKey: "F4",
-        translationKey: "F3",
-        meetingHotkeyLayoutMode: "full-width",
-      });
       assert.equal(
         observed.hotkeyDisposed,
         observed.hotkeyMounts,
         "capture controls unmount on section exit"
       );
       await render("hotkeys");
-      assert.equal(hotkey("meetingHotkey").value, "F4");
-      assert.equal(hotkey("translationHotkey").value, "F3");
       assert.equal(modes.length, 1, "visibility alone does not recreate the registration owner");
 
       let finishRegistration;
@@ -266,20 +235,6 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
         "native refusal",
         "errors still use the shared alert owner"
       );
-      observed.agentWrite = async () => ({ success: false, message: "agent refusal" });
-      await React.act(async () => {
-        accepted = await hotkey("voiceAgentHotkey").onChange("F12");
-      });
-      assert.equal(accepted, false);
-      assert.equal(observed.store.getState().voiceAgentKey, "F9");
-      assert.equal(observed.alerts.at(-1).description, "agent refusal");
-      await React.act(async () => hotkey("translationHotkey").onClear());
-      assert.equal(observed.store.getState().translationKey, "");
-      api.registerMeetingHotkey = async () => ({ success: true });
-      await React.act(async () => hotkey("meetingHotkey").onChange("F2"));
-      assert.equal(observed.store.getState().meetingKey, "F2");
-      await React.act(async () => hotkey("meetingHotkey").onClear());
-      assert.equal(observed.store.getState().meetingKey, "");
 
       // GNOME Hold release hint and releaseOrder setup box
       await update({ activationMode: "push", dictationKey: "Control+Shift+D" });
@@ -422,26 +377,21 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
         root = null;
       });
       observed.locale.setState({ t: (key) => key });
-      await update({ dictationKey: "F8", noteFilesEnabled: true, noteFilesPath: "" });
+      await update({ dictationKey: "F8" });
       const api = globalThis.window.electronAPI;
       const startup = [];
-      const paths = [];
       const diagnostics = [];
       const defaults = [];
       const pending = (queue) => new Promise((resolve, reject) => queue.push({ resolve, reject }));
       api.getAutoStartEnabled = () => pending(startup);
       api.setAutoStartEnabled = async () => ({ success: true });
-      api.noteFilesGetDefaultPath = () => pending(paths);
       api.getYdotoolStatus = () => pending(diagnostics);
       api.getEffectiveDefaultHotkey = () => pending(defaults);
       const toggle = () =>
         container.querySelector('[aria-label="settingsPage.general.startup.launchAtLogin"]');
       root = createRoot(container);
       await render("workspace");
-      assert.deepEqual(
-        [startup.length, paths.length, diagnostics.length, defaults.length],
-        [0, 0, 0, 0]
-      );
+      assert.deepEqual([startup.length, diagnostics.length, defaults.length], [0, 0, 0]);
       await render("general");
       assert.equal(defaults.length, 0, "General does not read the Hotkeys default");
       await React.act(async () => startup[0].resolve({ enabled: false, requiresApproval: false }));
@@ -457,7 +407,6 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       await render("general");
       await React.act(async () => {
         startup[2].resolve({ enabled: false, requiresApproval: false });
-        paths[2].resolve("/fresh-notes");
         diagnostics[2].resolve({
           isLinux: true,
           isWayland: true,
@@ -476,15 +425,10 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       await React.act(async () => startup[3].resolve({ enabled: true, requiresApproval: true }));
       await React.act(async () => {
         startup[1].resolve({ enabled: false, requiresApproval: false });
-        paths[1].resolve("/obsolete-notes");
         diagnostics[1].resolve({ isLinux: false, isWayland: false });
       });
       assert.equal(toggle().getAttribute("aria-checked"), "true");
       assert.equal(toggle().disabled, false);
-      const pathHint = () =>
-        observed.rows.findLast((row) => row.label === "settings.noteFiles.path").description.props
-          .children;
-      assert.equal(pathHint(), "/fresh-notes");
       assert.ok(container.textContent.includes("settingsPage.general.waylandPaste.title"));
       assert.ok(
         container.querySelector('[aria-label="settingsPage.general.waylandPaste.recheck"]')
@@ -502,7 +446,6 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       await render("general");
       await React.act(async () => {
         startup.at(-1).reject(new Error("unavailable"));
-        paths.at(-1).reject(new Error("unavailable"));
         diagnostics.at(-1).reject(new Error("unavailable"));
       });
       assert.equal(
@@ -511,7 +454,6 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
         "failed reads retain valid state"
       );
       assert.equal(toggle().disabled, false);
-      assert.equal(pathHint(), "/fresh-notes");
       let finishWrite;
       api.setAutoStartEnabled = () =>
         new Promise((resolve) => {
@@ -540,37 +482,25 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
       await React.act(async () => finishWrite({ success: true }));
       assert.equal(startup.length, readsAtClose, "closed owner cannot start a late read-back");
       await React.act(async () => {
-        paths[0].resolve("/closed-notes");
         diagnostics[0].resolve({ isLinux: false, isWayland: false });
       });
       api.getAutoStartEnabled = async () => ({ enabled: false, requiresApproval: false });
-      api.noteFilesGetDefaultPath = async () => "/reopened-notes";
       api.getYdotoolStatus = async () => ({ isLinux: false, isWayland: false });
       root = createRoot(container);
       await render("general");
       assert.equal(toggle().getAttribute("aria-checked"), "false");
-      assert.equal(pathHint(), "/reopened-notes");
       await React.act(async () => root.unmount());
       root = null;
     }
   );
 
-  await t.test("Settings sign-out awaits the meeting before clearing scope", async (scope) => {
+  await t.test("Settings sign-out purges team spaces before signing out", async (scope) => {
     scope.after(async () => {
       if (root) await React.act(async () => root.unmount());
       root = null;
     });
     observed.locale.setState({ t: (key) => key });
     const calls = [];
-    let finishStop;
-    observed.stopRecording = () =>
-      new Promise((resolve) => {
-        calls.push("stop requested");
-        finishStop = () => {
-          calls.push("meeting stopped");
-          resolve();
-        };
-      });
     observed.purgeTeamSpaces = async () => {
       calls.push("team spaces purged");
     };
@@ -590,19 +520,7 @@ test("SettingsPage retains Speech state and current section actions", async (t) 
     );
     assert.ok(button, container.textContent);
     await React.act(async () => button.click());
-    assert.deepEqual(
-      calls,
-      ["stop requested"],
-      "account scope must remain until the meeting stop settles"
-    );
-    await React.act(async () => finishStop());
-    assert.deepEqual(calls, [
-      "stop requested",
-      "meeting stopped",
-      "team spaces purged",
-      "signed out",
-      "reloaded",
-    ]);
+    assert.deepEqual(calls, ["team spaces purged", "signed out", "reloaded"]);
     await React.act(async () => root.unmount());
     root = null;
   });

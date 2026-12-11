@@ -1586,18 +1586,6 @@ const noteTurnContext = (signal) => ({
   releaseTurnSlot() {},
 });
 
-for (const operation of ["create", "update"]) {
-  for (const existingFolder of [false, true]) {
-  }
-}
-
-for (const operation of ["create", "update"]) {
-  for (const pauseAt of ["folder", "note"]) {
-    for (const boundary of ["account", "generation"]) {
-    }
-  }
-}
-
 test("renaming a destination between approval and IPC refuses the old label", async (t) => {
   const db = setup(t);
   if (!db) return;

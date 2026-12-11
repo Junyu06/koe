@@ -54,54 +54,6 @@ test("one-shot dispatch normalizes stale Flash selections with the same key", as
   assert.deepEqual(calls, [{ key: "synthetic-key", model: "glm-5-3", kind: "one-shot" }]);
 });
 
-test("retired Tinfoil streaming selections preserve replacement model temperatures", async (t) => {
-  installBrowserGlobals(t, {
-    window: { electronAPI: { getTinfoilKey: async () => "synthetic-key" } },
-  });
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => {
-    throw new Error("Unexpected network request in streaming fixture");
-  };
-  const calls = [];
-  globalThis.__tinfoilStreamingCalls = calls;
-  t.after(() => {
-    globalThis.fetch = originalFetch;
-    delete globalThis.__tinfoilStreamingCalls;
-  });
-  const vite = await createRendererServer(t, {
-    noExternal: ["tinfoil"],
-    mockModules: {
-      tinfoil: `
-        import { MockLanguageModelV3, simulateReadableStream } from "ai/test";
-        export const createTinfoilAI = async key => model => new MockLanguageModelV3({
-          modelId: model,
-          doStream: async options => {
-            globalThis.__tinfoilStreamingCalls.push({ key, model, temperature: options.temperature });
-            return { stream: simulateReadableStream({ chunks: [
-              { type: "stream-start", warnings: [] },
-              { type: "text-start", id: "answer" },
-              { type: "text-delta", id: "answer", delta: "Answer" },
-              { type: "text-end", id: "answer" },
-              {
-                type: "finish",
-                finishReason: { unified: "stop", raw: "stop" },
-                usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
-              },
-            ] }) };
-          },
-        });
-      `,
-    },
-  });
-  const { default: reasoningService } = await vite.ssrLoadModule("/services/ReasoningService.ts");
-  t.after(() => reasoningService.destroy());
-  const { usePolicyStore } = await vite.ssrLoadModule("/stores/policyStore.ts");
-  usePolicyStore.setState({ status: "unmanaged", appVersion: "1.10.2", policy: null });
-
-  for (const temperature of [0, undefined]) {
-  }
-});
-
 test("Tinfoil image input remains unwired in the shared dictation/chat capability gate", async (t) => {
   installBrowserGlobals(t);
   const vite = await createRendererServer(t);
