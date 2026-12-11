@@ -13,8 +13,12 @@
 // 3. Fails the build if required binaries (ffmpeg-static, ps-list vendor exe,
 //    onnx worker script) are missing from app.asar.unpacked/.
 // 4. Fails the build if a ggml library sits beside whisper-server in bin/.
+// 5. On macOS, strips debug symbols from bundled binaries that carry the build
+//    machine's home path, and fails the build if the path is still there.
 
+const { execFileSync } = require("child_process");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { Arch } = require("app-builder-lib");
 const { buildLinuxWrapperScript } = require("./lib/linux-launcher");
@@ -168,6 +172,44 @@ function registerMacResourceBinariesForSigning(context) {
   console.log(
     `  afterPack: registered ${frameworks.length} framework(s) and ${machOFiles.length} loose Mach-O file(s) under Contents/Resources for signing`
   );
+}
+
+// ---------------------------------------------------------------------------
+// Build machine paths in macOS binaries
+// ---------------------------------------------------------------------------
+
+function stripHomePathFromMacBinaries(resourcesDir, homeDir = os.homedir()) {
+  if (!homeDir || homeDir === "/") {
+    return [];
+  }
+
+  const needle = Buffer.from(homeDir);
+  const contains = (file) => fs.readFileSync(file).includes(needle);
+  const skipDirs = new Set(collectFrameworks(resourcesDir));
+  const carrying = collectFiles(resourcesDir, skipDirs).filter(
+    (file) => isMachOBinary(file) && contains(file)
+  );
+
+  for (const file of carrying) {
+    execFileSync("xcrun", ["strip", "-S", file]);
+  }
+
+  const remaining = carrying.filter(contains);
+  if (remaining.length > 0) {
+    throw new Error(
+      `afterPack: these binaries still contain the build machine's home path after strip -S: ${remaining
+        .map((file) => path.relative(resourcesDir, file))
+        .join(", ")}`
+    );
+  }
+
+  if (carrying.length > 0) {
+    console.log(
+      `  afterPack: stripped debug symbols from ${carrying.length} binary(ies) that carried the build machine's home path`
+    );
+  }
+
+  return carrying;
 }
 
 // ---------------------------------------------------------------------------
@@ -400,6 +442,9 @@ exports.default = async function (context) {
   if (shouldVerifyLinuxSqliteBaseline(context.electronPlatformName, Arch[context.arch])) {
     verifyLinuxSqliteBaseline(context.appOutDir, `${context.packager.executableName}-app`);
   }
+  if (context.electronPlatformName === "darwin") {
+    stripHomePathFromMacBinaries(resolveResourcesDir(context));
+  }
   registerMacResourceBinariesForSigning(context);
   await signWindowsNativeModules(context);
 };
@@ -410,3 +455,4 @@ exports.verifyWindowsFastPaste = verifyWindowsFastPaste;
 exports.verifyNoGgmlBesideWhisperServer = verifyNoGgmlBesideWhisperServer;
 exports.verifyWindowsLlamaRuntime = verifyWindowsLlamaRuntime;
 exports.verifyRegistryPinned = verifyRegistryPinned;
+exports.stripHomePathFromMacBinaries = stripHomePathFromMacBinaries;
