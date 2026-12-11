@@ -63,7 +63,6 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
   "src/components/dictionary/DictionaryToolbar.tsx": ["auto"],
   "src/components/dictionary/DictionaryWordList.tsx": ["auto"],
   "src/components/dictionary/SnippetsToolbar.tsx": ["auto"],
-  "src/components/notes/DeleteSpaceDialog.tsx": ["auto"],
   // Names, emails and teams typed in one field: a name may be in any script.
   "src/components/settings/WhisperVadSettings.tsx": ["ltr", "ltr", "ltr", "ltr", "ltr", "ltr"],
   "src/components/ui/ApiKeyInput.tsx": ["ltr"],
@@ -75,13 +74,9 @@ const EXPECTED_SHARED_FIELD_DIRECTIONS = {
 
 const EXPECTED_NATIVE_FIELD_DIRECTIONS = {
   // A teamspace's description is prose in any script.
-  "src/components/notes/CreateSpaceDialog.tsx": ["auto"],
-  "src/components/notes/SpacePeopleField.tsx": ["auto"],
   "src/components/CommandSearch.tsx": ["auto"],
   // Folder names and search accept user text in any script.
-  "src/components/notes/SpaceNameField.tsx": ["auto"],
   // A teamspace's name and description, edited in place in the settings header: prose in any script.
-  "src/components/notes/SpaceSettingsDialog.tsx": ["auto", "auto"],
   // Email addresses are Latin-script identifiers.
   "src/components/workspace/InvitePeopleView.tsx": ["ltr"],
   "src/components/ui/EmojiPicker.tsx": ["auto"],

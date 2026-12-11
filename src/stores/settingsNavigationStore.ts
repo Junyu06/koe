@@ -59,8 +59,6 @@ interface NavigationState {
   selectSpeechTab: (tab: string) => void;
   selectLlmTab: (tab: string) => void;
   persistCurrentTab: () => void;
-  // Views the control panel owns, registered by it while mounted.
-  openTeamspace: ((localSpaceId: number) => void) | null;
 }
 
 // A private instance belongs to one host. Construction reads but never writes
@@ -107,7 +105,6 @@ export function createSettingsNavigationStore(
   const state = initialSection ? prepare(initial, initialSection) : initial;
   return createStore<NavigationState>()((set, get) => ({
     ...state,
-    openTeamspace: null,
     gpuBannerDismissed: (() => {
       try {
         return localStorage.getItem("gpuBannerDismissedUnified") === "true";

@@ -19,7 +19,6 @@ const {
   BrowserWindow,
   dialog,
   ipcMain,
-  net,
   session,
 } = require("electron");
 const path = require("path");
@@ -316,7 +315,6 @@ function initializeCoreManagers() {
   databaseManager = new DatabaseManager();
   // No account sign-in in this build: the database stays in the signed-out
   // (null account) scope.
-  const accountScopeBinding = require("./src/helpers/accountScopeBinding");
   databaseManager.ensureAccountDefaultFolders();
   clipboardManager = new ClipboardManager();
   whisperManager = new WhisperManager();
@@ -1263,7 +1261,7 @@ ipcMain.on("mac-accessibility-features-ready", () => {
 
 // App event handlers
 if (gotSingleInstanceLock) {
-  app.on("second-instance", async (_event, commandLine) => {
+  app.on("second-instance", async () => {
     await app.whenReady();
     if (!windowManager) {
       return;
@@ -1378,22 +1376,7 @@ if (gotSingleInstanceLock) {
     managedDevicePolicy?.stop();
     event.preventDefault();
     performSyncTeardown();
-    Promise.allSettled([
-      sidecarRegistry.shutdownAll(),
-      Promise.race([
-        ipcHandlers?.metaActivation?.shutdown(),
-        new Promise((resolve) => setTimeout(resolve, 1500)),
-      ]),
-      // A teamspace delete still in its Undo window, which the toast already reported as done.
-      Promise.race([
-        isLiveWindow(windowManager?.controlPanelWindow)
-          ? windowManager.controlPanelWindow.webContents.executeJavaScript(
-              "window.commitHeldSpaceDeletes?.()"
-            )
-          : undefined,
-        new Promise((resolve) => setTimeout(resolve, 1500)),
-      ]),
-    ]).finally(() => {
+    Promise.allSettled([sidecarRegistry.shutdownAll()]).finally(() => {
       app.exit(0);
     });
   });
