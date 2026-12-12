@@ -2067,7 +2067,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   saveDiscardedTranscriptions: readBoolean("saveDiscardedTranscriptions", false),
   audioCuesEnabled: readBoolean("audioCuesEnabled", true),
   pauseMediaOnDictation: readBoolean("pauseMediaOnDictation", false),
-  dictationContextScreenEnabled: readBoolean("dictationContextScreenEnabled", true),
+  dictationContextScreenEnabled: readBoolean("dictationContextScreenEnabled", false),
   dictationContextScreenScope: readScreenScope(),
   dictationContextIncludePrevious: readBoolean("dictationContextIncludePrevious", true),
   dictationContextMaxEdge: readNumber("dictationContextMaxEdge", 1280),

@@ -14,12 +14,13 @@ async function load(t, storage, electronAPI) {
   return vite.ssrLoadModule("/services/dictationContext.ts");
 }
 
-const cleanupOn = (provider, model) => ({
+const cleanupOn = (provider, model, { screen = "true" } = {}) => ({
   _llmScopeKeysMigrated: "1",
   useCleanupModel: "true",
   cleanupMode: "providers",
   cleanupProvider: provider,
   cleanupModel: model,
+  ...(screen === null ? {} : { dictationContextScreenEnabled: screen }),
   dictationContextScreenScope: "cursor",
 });
 
@@ -85,6 +86,27 @@ test("start, end and previous screenshots reach cleanup labeled, with the window
   assert.deepEqual(consumed.block.previousWindow, { app: "Notes", title: "Plan" });
   assert.deepEqual(consumed.block.endWindow, { app: "Mail", title: "Inbox" });
   assert.equal(await context.consumeDictationContext(), null);
+});
+
+test("a new install takes no screenshots until Screen Content is turned on, but keeps Recent Activity", async (t) => {
+  const { calls, api } = fakeApi({
+    startedAt: 0,
+    current: win("Chat", "Mira", 11),
+    previous: win("Notes", "Plan", 33),
+    switches: [{ ...win("Notes", "Plan", 33), agoMs: 5000 }],
+    images: [],
+  });
+  const context = await load(t, cleanupOn("anthropic", "claude-haiku-5-5", { screen: null }), api);
+
+  context.beginDictationContext();
+  const consumed = await context.consumeDictationContext();
+  assert.equal(calls.begin[0].screenshots, null);
+  assert.deepEqual(consumed.images, []);
+  assert.equal(consumed.block.screenshots, undefined);
+  assert.deepEqual(
+    consumed.block.switches.map((sw) => sw.app),
+    ["Notes"]
+  );
 });
 
 test("a cleanup model that cannot read images gets no screenshots taken", async (t) => {
