@@ -17,8 +17,7 @@ along the way.
   so we have the info needed to reproduce.
 - For transcription or audio problems, attaching debug logs is a huge
   help — see [`DEBUG.md`](../DEBUG.md) for how to enable debug logging
-  and where the log files live, and [`TROUBLESHOOTING.md`](../TROUBLESHOOTING.md)
-  for common fixes to try first.
+  and where the log files live.
 
 ## Reporting security issues
 
