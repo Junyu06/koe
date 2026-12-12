@@ -6,6 +6,7 @@ const {
   providerError,
   redactProviderBody,
 } = require("./providerHttpErrors");
+const { joinTranscriptSegments } = require("../utils/transcriptJoiner");
 
 // gemini-3.5-transcribe is only served by the Interactions API; there is no
 // generateContent or OpenAI-compatible endpoint for it.
@@ -25,11 +26,11 @@ function extractText(data) {
   if (typeof outputText === "string" && outputText.trim()) {
     return outputText;
   }
-  return (data?.steps || [])
+  const parts = (data?.steps || [])
     .flatMap((step) => step?.content || [])
     .filter((part) => part?.type === "text" && typeof part.text === "string")
-    .map((part) => part.text)
-    .join(" ");
+    .map((part) => part.text);
+  return joinTranscriptSegments(parts);
 }
 
 const MAX_CUSTOM_VOCABULARY = 100;

@@ -23,6 +23,7 @@ const {
   isCoreMlBundleDownloaded,
 } = require("./parakeetCoreMlCatalog");
 const { splitAtPauses } = require("./parakeetSegmentation");
+const { joinTranscriptSegments } = require("../utils/transcriptJoiner");
 const {
   getModelRuntime,
   getModelType,
@@ -338,10 +339,7 @@ class ParakeetServerManager {
         activeServer.maxConcurrentDecodes,
         decodeSegment
       );
-      const text = results
-        .map((result) => result.text)
-        .filter(Boolean)
-        .join(" ");
+      const text = joinTranscriptSegments(results.map((result) => result.text));
       const elapsed = results.reduce((sum, result) => sum + (result.elapsed || 0), 0);
       return results.some((result) => result.truncated)
         ? { text, elapsed, truncated: true }
