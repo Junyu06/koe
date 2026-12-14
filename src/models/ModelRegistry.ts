@@ -420,8 +420,7 @@ export function getModelProvider(modelId: string): string {
     if (storedProvider === "tinfoil") return "tinfoil";
     if (modelId.includes("claude")) return "anthropic";
     if (modelId.includes("gemini") && !modelId.includes("gemma")) return "gemini";
-    if ((modelId.includes("gpt-4") || modelId.includes("gpt-5")) && !modelId.includes("gpt-oss"))
-      return "openai";
+    if (/gpt-[456]/.test(modelId) && !modelId.includes("gpt-oss")) return "openai";
     if (
       modelId.includes("qwen/") ||
       modelId.includes("openai/") ||
