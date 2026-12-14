@@ -9,6 +9,7 @@ import { resolveSarvamMode, sarvamKeyterms } from "../utils/sarvam.js";
 import { getProviderLanguageHint } from "../utils/languageSupport.ts";
 import { isOrukeetStreaming, isSelfHostedTranscription } from "./selfHostedTranscription.js";
 import { isStreamingOnlySelection, resolveByokModel } from "./transcriptionRoute.ts";
+import { withHttpsScheme } from "../utils/urlUtils.ts";
 import { registryData as modelRegistryData, subscribeRegistry } from "../models/registryData.js";
 import bundledRegistryData from "../models/modelRegistryData.json" with { type: "json" };
 
@@ -304,7 +305,9 @@ export function buildStreamingSessionOptions({
     options.model = ORUKEET_MODEL;
     if (options.mode !== "byok" && pipelineOptions) options.pipelineOptions = pipelineOptions;
     if (options.mode === "byok") {
-      options.baseUrl = settings.remoteTranscriptionUrl || settings.cloudTranscriptionBaseUrl;
+      const rawBaseUrl =
+        settings.remoteTranscriptionUrl || settings.cloudTranscriptionBaseUrl || "";
+      options.baseUrl = rawBaseUrl ? withHttpsScheme(rawBaseUrl) : rawBaseUrl;
       options.transcriptionMode = isSelfHostedTranscription(settings) ? "self-hosted" : undefined;
     }
   }

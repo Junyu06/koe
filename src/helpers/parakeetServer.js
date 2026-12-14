@@ -71,6 +71,7 @@ class ParakeetServerManager {
     this.wsServer = new ParakeetWsServer();
     this.coreMlServer = new ParakeetCoreMlServer();
     this.cohereOnnxServer = new CohereOnnxServer();
+    this.stopController = new AbortController();
     this.dictionaryProvider = () => [];
     this.hotwordsRefreshTimer = null;
   }
@@ -187,8 +188,12 @@ class ParakeetServerManager {
     return convertBufferToWav(audioBuffer);
   }
 
+  get stopSignal() {
+    return this.stopController.signal;
+  }
+
   async transcribe(audioBuffer, options = {}) {
-    const stopSignal = this.wsServer.stopSignal;
+    const stopSignal = this.stopSignal;
     const signal = options.signal ? AbortSignal.any([options.signal, stopSignal]) : stopSignal;
     return runLocalModelOperation(
       this,
@@ -206,8 +211,9 @@ class ParakeetServerManager {
   async _policyAllowedTranscribe(audioBuffer, options = {}) {
     // Aborting stops scheduling further segments — the in-flight one finishes server-side.
     const { modelName = "parakeet-tdt-0.6b-v3", language, signal } = options;
+    let effectiveSignal = signal;
     const throwIfAborted = () => {
-      if (signal?.aborted) throw createAbortError("Parakeet transcription cancelled");
+      if (effectiveSignal?.aborted) throw createAbortError("Parakeet transcription cancelled");
     };
 
     const modelDir = path.join(this.getModelsDir(), modelName);
@@ -231,6 +237,11 @@ class ParakeetServerManager {
       : useCoreMl
         ? this.coreMlServer
         : this.wsServer;
+    if (activeServer?.stopSignal) {
+      effectiveSignal = effectiveSignal
+        ? AbortSignal.any([effectiveSignal, activeServer.stopSignal])
+        : activeServer.stopSignal;
+    }
     const releaseTranscription = activeServer.reserveTranscription();
     try {
       const wavBuffer = await this._ensureWav(audioBuffer);
@@ -291,7 +302,10 @@ class ParakeetServerManager {
             ? COHERE_MAX_SEGMENT_SECONDS
             : MAX_SEGMENT_SECONDS;
       const segments = splitAtPauses(samples, { sampleRate: SAMPLE_RATE, maxSegmentSeconds });
-      const transcribeOpts = useCoreMl || useCohereOnnx ? { signal, language } : { signal };
+      const transcribeOpts =
+        useCoreMl || useCohereOnnx
+          ? { signal: effectiveSignal, language }
+          : { signal: effectiveSignal };
 
       if (segments.length === 1) {
         const result = await activeServer.transcribe(samples, SAMPLE_RATE, transcribeOpts);
@@ -433,6 +447,8 @@ class ParakeetServerManager {
   }
 
   async stopServer() {
+    this.stopController.abort(createAbortError("Parakeet server stopped"));
+    this.stopController = new AbortController();
     clearTimeout(this.hotwordsRefreshTimer);
     this.hotwordsRefreshTimer = null;
     await Promise.all([
