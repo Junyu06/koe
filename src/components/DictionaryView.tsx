@@ -77,7 +77,8 @@ import { getParakeetModelInfo } from "../models/ModelRegistry";
 import { workspaceCan } from "../lib/capabilities";
 import { usePolicySnapshot } from "../hooks/usePolicy";
 import { useManagedScopeResolution } from "../stores/enterpriseIdentityStore";
-import { resolveTranscriptionRoute } from "../helpers/transcriptionRoute";
+import { isOpenRouterEndpoint, resolveTranscriptionRoute } from "../helpers/transcriptionRoute";
+import { isSelfHostedTranscription } from "../helpers/selfHostedTranscription";
 
 const SORT_STORAGE_KEY = "dictionarySort";
 const ADD_TARGET_STORAGE_KEY = "dictionaryAddTarget";
@@ -278,20 +279,34 @@ function DictionaryPage({
   );
   const personalDictation =
     useManagedScopeResolution("transcription", enterpriseTranscriptionSetupMode).kind === "manual";
-  const dictationEndpoint = useSettingsStore((settings) => {
+  const remoteIgnoredTarget = useSettingsStore((settings) => {
     const s = selectPolicyEffectiveSettings(settings, policyState);
-    if (s.useLocalWhisper || s.cloudTranscriptionMode === "openwhispr") return null;
+    if (
+      !isSelfHostedTranscription(s) &&
+      (s.useLocalWhisper || s.cloudTranscriptionMode === "openwhispr")
+    ) {
+      return null;
+    }
     const route = resolveTranscriptionRoute({ settings: s });
-    return route.transport === "http-batch" ? route.endpoint : null;
+    if (route.transport !== "http-batch") return null;
+    if (dictionaryReachesTranscriptionModel(route.endpoint, { model: route.model ?? "" })) {
+      return null;
+    }
+    if (isOpenRouterEndpoint(route.endpoint)) return "openrouter";
+    return route.model ? `model:${route.model}` : null;
   });
-  const dictionaryIgnored =
-    personalDictation &&
-    dictationEndpoint !== null &&
-    !dictionaryReachesTranscriptionModel(dictationEndpoint);
+  const remoteIgnoredNotice =
+    personalDictation && remoteIgnoredTarget
+      ? remoteIgnoredTarget === "openrouter"
+        ? t("dictionary.openRouterIgnoredNotice")
+        : t("dictionary.localModelIgnoredNotice", {
+            model: remoteIgnoredTarget.slice("model:".length),
+          })
+      : null;
   // The local sherpa model dictation runs, the way audioManager picks it.
   const localSherpaModel = useSettingsStore((settings) => {
     const s = selectPolicyEffectiveSettings(settings, policyState);
-    if (!s.useLocalWhisper) return null;
+    if (isSelfHostedTranscription(s) || !s.useLocalWhisper) return null;
     if (s.localTranscriptionProvider === "nvidia") return s.parakeetModel || null;
     if (s.localTranscriptionProvider === "cohere") return s.cohereModel || null;
     return null;
@@ -940,10 +955,8 @@ function DictionaryPage({
             )}
 
             {/* ─── Provider notices ─── */}
-            {dictionaryIgnored ? (
-              <p className="text-xs text-primary/45 leading-relaxed">
-                {t("dictionary.openRouterIgnoredNotice")}
-              </p>
+            {remoteIgnoredNotice ? (
+              <p className="text-xs text-primary/45 leading-relaxed">{remoteIgnoredNotice}</p>
             ) : localSherpaNotice ? (
               <p className="text-xs text-primary/45 leading-relaxed">{localSherpaNotice}</p>
             ) : (
