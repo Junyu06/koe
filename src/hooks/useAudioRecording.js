@@ -12,6 +12,7 @@ import logger from "../utils/logger";
 import { playStartCue, playStopCue } from "../utils/dictationCues";
 import { getSettings } from "../stores/settingsStore";
 import { expandSnippetsWithRuntimeContext } from "../utils/snippetRuntimeContext";
+import { standaloneSnippetTrigger } from "../utils/snippets";
 import { getRecordingErrorTitle, getRecordingErrorDescription } from "../utils/recordingErrors";
 import { providerErrorActions, providerErrorToastProps } from "../utils/describeProviderError";
 import {
@@ -917,11 +918,15 @@ export const useAudioRecording = (toast, options = {}) => {
             return;
           }
 
+          let pasteExactly = false;
           if (!outlivedAccount) {
+            const { snippets, uiLanguage } = getSettings();
+            const standaloneTrigger = standaloneSnippetTrigger(result.text, snippets);
+            pasteExactly = standaloneTrigger !== null;
             result.text = await expandSnippetsWithRuntimeContext(
-              result.text,
-              getSettings().snippets,
-              getSettings().uiLanguage
+              standaloneTrigger ?? result.text,
+              snippets,
+              uiLanguage
             );
           }
 
@@ -1003,6 +1008,7 @@ export const useAudioRecording = (toast, options = {}) => {
           const pasteOptions = {
             restoreClipboard: !keepTranscriptionInClipboard,
             allowClipboardFallback: isAccessibilitySkipped(),
+            ...(pasteExactly ? { raw: true } : {}),
           };
 
           const whilePasting = async (attempt) => {
