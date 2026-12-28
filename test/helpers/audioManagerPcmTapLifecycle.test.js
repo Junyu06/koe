@@ -307,3 +307,22 @@ for (const [label, settings, resolution, previews] of [
     }
   });
 }
+
+test("cleaning up a manager keeps the worklet URL the next manager shares", async (t) => {
+  const { AudioManager } = await loadAudioManager(t, {
+    cachePrefix: "openwhispr-pcm-worklet-url-test-",
+    settingsKey: "__pcmWorkletUrlSettings",
+    settings: { useLocalWhisper: true, preferredLanguage: "en" },
+  });
+  t.mock.method(URL, "createObjectURL", () => "blob:shared-worklet");
+  const revoke = t.mock.method(URL, "revokeObjectURL", () => {});
+  const first = new AudioManager();
+  const url = first.getWorkletBlobUrl();
+
+  first.cleanup();
+
+  const second = new AudioManager();
+  assert.equal(second.getWorkletBlobUrl(), url);
+  second.cleanup();
+  assert.equal(revoke.mock.callCount(), 0);
+});
