@@ -395,6 +395,7 @@ class ParakeetCoreMlServer {
 
     return new Promise((resolve, reject) => {
       let settled = false;
+      let onAbort;
       const finish = (err, value) => {
         if (settled) return;
         settled = true;
@@ -419,6 +420,7 @@ class ParakeetCoreMlServer {
           const chunks = [];
           res.on("data", (chunk) => chunks.push(chunk));
           res.on("end", () => {
+            if (settled) return;
             const raw = Buffer.concat(chunks).toString("utf8");
             if (res.statusCode !== 200) {
               finish(new Error(`parakeet-coreml returned HTTP ${res.statusCode}: ${raw}`));
@@ -434,19 +436,25 @@ class ParakeetCoreMlServer {
               finish(new Error(`Invalid JSON from parakeet-coreml: ${parseErr.message}`));
             }
           });
+          res.on("error", (err) => finish(err));
+          res.on("close", () => {
+            if (!res.complete) {
+              finish(new Error("parakeet-coreml response closed prematurely"));
+            }
+          });
         }
       );
 
-      const onAbort = () => {
-        req.destroy();
+      onAbort = () => {
         finish(createAbortError("Parakeet CoreML transcription cancelled"));
+        req.destroy();
       };
       signal?.addEventListener("abort", onAbort, { once: true });
 
       req.on("error", (err) => finish(err));
       req.on("timeout", () => {
-        req.destroy();
         finish(new Error(`parakeet-coreml transcription timed out after ${timeoutMs}ms`));
+        req.destroy();
       });
 
       req.end(pcmBuffer);

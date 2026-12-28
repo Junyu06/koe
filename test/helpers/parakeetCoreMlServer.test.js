@@ -420,3 +420,39 @@ test(
     }
   }
 );
+
+test("ParakeetCoreMlServer rejects on premature res close without end or error", async (t) => {
+  const { EventEmitter } = require("node:events");
+  const originalRequest = http.request;
+  let requests = 0;
+  http.request = (_options, cb) => {
+    requests += 1;
+    const req = new EventEmitter();
+    req.reusedSocket = true;
+    req.destroy = () => {};
+    req.end = () => {
+      const res = new EventEmitter();
+      res.statusCode = 200;
+      res.complete = false;
+      cb(res);
+      res.emit("data", Buffer.from('{"text":"par'));
+      res.emit("close");
+    };
+    return req;
+  };
+  t.after(() => {
+    http.request = originalRequest;
+  });
+
+  const ParakeetCoreMlServer = loadWithElectronStub("../../src/helpers/parakeetCoreMlServer.js");
+  const server = new ParakeetCoreMlServer();
+  server.port = 6030;
+  server.ready = true;
+  t.after(() => server.stop());
+
+  await assert.rejects(
+    () => server.transcribe(Buffer.alloc(16000 * 4), 16000),
+    /response closed prematurely/
+  );
+  assert.equal(requests, 1);
+});
