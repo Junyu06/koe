@@ -79,6 +79,19 @@ export function holdsAudioUntilConnected({
   );
 }
 
+// Routes whose live capture has a batch fallback path when the socket drops
+// mid-recording instead of cutting off the user's dictation.
+export function failsOverStreamingSession({
+  providerName,
+  cloudTranscriptionMode,
+  cloudTranscriptionModel,
+}) {
+  return (
+    providerName === "gemini" ||
+    holdsAudioUntilConnected({ providerName, cloudTranscriptionMode, cloudTranscriptionModel })
+  );
+}
+
 // These routes can transcribe the whole recording over their own batch API
 // when the streaming endpoint is unavailable. Policy and account refusals still apply.
 export function resolveStreamingStartFallback({ providerName, cloudTranscriptionMode, result }) {

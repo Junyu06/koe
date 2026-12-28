@@ -175,3 +175,16 @@ test("a refused Sarvam key or spent budget is shown at start instead of failing 
   for (const code of [undefined, "PROVIDER_UNREACHABLE", "PROVIDER_TIMEOUT"])
     assert.equal(start(code), "session_unavailable", code);
 });
+
+test("a Gemini session that drops mid-recording fails over to the recording", async () => {
+  const { failsOverStreamingSession, holdsAudioUntilConnected } =
+    await import("../../src/helpers/transcriptionFallback.js");
+  const gemini = { providerName: "gemini", cloudTranscriptionMode: "byok" };
+
+  assert.equal(failsOverStreamingSession(gemini), true);
+  assert.equal(holdsAudioUntilConnected(gemini), false);
+  assert.equal(
+    failsOverStreamingSession({ providerName: "deepgram", cloudTranscriptionMode: "byok" }),
+    false
+  );
+});

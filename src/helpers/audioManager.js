@@ -133,6 +133,7 @@ import {
   resolveSelfHostedTranscriptionModel,
 } from "./selfHostedTranscription";
 import {
+  failsOverStreamingSession,
   holdsAudioUntilConnected,
   isSarvamAccountFailure,
   isByokAssemblyAiStream,
@@ -5587,7 +5588,13 @@ class AudioManager {
         cloudTranscriptionMode: captureSettings.cloudTranscriptionMode,
         cloudTranscriptionModel: captureSettings.cloudTranscriptionModel,
       });
-      const failsOver = Boolean(this.streamingFallbackRecorder) && holdUntilConnected;
+      const failsOver =
+        Boolean(this.streamingFallbackRecorder) &&
+        failsOverStreamingSession({
+          providerName,
+          cloudTranscriptionMode: captureSettings.cloudTranscriptionMode,
+          cloudTranscriptionModel: captureSettings.cloudTranscriptionModel,
+        });
       // These routes cue the user before their session exists, and main can drop
       // what reaches a connection it replaces (a warmup for another route, a failed
       // one, a session retry). So the audio waits here until the session has started.
@@ -5654,10 +5661,10 @@ class AudioManager {
         }
         logger.error("Streaming provider error", { error }, "streaming");
         assemblyAiAudioQueue?.cancel();
-        // Managed Orukeet refuses a second concurrent recording on the account
-        // and can drop a socket mid-recording. The fallback recorder has the
-        // whole capture, so keep recording and let stop upload it to Cloud
-        // rather than cutting the user off behind an error.
+        // Managed Orukeet refuses a second concurrent recording on the account,
+        // and any of these sockets can drop mid-recording. The fallback recorder
+        // has the whole capture, so keep recording and let stop upload it rather
+        // than cutting the user off behind an error.
         if (failsOver) {
           this._streamingFailoverReason ??= "stream_no_final";
           return;
@@ -6253,6 +6260,8 @@ class AudioManager {
     let cancelledSocketStop;
     let fallbackBlob = null;
     let finalText = "";
+    // What a dropped Gemini session had heard, kept in case the upload fails too.
+    let droppedStreamText = "";
     const durationSeconds = this.recordingStartTime
       ? ((this._connectingCaptureStop?.endedAt ??
           this._earlyStreamingCaptureStop?.stoppedAt ??
@@ -6447,6 +6456,7 @@ class AudioManager {
       if (!result?.success) {
         if (providerName === "sarvam" && result && isSarvamAccountFailure(result))
           this._activeStreamingConfig.sarvamFailure = errorFromIpcResult(result);
+        if (providerName === "gemini") this._streamingFailoverReason ??= "stream_no_final";
         logger.warn("Streaming finalization failed", { error: result?.error }, "streaming");
       }
     } else if (provider.awaitsFinalTranscript) {
@@ -6478,6 +6488,15 @@ class AudioManager {
       // A partial or an earlier utterance omits the tail when the socket drops.
       finalText = finalAcknowledged ? this.streamingFinalText : "";
       if (!finalAcknowledged) this._streamingFailoverReason ??= "stream_no_final";
+    } else if (this._streamingFailoverReason) {
+      // Discard any partial pre-drop transcript so the full fallback recording is uploaded.
+      finalText = "";
+      if (providerName === "gemini") {
+        const heardText =
+          stopResult?.text || this.streamingFinalText || this.streamingPartialText || "";
+        if (fallbackBlob?.size) droppedStreamText = heardText;
+        else finalText = heardText;
+      }
     } else {
       finalText =
         (provider.preferStopTranscript && stopResult?.text) || this.streamingFinalText || "";
@@ -6795,6 +6814,7 @@ class AudioManager {
     const failoverSilent =
       Boolean(failoverReason) &&
       !liveHadPreview &&
+      !droppedStreamText &&
       getLocalSpeechGateDecision(this._streamingSpeechGateState).reason === "silence";
     if (failoverSilent) {
       logger.info("Speech gate skipped the failed-over upload", { failoverReason }, "streaming");
@@ -6808,8 +6828,9 @@ class AudioManager {
       // A transcript the fallback produced before a later step failed is
       // reported and kept like the batch pipeline's.
       if (!failoverReason && outcome.report && !error.transcript) return;
+      const transcript = error.transcript || droppedStreamText;
       failureReport = limitRefusalReport(
-        outcome.report,
+        outcome.report && transcript ? { ...outcome.report, transcript } : outcome.report,
         outcome.keepAudio && fallbackBlob?.size > 0
       );
       if (error.code === "AUTH_CONTEXT_CHANGED") this.lastAudioBlob = null;
@@ -6818,7 +6839,7 @@ class AudioManager {
           error.message,
           error.code || null,
           { durationSeconds, analyticsOccurredAt: analyticsOccurredAt.toISOString() },
-          { transcript: error.transcript, clientTranscriptionId: error.transcriptClientId }
+          { transcript, clientTranscriptionId: error.transcriptClientId }
         );
       }
     };
