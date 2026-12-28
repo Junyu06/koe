@@ -134,7 +134,7 @@ private actor TranscriberEngine {
         let text: String
         switch backend {
         case .tdt(let manager, let version, let supportsLanguageFilter):
-            var state = TdtDecoderState.make()
+            var state = TdtDecoderState.make(decoderLayers: version.decoderLayers)
             let language: Language? = (version == .v3 && supportsLanguageFilter)
                 ? languageHint.flatMap { Language(rawValue: $0) }
                 : nil
